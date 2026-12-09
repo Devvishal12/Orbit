@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a090c">
+  <meta name="description" content="Explore our solar system, from the Sun and eight planets to moons, dwarf planets, asteroids, and comets.">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <title>Orbit — A Field Guide to the Solar System</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+  <script type="module" src="space-lab.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#" aria-label="Orbit home"><span class="brand-mark" aria-hidden="true"></span><span>ORBIT<span class="brand-period">.</span></span></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a class="current" href="#explore" data-hi="खोजें">Explore</a>
+        <a href="#sun" data-hi="सूर्य">Sun</a>
+        <a href="#planet-explorer" data-hi="ग्रह">Planets</a>
+        <a href="#system" data-hi="कक्षा मानचित्र">The System</a>
+        <a href="#space-lab" data-hi="प्रयोगशाला">Space Lab</a>
+      </nav>
+      <button class="search-trigger" type="button" aria-label="Search the solar system"><span class="magnify" aria-hidden="true"></span><span>Search</span><kbd>⌘ K</kbd></button>
+    </div>
+  </header>
+  <main>
+    <button id="orbit-language" class="filter" type="button">हिन्दी</button>
+    <section class="hero" aria-labelledby="hero-heading">
+      <canvas id="stars" aria-hidden="true"></canvas>
+      <div class="hero-glow"></div>
+      <div class="shell hero-shell">
+        <div class="hero-content">
+          <div class="eyebrow"><span class="status-dot"></span> A FIELD GUIDE TO SPACE</div>
+          <h1 id="hero-heading">The Solar<br><em>System<span>.</span></em></h1>
+          <p>Journey through our cosmic neighborhood. Meet the worlds, moons, and small bodies that orbit our Sun.</p>
+          <div class="hero-actions">
+            <a class="button primary" href="#explore">Start exploring <span class="arrow-up-right" aria-hidden="true"></span></a>
+            <a class="subtle" href="#system"><span class="map-icon" aria-hidden="true">◎</span> View orbit map</a>
+          </div>
+        </div>
+        <div class="planet-scene" aria-hidden="true">
+          <div class="scene-halo"></div>
+          <div class="orbit-line orbit-outer"><i></i></div>
+          <div class="orbit-line orbit-middle"><i></i></div>
+          <div class="orbit-line orbit-inner"></div>
+          <img class="hero-planet" src="assets/jupiter-hero.webp" alt="" fetchpriority="high">
+          <span class="cross cross-top">+</span><span class="cross cross-right">+</span><span class="cross cross-left">+</span>
+          <span class="scene-point"></span>
+        </div>
+        <button class="featured" type="button" data-object="jupiter"><span class="featured-line" aria-hidden="true"></span><span class="featured-copy"><small>FEATURED WORLD</small><strong>Jupiter <span class="arrow-up-right" aria-hidden="true"></span></strong></span></button>
+        <a class="scroll-link" href="#explore" aria-label="Scroll to explore"><span aria-hidden="true">↓</span> SCROLL TO EXPLORE</a>
+      </div>
+    </section>
+    <section id="explore" class="section explorer shell" aria-labelledby="explore-heading">
+      <div class="section-kicker"><span></span> THE CELESTIAL ATLAS</div>
+      <div class="section-heading">
+        <h2 id="explore-heading">Explore the system<span>.</span></h2>
+        <p>From the star at our center to the icy worlds beyond Neptune.</p>
+      </div>
+      <div class="catalog-toolbar">
+        <div id="filters" class="filters" role="group" aria-label="Filter celestial objects"></div>
+        <span id="result-count" class="result-count" aria-live="polite"></span>
+      </div>
+      <section id="moon-directory" class="moon-directory" aria-labelledby="moon-directory-heading" hidden></section>
+      <section id="planet-explorer" class="world-explorer atlas-surface" aria-labelledby="world-name" hidden>
+        <span id="sun" class="world-anchor" aria-hidden="true"></span>
+        <div class="world-feature">
+          <div class="world-intro">
+            <p class="world-kicker"><span aria-hidden="true"></span><span id="world-order"></span></p>
+            <h3 id="world-name"></h3>
+            <p id="world-description"></p>
+            <dl id="world-facts" class="world-facts"></dl>
+            <button id="world-profile" class="button outline" type="button"><span>Open planet profile</span> <span class="arrow-up-right" aria-hidden="true"></span></button>
+          </div>
+          <div class="world-vista">
+            <button class="world-neighbor world-prev" type="button" id="world-prev">
+              <span aria-hidden="true">←</span><img alt="" width="58" height="58"><strong></strong>
+            </button>
+            <div id="world-stage" class="world-stage" tabindex="0" role="group" aria-label="Interactive globe" aria-describedby="world-instructions">
+              <span class="world-halo" aria-hidden="true"></span>
+              <img id="world-fallback" class="world-fallback" alt="" width="500" height="500">
+              <canvas id="world-canvas" aria-hidden="true"></canvas>
+            </div>
+            <button class="world-neighbor world-next" type="button" id="world-next">
+              <span aria-hidden="true">→</span><img alt="" width="58" height="58"><strong></strong>
+            </button>
+          </div>
+        </div>
+        <div class="world-tools">
+          <button class="world-control" id="landmark-locate" type="button"></button><p id="landmark-info" hidden></p><p id="world-instructions">Drag to rotate. Scroll or pinch to zoom.</p>
+          <div class="world-actions" role="group" aria-label="Globe viewer controls">
+            <button id="world-zoom-out" class="world-control world-zoom" type="button" aria-label="Zoom globe out">−</button>
+            <output id="world-scale" aria-label="Globe zoom level">100%</output>
+            <button id="world-zoom-in" class="world-control world-zoom" type="button" aria-label="Zoom globe in">+</button>
+            <button id="world-spin" class="world-control" type="button" aria-pressed="true">Pause rotation</button>
+            <button id="world-reset" class="world-control" type="button" data-hi="दृश्य रीसेट करें">Reset view</button>
+            <button id="world-fullscreen" class="world-control" type="button">Full screen</button>
+          </div>
+        </div>
+        <div id="world-roster" class="world-roster" role="group" aria-label="Choose the Sun or a planet"></div>
+        <p id="world-announcement" class="sr-only" aria-live="polite"></p>
+      </section>
+      <div id="catalog" class="catalog"></div>
+      <button class="button outline" id="show-more" type="button">Show more objects <span aria-hidden="true">↓</span></button>
+    </section>
+    <section id="system" class="system-section" aria-labelledby="system-heading">
+      <div class="section shell">
+        <div class="section-kicker"><span></span> THE 3D ORBIT MAP</div>
+        <div class="section-heading">
+          <h2 id="system-heading">Everything in motion<span>.</span></h2>
+          <p>Rotate and zoom through the Solar System in 3D. Select an object to open its profile.</p>
+        </div>
+        <div class="map-frame atlas-surface">
+          <div class="map-head"><span><i class="status-dot"></i> <span id="map-view-label">SUN-CENTERED VIEW</span></span><button class="play-button" id="toggle-motion" type="button" aria-pressed="true">Ⅱ &nbsp; Pause motion</button></div>
+          <form id="map-time-form" class="map-time-controls">
+            <button id="map-live" class="filter" type="button" aria-pressed="true" data-hi="अभी">Live now</button>
+            <label for="map-date" data-hi="तारीख और समय (UTC)">Date and time (UTC)</label>
+            <input id="map-date" type="datetime-local" min="1900-01-01T00:00:00" max="2100-12-31T23:59:59" step="1" required>
+            <button id="map-show-date" class="filter" type="submit" aria-pressed="false" data-hi="तारीख दिखाएँ">Show date</button>
+            <button id="map-timelapse" class="filter" type="button" aria-pressed="false" data-hi="समय-क्रम">Time-lapse</button>
+            <button id="map-demo" class="filter" type="button" aria-pressed="false" data-hi="प्रदर्शन">Demo motion</button>
+            <div class="map-time-readout">
+              <time id="map-epoch"></time>
+              <span id="map-ephemeris-status" aria-live="polite"></span>
+            </div>
+          </form>
+          <section id="map-timeline" class="map-timeline" aria-label="Time-lapse timeline" hidden>
+            <form id="map-timeline-form" class="map-timeline-form">
+              <label class="map-timeline-date" for="map-start">Start (UTC)
+                <input id="map-start" type="datetime-local" min="1900-01-01T00:00:00" max="2100-12-31T23:59:59" step="1" required>
+              </label>
+              <label class="map-timeline-date" for="map-end">End (UTC)
+                <input id="map-end" type="datetime-local" min="1900-01-01T00:00:00" max="2100-12-31T23:59:59" step="1" required>
+              </label>
+              <button class="filter" type="submit" data-hi="सीमा सेट करें">Set range</button>
+              <p id="map-timeline-error" role="alert"></p>
+            </form>
+            <div class="map-timeline-slider">
+              <label for="map-scrub">Timeline</label>
+              <input id="map-scrub" type="range" min="0" max="10000" step="1" value="0" aria-describedby="map-timeline-help">
+              <output id="map-timeline-progress" for="map-scrub" aria-label="Timeline progress" aria-live="off">0%</output>
+            </div>
+            <div class="map-timeline-dates"><time id="map-timeline-start"></time><time id="map-timeline-end"></time></div>
+            <div class="map-timeline-footer"><p id="map-timeline-help">1× plays the full range in 20 seconds. Moons from JPL Horizons play as sampled positions.</p></div>
+          </section>
+          <div id="map-filters" class="map-filters filters" role="group" aria-label="Orbit map filters"></div>
+          <div id="map-moon-tools" class="map-moon-tools" hidden>
+            <label>Parent world <select id="map-moon-parent"></select></label>
+            <label>Find a moon <input type="search" id="map-moon-query" placeholder="Name or designation" autocomplete="off"></label>
+            <div class="map-pages">
+              <button id="map-prev" type="button" class="play-button" data-hi="पिछला">Previous</button>
+              <span id="map-range" aria-live="polite"></span>
+              <button id="map-next" type="button" class="play-button" data-hi="अगला">Next</button>
+            </div>
+          </div>
+          <div class="map-layout">
+            <div class="map-scene">
+              <div class="map-camera-controls" role="group" aria-label="3D map controls">
+                <div class="map-zoom-control" role="group" aria-label="Zoom">
+                  <button id="map-zoom-out" class="play-button" type="button" aria-label="Zoom out">−</button>
+                  <output id="map-zoom-value" aria-label="Zoom level">100%</output>
+                  <button id="map-zoom-in" class="play-button" type="button" aria-label="Zoom in">+</button>
+                </div>
+                <label class="map-speed-control" for="map-speed">Speed
+                  <input id="map-speed" type="range" min="0.25" max="4" step="0.25" value="1" aria-label="Animation speed" aria-valuetext="1×">
+                  <output id="map-speed-value" for="map-speed">1×</output>
+                </label>
+                <button id="map-reset-view" class="play-button" type="button" data-hi="दृश्य रीसेट करें">Reset view</button>
+              </div>
+              <div id="orbit-map" class="orbit-map" tabindex="0" role="group" aria-label="Interactive 3D orbit map" aria-describedby="map-camera-help">
+                <canvas id="orbit-paths" aria-hidden="true"></canvas>
+                <div id="orbit-markers"></div>
+              </div>
+              <p id="map-camera-help" class="map-camera-help">Drag or use arrow keys to rotate. Scroll, pinch, or use + and − to zoom.</p>
+            </div>
+            <div class="map-roster">
+              <div class="map-roster-heading"><h3>Objects in view</h3><span id="map-count" aria-live="polite"></span></div>
+              <div id="map-legend" class="map-legend"></div>
+            </div>
+          </div>
+          <p id="map-position-note" class="map-note">Distances are compressed and object sizes are illustrative. Paths are orbital guides. Positions use <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> and <a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a>. Small-body estimates use <a href="https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html">JPL orbital elements</a>.</p>
+        </div>
+      </div>
+    </section>
+    <section id="space-lab" class="section shell" aria-labelledby="lab-title"></section>
+    <section id="field-notes" class="section shell notes" aria-labelledby="notes-heading">
+      <div class="section-kicker"><span></span> FIELD NOTES</div>
+      <div class="section-heading">
+        <h2 id="notes-heading">Get to know our system<span>.</span></h2>
+        <p>The ideas that connect everything in the atlas.</p>
+      </div>
+      <div id="notes-list" class="notes-list"></div>
+    </section>
+  </main>
+  <footer>
+    <div class="shell footer-inner">
+      <a class="brand" href="#"><span class="brand-mark" aria-hidden="true"></span><span>ORBIT<span class="brand-period">.</span></span></a>
+      <div class="footer-links">
+        <a href="#field-notes" data-hi="फ़ील्ड नोट्स">Field Notes</a>
+        <a href="https://science.nasa.gov/solar-system/" target="_blank" rel="noopener noreferrer">NASA Solar System <span class="arrow-up-right" aria-hidden="true"></span></a>
+        <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener noreferrer">Solar System Scope textures <span class="arrow-up-right" aria-hidden="true"></span></a>
+        <a href="https://science.nasa.gov/solar-system/comets/67p-churyumov-gerasimenko/" target="_blank" rel="noopener noreferrer">ESA Rosetta imagery <span class="arrow-up-right" aria-hidden="true"></span></a>
+      </div>
+      <a class="back-top" href="#">Back to top ↑</a>
+    </div>
+  </footer>
+  <dialog id="details" class="dialog detail-dialog" aria-labelledby="detail-title"></dialog>
+  <dialog id="moon-detail" class="dialog moon-dialog" aria-labelledby="moon-detail-title"></dialog>
+  <dialog id="search" class="dialog search-dialog" aria-label="Search celestial objects">
+    <div class="search-box"><span class="magnify" aria-hidden="true"></span><input id="search-input" type="search" placeholder="Search for planets, moons, and more…" aria-label="Search objects" autocomplete="off"><button class="close-button" type="button" data-close aria-label="Close search">×</button></div>
+    <p id="search-heading" class="search-heading" aria-live="polite">QUICK PICKS</p>
+    <div id="search-results" class="search-results"></div>
+  </dialog>
+</body>
+</html>

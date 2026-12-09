@@ -1,0 +1,233 @@
+// Equirectangular maps render on a lit sphere. Saturn's rings have their own mesh
+// so the back half disappears behind the globe as the camera tilts.
+const vertexSource = `
+attribute vec3 aPosition;
+attribute vec2 aUv;
+uniform vec2 uAspect;
+uniform vec3 uAngles;
+uniform float uScale;
+varying vec3 vNormal;
+varying vec2 vUv;
+varying vec3 vPosition;
+
+void main() {
+  float sy = sin(uAngles.x), cy = cos(uAngles.x);
+  float sx = sin(uAngles.y), cx = cos(uAngles.y);
+  float sz = sin(uAngles.z), cz = cos(uAngles.z);
+  vec3 p = vec3(cy*aPosition.x + sy*aPosition.z, aPosition.y, cy*aPosition.z - sy*aPosition.x);
+  p = vec3(p.x, cx*p.y - sx*p.z, sx*p.y + cx*p.z);
+  p = vec3(cz*p.x - sz*p.y, sz*p.x + cz*p.y, p.z);
+  vPosition = p;
+  vNormal = normalize(p);
+  vUv = aUv;
+  gl_Position = vec4(p.xy * uAspect * uScale, -.32*p.z, 1.);
+}
+`;
+
+const fragmentSource = `
+precision mediump float;
+uniform sampler2D uMap;
+uniform float uRing;
+uniform float uAtmosphere;
+uniform float uEmission;
+uniform vec3 uTint;
+varying vec3 vNormal;
+varying vec2 vUv;
+varying vec3 vPosition;
+
+void main() {
+  vec3 light = normalize(vec3(-.70, .50, .65));
+
+  if (uRing > .5) {
+    float r = vUv.x;
+    float bands = .64 + .14*sin(r*119.) + .08*cos(r*247.) + .04*sin(r*390.);
+    float division = 1. - .85*smoothstep(.615,.625,r) * (1. - smoothstep(.68,.69,r));
+    float edges = smoothstep(0.,.10,r) * (1. - smoothstep(.92,1.,r));
+    float shadow = 1. - .64*smoothstep(.12,.58,vPosition.x) * (1. - smoothstep(.45,1.38,abs(vPosition.z)));
+    vec3 dust = mix(vec3(.59,.44,.30), vec3(.94,.83,.68), bands);
+    gl_FragColor = vec4(dust * shadow, bands * division * edges * .88);
+    return;
+  }
+
+  vec3 normal = normalize(vNormal);
+  float sun = max(dot(normal, light), 0.);
+  vec3 albedo = texture2D(uMap, vUv).rgb;
+  if (uEmission > .5) {
+    float limb = .69 + .46 * pow(max(normal.z, 0.), .55);
+    gl_FragColor = vec4(albedo * limb, 1.);
+    return;
+  }
+  vec3 lit = albedo * (.14 + .98 * pow(sun,.78));
+  float rim = pow(1. - max(normal.z, 0.), 4.) * (.22 + .78*sun);
+  gl_FragColor = vec4(lit + uTint * rim * uAtmosphere, 1.);
+}
+`;
+
+const surfaceViews = {
+  sun: {yaw: 0.18, pitch: 0.10, roll: -0.09, atmosphere: 0, emission: 1},
+  mercury: {yaw: -0.3, pitch: 0.06, roll: -0.08, atmosphere: 0.015},
+  venus: {yaw: 0.3, pitch: 0.08, roll: -0.12, atmosphere: 0.13},
+  earth: {yaw: -2.53, pitch: 0.20, roll: 0.13, atmosphere: 0.34},
+  mars: {yaw: 0.2, pitch: 0.13, roll: 0.10, atmosphere: 0.12},
+  jupiter: {yaw: 0.40, pitch: 0.02, roll: -0.12, atmosphere: 0.17},
+  saturn: {yaw: -0.1, pitch: -0.48, roll: 0.28, atmosphere: 0.18},
+  uranus: {yaw: 0, pitch: 0.18, roll: 0.55, atmosphere: 0.2},
+  neptune: {yaw: -0.2, pitch: -0.11, roll: -0.17, atmosphere: 0.27}
+};
+
+export {surfaceViews};
+
+function createProgram(gl) {
+  const program = gl.createProgram();
+  const shaders = [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]].map(([type, source]) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program, shader);
+    return shader;
+  });
+  gl.linkProgram(program);
+  shaders.forEach(shader => gl.deleteShader(shader));
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  return program;
+}
+
+function sphereGeometry() {
+  const rows = 48;
+  const columns = 72;
+  const vertices = [];
+  const triangles = [];
+  for (let row = 0; row <= rows; row++) {
+    const v = row / rows;
+    const latitude = v * Math.PI;
+    for (let column = 0; column <= columns; column++) {
+      const u = column / columns;
+      const longitude = u * Math.PI * 2;
+      vertices.push(
+        Math.sin(longitude) * Math.sin(latitude), Math.cos(latitude),
+        Math.cos(longitude) * Math.sin(latitude), u, v
+      );
+      if (row < rows && column < columns) {
+        const top = row * (columns + 1) + column;
+        const bottom = top + columns + 1;
+        triangles.push(top, bottom, top + 1, top + 1, bottom, bottom + 1);
+      }
+    }
+  }
+  return {vertices, triangles};
+}
+
+function ringGeometry() {
+  const segments = 120;
+  const vertices = [];
+  const triangles = [];
+  for (let i = 0; i <= segments; i++) {
+    const angle = i / segments * 2 * Math.PI;
+    [1.18, 2.27].forEach((radius, edge) => {
+      vertices.push(radius * Math.cos(angle), 0, radius * Math.sin(angle), edge, i / segments);
+    });
+    if (i < segments) {
+      const base = i * 2;
+      triangles.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    }
+  }
+  return {vertices, triangles};
+}
+
+function mesh(gl, geometry) {
+  const vertices = gl.createBuffer();
+  const triangles = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geometry.vertices), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, triangles);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(geometry.triangles), gl.STATIC_DRAW);
+  return {vertices, triangles, length: geometry.triangles.length};
+}
+
+export function createPlanetRenderer(canvas) {
+  const gl = canvas.getContext('webgl', {alpha: true, antialias: true, premultipliedAlpha: false});
+  if (!gl) return null;
+
+  const program = createProgram(gl);
+  const sphere = mesh(gl, sphereGeometry());
+  const rings = mesh(gl, ringGeometry());
+  const uniforms = Object.fromEntries(
+    ['uAspect', 'uAngles', 'uScale', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint']
+      .map(name => [name, gl.getUniformLocation(program, name)])
+  );
+  const position = gl.getAttribLocation(program, 'aPosition');
+  const uv = gl.getAttribLocation(program, 'aUv');
+  const textures = new Map();
+  gl.enableVertexAttribArray(position);
+  gl.enableVertexAttribArray(uv);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(program);
+  gl.uniform1i(uniforms.uMap, 0);
+  gl.clearColor(0, 0, 0, 0);
+
+  function load(id) {
+    if (!textures.has(id)) {
+      const loading = new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => {
+          if (gl.isContextLost()) {
+            reject(new Error('WebGL context lost.'));
+            return;
+          }
+          const texture = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          resolve(texture);
+        };
+        image.onerror = () => reject(new Error('Globe texture could not load.'));
+        image.src = `assets/planet-textures/${id}.webp`;
+      });
+      textures.set(id, loading);
+      loading.catch(() => textures.delete(id));
+    }
+    return textures.get(id);
+  }
+
+  function drawMesh(object) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, object.vertices);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, object.triangles);
+    gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 20, 0);
+    gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 20, 12);
+    gl.drawElements(gl.TRIANGLES, object.length, gl.UNSIGNED_SHORT, 0);
+  }
+
+  function draw(body, texture, view) {
+    const {width, height} = canvas;
+    if (!width || !height || !texture || gl.isContextLost()) return;
+    const fit = Math.min(width, height);
+    const planet = surfaceViews[body.id];
+    const tint = [1, 3, 5].map(start => parseInt(body.color.slice(start, start + 2), 16) / 255);
+    gl.viewport(0, 0, width, height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
+    gl.uniform1f(uniforms.uScale, (body.id === 'saturn' ? .45 : .77) * view.zoom);
+    gl.uniform3f(uniforms.uTint, ...tint);
+    gl.uniform1f(uniforms.uAtmosphere, planet.atmosphere);
+    gl.uniform1f(uniforms.uEmission, planet.emission ?? 0);
+    gl.uniform3f(uniforms.uAngles, view.yaw, view.pitch, planet.roll);
+    gl.uniform1f(uniforms.uRing, 0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    drawMesh(sphere);
+    if (body.id === 'saturn') {
+      gl.uniform1f(uniforms.uRing, 1);
+      gl.uniform3f(uniforms.uAngles, 0, view.pitch, planet.roll);
+      gl.depthMask(false);
+      drawMesh(rings);
+      gl.depthMask(true);
+    }
+  }
+
+  return {load, draw};
+}

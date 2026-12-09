@@ -1,0 +1,18 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run ORBIT locally",
+      "type": "process",
+      "command": "python3",
+      "args": ["serve.py", "--host", "127.0.0.1", "--port", "3000"],
+      "windows": {
+        "command": "py",
+        "args": ["-3", "serve.py", "--host", "127.0.0.1", "--port", "3000"]
+      },
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    }
+  ]
+}

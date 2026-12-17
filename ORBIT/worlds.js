@@ -18,7 +18,7 @@ function paint(t){
 
   }
   if(flight||(spin&&!touches.size))frame=requestAnimationFrame(paint);
-  if(previousView)projectFeature();
+  if(hero.classList.contains('inspect'))projectFeature();
   last=t;
   renderer.draw(body,texture,view);
   fallback.hidden=true;
@@ -61,6 +61,21 @@ const card=document.createElement('aside');
 card.className='place-card';
 card.hidden=true;
 card.innerHTML='<button class="dismiss" aria-label="Close location">×</button><small></small><h2></h2><p></p><strong>Atmosphere</strong><p class="composition"></p><button class="recenter">Recenter</button> <a target="_blank" rel="noopener">NASA ↗</a>';
+const nasaViews={
+  mercury:['PIA10383','Caloris Basin'],
+  venus:['PIA00149','Maxwell Montes · Radar'],
+  earth:['sts066-158-181','Himalayas · STS-66'],
+  mars:['PIA10822','Olympus Mons'],
+  jupiter:['PIA00456','Great Red Spot'],
+  saturn:['PIA21348','North polar hexagon'],
+  uranus:['PIA25951','Polar cyclone · Added color'],
+  neptune:['PIA00052','Great Dark Spot · 1989']
+};
+const photo=node('a','');
+photo.className='location-photo';
+photo.target='_blank';
+photo.rel='noopener';
+card.querySelector('h2').after(photo);
 model.append(pin);
 hero.append(placeButton,card);
 const rad=Math.PI/180;
@@ -91,9 +106,20 @@ function locate(){
   card.querySelector('h2').textContent=name;
   card.querySelector('p').textContent=description;
   card.querySelector('.composition').textContent=planetDetails[body.id].atmosphere;
-  card.querySelector('a').href=$('#source').href;
+  card.querySelector('.recenter + a').href=$('#source').href;
+  const [id,caption]=nasaViews[body.id];
+  if(photo.dataset.asset!==id){
+    photo.dataset.asset=id;
+    photo.href='https://images.nasa.gov/details/'+id;
+    const image=new Image();
+    image.alt=caption;
+    image.onerror=()=>image.remove();
+    image.src='https://images-assets.nasa.gov/image/'+id+'/'+id+'~small.jpg';
+    photo.replaceChildren(image,node('span','NASA · '+caption+' ↗'));
+  }
+  card.scrollTop=0;
   card.hidden=false;
-  pin.setAttribute('aria-label','Recenter '+name);
+  pin.setAttribute('aria-label','Locate '+name);
   animateView({...view,yaw:-(lon+180)*rad,pitch:lat*rad,zoom:body.id==='saturn'?2.95:2.16});
 }
 function dismiss(){
@@ -109,7 +135,7 @@ function projectFeature(){
   const scale=(body.id==='saturn' ? .45 : .77)*view.zoom/2;
   const u=.5+scale*(Math.cos(view.roll)*x-Math.sin(view.roll)*y);
   const v=.5-scale*(Math.sin(view.roll)*x+Math.cos(view.roll)*y);
-  pin.hidden=depth<.06||Math.max(Math.abs(u-.5),Math.abs(v-.5))>.47;
+  pin.hidden=depth<.06||Math.hypot(u-.5,v-.5)>.47;
   pin.style.transform='translate('+u*canvas.clientWidth+'px,'+v*canvas.clientHeight+'px) translate(-50%,-50%)';
 }
 card.querySelector('.dismiss').onclick=dismiss;
@@ -177,6 +203,8 @@ async function select(){
   const inspecting=hero.classList.contains('inspect');
   canvas.tabIndex=inspecting?0:-1;
   hero.classList.toggle('rings',id==='saturn');
+  pin.title=landmarks[id][0];
+  pin.setAttribute('aria-label','Locate '+pin.title);
   placeButton.textContent='Locate · '+landmarks[id][0];
   placeButton.disabled=true;
   hero.style.setProperty('--sky-color',({mercury:'transparent',venus:'#ffd994',earth:'#50baff',mars:'#ed9564',jupiter:'#f9d4ad',saturn:'#eedbad',uranus:'#99faff',neptune:'#698cff'})[id]);

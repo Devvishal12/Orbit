@@ -101,3 +101,8 @@
  .picture.located #hint{display:none}
 }
 @media(prefers-reduced-motion:reduce){.picture.inspect .model{transition:none}.place-card{animation:none}}
+
+.place-card a.location-photo{display:block;margin:0 0 12px;font-size:12px;line-height:1.5}
+.location-photo img{display:block;width:100%;height:clamp(110px,21svh,210px);object-fit:contain;background:#050a13;border-radius:12px;margin-bottom:6px}
+.picture .feature-pin{border-radius:50%;cursor:pointer}
+.picture .feature-pin::after{content:"";position:absolute;inset:-12px;border-radius:50%}

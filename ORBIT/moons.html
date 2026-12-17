@@ -9,16 +9,80 @@
 <link rel="stylesheet" href="navigation.css">
 <script type="module" src="navigation.js"></script>
 <script type="module" src="topic.js"></script>
+<script type="module" src="moon-explorer.js"></script>
+<style>
+.luna{margin:32px var(--pad) 56px}
+.luna .split,.luna .pair{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(18px,3vw,48px);align-items:center}
+.luna .pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+.luna .space{background:radial-gradient(ellipse at 50% 48%,#192435,#060910 72%);border-radius:22px;color:#fff;overflow:hidden;text-align:center;position:relative}
+.luna canvas,.luna svg{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain}
+.luna canvas{touch-action:none;cursor:grab;aspect-ratio:1;max-width:65vh;margin:auto;background:center/72% no-repeat url(assets/moon.webp)}
+.luna .panel{padding:clamp(14px,2vw,28px);border:1px solid var(--edge);border-radius:20px;overflow-wrap:anywhere}
+.luna :is(button,select){min-height:44px;max-width:100%;padding:9px 14px;font-size:15px;cursor:pointer}
+.luna select{width:100%;margin:8px 0 16px}
+.luna option{color:#10121a;background:white}
+.luna .space button{border-color:#ffffff40;color:white}
+.luna button[aria-pressed=true]{background:#ffcb99;color:#171310}
+.luna .rowbox{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;padding:10px 8px 18px}
+.luna :is(small,a,output){color:var(--gold)}
+.luna .space output{color:#ffdaaf;font:13px monospace}
+.luna p{line-height:1.65;max-width:60ch}
+.luna h3{font:600 clamp(21px,2vw,32px) Space,sans-serif;margin:8px 0}
+.luna h2{margin:18px 0}
+.luna input{width:100%;accent-color:#ffa965}
+.luna .pair img{display:block;width:100%;height:clamp(85px,15vw,180px);object-fit:contain}
+.luna dl{display:grid;gap:6px}
+.luna dt{opacity:.75;font-size:13px}
+.luna dd{margin:0 0 8px;font-weight:bold;font-variant-numeric:tabular-nums}
+.luna [hidden]{display:none}
+#lunar-view{margin-bottom:24px}
+#lunar-view h1{font-size:clamp(40px,5vw,84px)}
+@media(max-width:780px){.luna .split{grid-template-columns:1fr}.luna .pair{gap:8px}.luna .pair .panel{padding:10px}.luna select{font-size:16px;padding:8px}.luna .pair p{font-size:14px}}
+</style>
 </head>
 <body data-topic="moons">
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
 <main>
-<section class="topic-cover">
+<section class="topic-cover" id="lunar-view">
 <div><small><a href="index.html#atlas">Atlas</a> / 03</small>
-<h1>Moons<span>.</span></h1><p>Meet the natural satellites of the solar system.</p>
+<h1>Moons<span>.</span></h1><p>Explore Earth’s Moon, then compare twelve worlds.</p>
+<div class="luna" style="margin:18px 0 0;max-width:500px">
+<label>Surface explorer<select id="site"></select></label>
+<p id="site-note"></p><a id="mission-note" hidden></a><a href="https://svs.gsfc.nasa.gov/4720/">4K map · NASA / GSFC / Arizona State University ↗</a>
+</div>
 <a class="launch" href="solar-system.html#moon-directory">Moon directory ↗</a></div>
-<img src="assets/moon.webp" alt="">
+<div class="luna" style="margin:0">
+<div class="space"><canvas width="760" height="760" id="lunar-globe" tabindex="0" aria-label="Moon globe. Drag or use arrow keys to rotate. Use plus or minus to zoom."></canvas>
+<output id="center"></output>
+<div class="rowbox"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="spin">Spin</button><button id="reset">Reset</button></div></div></div>
 </section>
+<section class="luna" aria-label="Moon laboratory">
+<small>01 / EARTH &amp; MOON</small><h2>One orbit, two clocks</h2>
+<div class="split">
+<div class="space"><svg viewBox="0 0 560 350" role="img" aria-label="Orbit as viewed from the north. Sunlight enters from the right.">
+<circle cx="280" cy="175" r="134" fill="none" stroke="#7d90ac" stroke-dasharray="3 5"/>
+<image href="assets/earth.webp" x="235" y="130" width="90" height="90"/>
+<g id="sat"><circle r="22" fill="#414856"/><path d="M0 -22 A22 22 0 0 1 0 22Z" fill="#f8e9d5"/><circle id="face" r="4" fill="#ff9356"/></g>
+<g fill="#ffe5bf" font-size="14"><text x="435" y="138">← Sunlight</text><text x="18" y="332">Schematic · sizes exaggerated</text></g></svg>
+<div class="rowbox"><button id="run">Play orbit</button><button id="restart">New moon</button></div></div>
+<div><output id="phase"></output><h3 id="phase-name"></h3>
+<label>Earth days since new moon<input id="day" type="range" min="0" max="29.53" step=".01" value="0"></label>
+<p>The orange dot marks the same patch of ground. One rotation takes 27.32 days, matching one orbit relative to the stars. Earth moves around the Sun, so the Moon takes about 29.53 days to return to the same phase.</p>
+<a href="https://science.nasa.gov/moon/moon-phases/">NASA · Lunar phases ↗</a></div></div>
+</section>
+<section class="luna"><small>02 / BELOW THE SURFACE</small><h2>Inside the Moon</h2>
+<div class="split"><div class="space"><svg id="cutaway" viewBox="0 0 500 340" aria-label="Illustrative cross section of the Moon"></svg></div>
+<div><label>Layer<select id="layer"></select></label><h3 id="layer-name"></h3><p id="layer-note"></p>
+<a href="https://science.nasa.gov/moon/facts/">NASA · Composition &amp; temperature ↗</a></div></div></section>
+<section class="luna"><small>03 / FIELD NOTES</small><h2>Compare moons</h2>
+<div class="pair"><article class="panel" id="first"></article><article class="panel" id="second"></article></div>
+<div class="space" style="margin-top:18px">
+<svg id="dual" viewBox="0 0 600 300" role="img" aria-label="Two orbits on a shared time scale"></svg>
+<output id="elapsed"></output><div class="rowbox"><button id="race">Play comparison</button><button id="zero">Reset time</button></div></div>
+<label>Simulated time · Earth days<input id="clock" type="range" min="0" max="30" step=".001" value="0"></label>
+<p>Both orbits start at the right. Viewed from the north of each host’s equator, Triton moves clockwise. Distances and sizes are drawn independently. The paths show mean periods, not current positions. <a href="https://ssd.jpl.nasa.gov/sats/elem/">JPL orbital elements ↗</a></p>
+<p>Images are scaled to fit. Temperature values are approximate and vary by location and sunlight. Gravity is given at the surface.</p>
+<a href="https://ssd.jpl.nasa.gov/sats/phys_par/">JPL · Physical parameters ↗</a></section>
 <section class="block"><h2>Featured moons</h2><div class="grid" id="entries"></div></section>
 </main>
 <footer><a href="index.html">← Dashboard</a><a href="sun.html">Sun →</a></footer>

@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap");
 .orbit-bar{position:relative;z-index:15;display:flex;align-items:center;gap:16px;padding:14px max(5vw,(100vw - 1440px)/2);background:#0b0b10;color:#faf7f1;border-bottom:1px solid #8884;font:14px DM,"DM Sans",sans-serif}
 .orbit-bar .wordmark,.primary{display:flex;align-items:center;gap:10px}
 .orbit-bar .wordmark{font:700 21px Space,"Space Grotesk",sans-serif;letter-spacing:.16em;margin-right:auto}
@@ -32,3 +33,111 @@ body[data-topic] .grid small{line-height:1.4}
 .light .topic-cover img,.light .grid img{border-radius:50%}
 @media(max-width:670px){.topic-cover{grid-template-columns:1fr;padding-block:30px}.topic-cover img{max-height:210px;margin-top:24px}.topic-cover p{max-width:none}}
 @media(prefers-reduced-motion:reduce){.topic-cover img{animation:none}}
+
+/* Shared atlas layout and Earth Explorer palette */
+/* Local defaults cover the first visit while the published theme loads. */
+:root[data-atlas]{
+ --paper:#f7f9fc;--ink:#111b2c;--surface:#fff;--accent:#374151;--site-header:#fff;--site-card-border:#dbe3ee;
+ --site-button:#e2e6ec;--site-button-hover:#bcc5d0;--site-button-text:#111827;--site-shadow-color:#222731;
+ --site-radius:10px;--site-button-radius:24px;--site-shadow-size:3px
+}
+:root[data-atlas=dark]{
+ --paper:#000;--ink:#f5f5f5;--surface:#0d0d0d;--accent:#e2e6ec;--site-header:#0d0d0d;--site-card-border:#303030;
+ --site-button:#222731;--site-button-hover:#414957;--site-button-text:white;--site-shadow-color:#bcc5d0
+}
+html[data-atlas]{
+ --bg:var(--paper);--panel:var(--surface);--panel-raised:var(--surface);
+ --text:var(--ink);--line:var(--site-card-border);--panel-radius:var(--site-radius);
+ --control-radius:var(--site-button-radius);--display:var(--site-font-heading,Georgia,serif);
+ --body:var(--site-font-body,Geist,sans-serif);--muted:color-mix(in srgb,var(--ink) 74%,var(--paper));
+ --dim:var(--muted);scroll-padding-top:86px
+}
+html[data-atlas=light]{color-scheme:light}
+html[data-atlas=dark]{color-scheme:dark}
+html[data-atlas] body{
+ --gold:var(--accent);--edge:var(--site-card-border);
+ --relief:calc(var(--site-shadow-size,3px)*var(--site-shadow-x,1)) calc(var(--site-shadow-size,3px)*var(--site-shadow-y,1)) var(--site-shadow-blur,0px) var(--site-shadow-color);
+ background-color:var(--paper);color:var(--ink);font-family:var(--body)
+}
+html[data-atlas] .orbit-bar{
+ position:sticky;top:0;background:var(--site-header);color:var(--ink);
+ border-bottom:1px solid var(--edge);font-family:var(--body)
+}
+html[data-atlas] .orbit-bar :is(a:hover,a[aria-current=page]){color:var(--accent);text-decoration:underline;text-underline-offset:5px}
+html[data-atlas] #directory{background:var(--surface);border-radius:var(--site-radius);max-height:75svh;overflow:auto}
+html[data-atlas] body :is(h1,h2,h3,h4,.grid strong){font-family:var(--display)!important;overflow-wrap:anywhere}
+html[data-atlas] :is(.hero,.topic-cover,#lunar-view){
+ background-color:var(--hero-base,var(--paper));color:var(--hero-title,var(--ink));
+ background-image:radial-gradient(ellipse at 76% 48%,color-mix(in srgb,var(--hero-glow,var(--accent)) 17%,transparent),transparent 54%);
+ background-size:cover;border-bottom:1px solid var(--edge)
+}
+html[data-atlas] :is(.hero,.topic-cover,#lunar-view) h1{
+ font-size:clamp(42px,6.6vw,106px);line-height:1.05;letter-spacing:-.045em;
+ color:var(--hero-title,var(--ink));text-wrap:balance
+}
+html[data-atlas] :is(.hero,.topic-cover,#lunar-view) h1 span{color:var(--hero-accent,var(--accent))}
+html[data-atlas] :is(.hero,.topic-cover,#lunar-view) p{color:var(--hero-copy,var(--muted));max-width:48ch}
+html[data-atlas] .hero{overflow:visible}
+html[data-atlas] .hero .scene svg{overflow:hidden}
+html[data-atlas] .hero .scene{overflow:clip;overflow-clip-margin:5vw}
+html[data-atlas] .hero .scene{z-index:0;width:min(41vw,665px)}
+html[data-atlas] .hero .intro{position:relative;width:46%;z-index:2;min-width:0}
+html[data-atlas] .hero .tag{color:var(--ink);background:var(--surface)}
+html[data-atlas] .hero #lookup{margin:26px 0 14px}
+html[data-atlas] #hits{background:var(--surface);color:var(--ink);border-color:var(--edge)}
+html[data-atlas] #lookup input{background:var(--surface);color:var(--ink);border-radius:var(--site-radius);font-family:var(--body)}
+html[data-atlas] :is(.topic-cover,#lunar-view){grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:clamp(22px,4vw,54px);padding-block:clamp(32px,5vw,76px)}
+html[data-atlas] .topic-cover img{max-height:min(52vh,520px)}
+.atlas-jumps{display:flex;flex-wrap:wrap;gap:16px;margin-top:26px}
+.atlas-jumps a{font-size:14px;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+html[data-atlas] :is(.block,.worlds,#atlas,.luna:not(#lunar-view)){padding-block:16px}
+html[data-atlas] :is(.block,.worlds,#atlas,.luna) :is(.tiles article,.panel,.now-grid,.grid a,details){
+ background:var(--surface);border:1px solid var(--edge);color:var(--ink);border-radius:var(--site-radius)
+}
+html[data-atlas] :is(#atlas,.block) .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+html[data-atlas] :is(#atlas,.block) .grid a{padding:0 0 20px;display:flex;justify-content:flex-start;gap:10px}
+html[data-atlas] :is(#atlas,.block) .grid a::after{display:none}
+html[data-atlas] :is(#atlas,.block) .grid a img{position:static;z-index:auto;width:100%;height:clamp(155px,17vw,265px);object-fit:contain;background:#080e19}
+html[data-atlas] :is(#atlas,.block) .grid a :is(strong,small){margin:0 20px;color:inherit}
+html[data-atlas] :is(#atlas,.block) .grid a small{margin-top:8px;color:var(--accent)}
+html[data-atlas] :is(.tiles article,.worlds,.luna .panel,.luna>.split>div:not(.space),.block .row) p{color:var(--muted)}
+html[data-atlas] .worlds details{padding:16px}
+html[data-atlas] body :is(#machine,#time-machine){background-color:var(--epoch-panel,var(--surface));color:var(--epoch-title,var(--ink))}
+html[data-atlas] body :is(#machine,#time-machine) p{color:var(--epoch-copy,var(--muted))}
+html[data-atlas] body :is(#machine,#time-machine) a{color:var(--epoch-link,var(--accent))}
+html[data-atlas] .hero .scene svg{stroke:color-mix(in srgb,var(--globe-rim,var(--accent)) 38%,transparent)}
+html[data-atlas] :is(.orbit-bar button,.intro .actions a,.intro button,.topic-cover .launch,.block button,#lunar-view button,#lunar-view .moon-actions a,.worlds #choices button,.luna #today,footer a){
+ background:var(--site-button);color:var(--site-button-text);font-family:var(--body);
+ border:var(--site-button-border,1px) solid var(--site-shadow-color);border-radius:var(--site-button-radius);
+ box-shadow:var(--relief);padding:10px 15px;line-height:1.35;transition:transform .18s ease
+}
+html[data-atlas] :is(.orbit-bar button,.intro .actions a,.intro button,.topic-cover .launch,.block button,#lunar-view button,#lunar-view .moon-actions a,.worlds #choices button,footer a):hover{
+ background:var(--site-button-hover);color:var(--site-button-text);transform:translateY(calc(-1 * var(--site-hover-lift,2px)))
+}
+html[data-atlas] #lunar-view :is(#finder input,#matches){background:var(--surface);color:var(--ink)}
+html[data-atlas] #lunar-view #matches button{box-shadow:none}
+html[data-atlas] #lunar-view #matches p{color:var(--ink)}
+html[data-atlas] #lunar-view #random{color:var(--site-button-text)}
+html[data-atlas] #lunar-view .moon-actions a:first-child{background:var(--site-button);color:var(--site-button-text);box-shadow:var(--relief)}
+html[data-atlas] :is(.worlds #choices button[aria-pressed=true],.block button[aria-pressed=true]){outline:2px solid var(--accent);outline-offset:3px}
+html[data-atlas] footer{background:var(--site-header);color:var(--ink);border-top:1px solid var(--edge);gap:16px;flex-wrap:wrap}
+html[data-atlas] :is(.picture,#system,#planet-lab,.luna .space){--gold:#ffcb99;--edge:#ffffff38;--ink:#f3f6ff;--text:#f3f6ff;--muted:#c8d2e4;--accent:#ffcb99;color:#f3f6ff}
+html[data-atlas] #planet-lab p{color:#d1dbea}
+@media(max-width:920px){
+ html[data-atlas] :is(#atlas,.block) .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-atlas] .hero{display:flex;flex-direction:column;align-items:stretch}
+ html[data-atlas] .hero .intro{width:100%}
+ html[data-atlas] .hero .scene{position:relative;inset:auto;transform:none;width:min(74vw,430px);margin:36px auto;order:2}
+ html[data-atlas] :is(.topic-cover,#lunar-view){grid-template-columns:minmax(0,1fr)}
+ html[data-atlas] .orbit-bar button{padding:8px 10px}
+}
+@media(max-width:560px){
+ html[data-atlas] :is(#atlas,.block) .grid{grid-template-columns:minmax(0,1fr)}
+ html[data-atlas] .hero .actions{gap:12px;flex-wrap:wrap}
+ html[data-atlas] .orbit-bar{gap:7px;flex-wrap:wrap}
+ html[data-atlas] .orbit-bar .wordmark{letter-spacing:.05em}
+ html[data-atlas] .intro #lookup input{min-width:0;flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-atlas] :is(button,a):hover{transform:none!important;transition:none!important}
+}

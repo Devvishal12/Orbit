@@ -1,3 +1,4 @@
+import './atlas-theme.js';
 const pages=[
  ['index','Dashboard'],['solar-system','3D Solar System'],['planets','Planets'],['moons','Moons'],['sun','Sun'],
  ['asteroids-comets','Asteroids & Comets'],['missions','Space Missions'],['satellites','Live Satellites'],
@@ -23,12 +24,53 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!directory.hidden){
 bar.addEventListener('focusout',e=>{if(e.relatedTarget&&!bar.contains(e.relatedTarget))toggle(false)});
 const theme=bar.querySelector('.palette');
 function apply(){
- const light=localStorage.getItem('orbit-theme')==='light';
+ let choice;
+ try{choice=localStorage.getItem('orbit-theme')}catch{}
+ const light=choice?choice==='light':!system.matches;
+ document.documentElement.dataset.atlas=light?'light':'dark';
+ theme.setAttribute('aria-pressed',String(!light));
  document.body.classList.toggle('light',light);
  theme.textContent=light?'☾':'☀';
+ window.dispatchEvent(new Event('atlas-theme'));
 }
-theme.onclick=()=>{localStorage.setItem('orbit-theme',document.body.classList.contains('light')?'dark':'light');apply()};
+const system=matchMedia('(prefers-color-scheme: dark)');
+system.addEventListener('change',apply);
+theme.onclick=()=>{
+ const next=document.body.classList.contains('light')?'dark':'light';
+ try{localStorage.setItem('orbit-theme',next);apply()}catch{
+   document.body.classList.toggle('light',next==='light');
+   document.documentElement.dataset.atlas=next;
+   theme.textContent=next==='light'?'☾':'☀';
+ }
+};
 apply();window.addEventListener('pageshow',apply);
 const ist=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',timeStyle:'medium'});
 function tick(){bar.querySelector('time').textContent=ist.format(Date.now())+' IST'}
 tick();setInterval(tick,1000);
+
+const intro=document.querySelector('.hero .intro');
+const lookup=document.getElementById('lookup');
+if(intro&&lookup){
+ intro.insertBefore(lookup,document.getElementById('quick'));
+ const search=lookup.querySelector('input');
+ search.setAttribute('aria-keyshortcuts','/');
+ document.addEventListener('keydown',e=>{
+   if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]')&&!document.querySelector('dialog[open]')){
+     e.preventDefault();search.focus();
+   }
+ });
+}
+const cover=document.querySelector('.topic-cover>div');
+const sections=Array.from(document.querySelectorAll('main>.block,main>#atlas,main>.luna:not(#lunar-view)'));
+if(cover&&sections.length){
+ const links=document.createElement('div');
+ links.className='atlas-jumps';
+ sections.forEach((section,i)=>{
+   const heading=section.querySelector('h2');
+   if(!heading)return;
+   section.id||='chapter-'+i;
+   const anchor=document.createElement('a');
+   anchor.href='#'+section.id;anchor.textContent=heading.textContent+' ↓';links.append(anchor);
+ });
+ cover.append(links);
+}

@@ -1,3 +1,4 @@
+import {sites} from './surface-atlas.js';
 import {landmarks} from './landmarks.js';
 import {bodies} from './data.js';
 import {planetDetails,planetFactSource} from './planets.js';
@@ -109,7 +110,19 @@ const photo=node('a','');
 photo.className='location-photo';
 photo.target='_blank';
 photo.rel='noopener';
-card.querySelector('h2').after(photo);
+let site;
+const selector=node('select','');
+selector.style.cssText='display:block;width:100%;padding:.65rem;margin:.6rem 0;background:#121b2c;color:#fff;border:1px solid #8792ab;border-radius:10px;font:inherit';
+selector.setAttribute('aria-label','Explore another location');
+const coordinates=node('div','');
+coordinates.style.cssText='font:12px monospace;line-height:1.6';
+card.querySelector('h2').after(selector,coordinates,photo);
+selector.onchange=()=>{
+  const entry=sites[body.id][selector.selectedIndex-1];
+  site=entry?[entry[0],null,...entry.slice(1)]:landmarks[body.id];
+  pin.title=site[0];
+  locate();
+};
 model.append(pin);
 hero.append(placeButton,card);
 const rad=Math.PI/180;
@@ -370,7 +383,7 @@ function advance(t){
 }
 function locate(){
   if(!texture)return;
-  const [name,,lat,lon,description]=landmarks[body.id];
+  const [name,,lat,lon,description]=site;
   previousView??={...view};
   hero.classList.add('located');
   card.querySelector('small').textContent=body.name+' / '+(body.id==='neptune'?'Historical storm':worlds.indexOf(body)>3?'Cloud features':'Surface');
@@ -378,8 +391,21 @@ function locate(){
   card.querySelector('p').textContent=description;
   card.querySelector('.composition').textContent=planetDetails[body.id].atmosphere;
   card.querySelector('.recenter + a').href=$('#source').href;
+  const extra=selector.selectedIndex>0;
+  const gas=worlds.indexOf(body)>3;
+  coordinates.textContent=Math.abs(lat)+'° '+(lat<0?'S':'N')+' · '+Math.abs(lon)+'° '+(lon<0?'W':'E')+(gas?' · Illustrative longitude. Clouds drift.':' · Approximate center');
+  photo.hidden=extra;
+  photo.style.display=extra?'none':'';
+  if(extra){
+    card.querySelector('small').textContent=body.name+(gas?' / Atmosphere':' / Surface');
+    photo.href='https://images.nasa.gov/search?q='+encodeURIComponent(body.name+' '+name);
+    photo.textContent='Search NASA imagery ↗';
+    delete photo.dataset.asset;
+    photo.hidden=false;
+    photo.style.display='block';
+  }
   const [id,caption]=nasaViews[body.id];
-  if(photo.dataset.asset!==id){
+  if(!extra&&photo.dataset.asset!==id){
     photo.dataset.asset=id;
     photo.href='https://images.nasa.gov/details/'+id;
     const image=new Image();
@@ -399,7 +425,7 @@ function dismiss(){
   if(target)animateView(target);
 }
 function projectFeature(){
-  const [,,lat,lon]=landmarks[body.id],a=lat*rad,b=(lon+180)*rad+view.yaw;
+  const [,,lat,lon]=site,a=lat*rad,b=(lon+180)*rad+view.yaw;
   const x=Math.sin(b)*Math.cos(a),z=Math.cos(b)*Math.cos(a);
   const y=Math.cos(view.pitch)*Math.sin(a)-Math.sin(view.pitch)*z;
   const depth=Math.sin(view.pitch)*Math.sin(a)+Math.cos(view.pitch)*z;
@@ -531,6 +557,8 @@ async function select(){
   const arrival={duration:1120,fill:'backwards',easing:'cubic-bezier(.36,0,.32,1)'};
   canvas.tabIndex=inspecting?0:-1;
   hero.classList.toggle('rings',id==='saturn');
+  site=landmarks[id];
+  selector.replaceChildren(...[site,...sites[id]].map(([label])=>new Option(label,label)));
   pin.title=landmarks[id][0];
   pin.setAttribute('aria-label','Locate '+pin.title);
   placeButton.textContent='Locate · '+landmarks[id][0];

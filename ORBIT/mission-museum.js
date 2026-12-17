@@ -88,6 +88,23 @@ function dossier(parent,id){
  };
 }
 const events={OI:'Orbit insertion',EN:'Encounter',L:'Landing',AL:'Attached during landing',REL:'Release',DEP:'Deployment',TX:'Transmission ends',O:'Orbit',R:'Reentry',DK:'Docking',UDK:'Undocking',EO:'Departure',D:'Decay',N:'Lost contact'};
+const featured=['1977-076','2006-001','2023-098','1975-075','2005-029','2011-070','2013-060','2013-063','2018-042','2020-052','1973-085','2004-030','1989-033','2005-045','1999-068','1989-084','2011-040','1997-061'];
+const timelineName=tag=>$('flight').options[featured.indexOf(tag)]?.text||'';
+const scienceNotes={
+ '2023-098':[
+ 'The propulsion module carried SHAPE to study the spectrum and polarization of light from Earth. The mission tested autonomous navigation and a controlled descent near the lunar south pole.',
+ 'Vikram carried ChaSTE to measure temperatures below the surface, ILSA to detect vibrations and a Langmuir probe for near-surface plasma. A passive laser reflector supports ranging.',
+ 'Pragyan used a laser spectrometer and an alpha-particle X-ray spectrometer. Measurements confirmed sulphur in the south polar region. The lander and rover entered sleep in September 2023.'
+ ],
+ '2019-042':[
+ 'The orbiter, Vikram lander and Pragyan rover launched together on 22 July 2019. The orbiter used cameras, radar and spectrometers to investigate lunar topography, minerals and water.',
+ 'The lander separated before its September descent. The rover was carried inside Vikram and could not deploy. A successful orbiter and a failed landing are recorded separately.'
+ ],
+ '2013-060':[
+ 'After launch on a PSLV, a series of Earth orbits raised the spacecraft’s apogee. The main engine placed it in Mars orbit on 24 September 2014.',
+ 'The Mars Colour Camera, Thermal Infrared Imaging Spectrometer and Methane Sensor for Mars studied the planet remotely. The Lyman Alpha Photometer and MENCA investigated the upper atmosphere.'
+ ]
+};
 const missions={
  '2023-098':['Chandrayaan-3','ISRO launched 3,900 kg on LVM3. The 2,148 kg propulsion module carried a 1,752 kg lander module including the 26 kg Pragyan rover. Vikram touched down on 23 August 2023. The rover used LIBS and APXS to investigate elements in the soil. The 1,726 kg lander-only figure below is calculated by subtraction.','https://www.isro.gov.in/Chandrayaan3_Details.html'],
  '2019-042':['Chandrayaan-2','The orbiter reached lunar orbit. Contact with Vikram was lost during descent and the lander and rover were lost. The orbiter continued its separate science mission.','https://www.isro.gov.in/Chandrayaan2.html'],
@@ -103,7 +120,18 @@ function craftCard(box,r){
  if(comment)el(box,'p',comment);
  if(key.startsWith('F'))el(box,'p','Launch failure · the intended destination was not reached.');
  fields(box,[['Object mass',mass?mass+' kg':'Unreported'],['Dry mass',dry&&dry+' kg'],['Attached total',total&&total+' kg'],['Launch ID',id],['Other name',alias!==name&&alias],['Operator / state',[owner,state].filter(Boolean).join(' · ')],['Programme',program],['Manufacturer',maker],['Bus / engine',[bus,motor].filter(Boolean).join(' · ')],['Record',key+' · '+category],['Early operations',({S:'Success',F:'Failure',U:'Uncertain',N:'No test'})[result]],['Catalog operations end',end&&end!=='*'&&end]]);
- dossier(box,id);
+ if(scienceNotes[tag]){
+   const science=el(box,'details');el(science,'summary','ISRO · instruments and mission history');
+   for(const text of scienceNotes[tag])el(science,'p',text);
+ }else dossier(box,id);
+ if(timelineName(tag)){
+   button(box,'Play through '+timelineName(tag)+' ↑',()=>{
+     $('flight').selectedIndex=featured.indexOf(tag);
+     $('flight').dispatchEvent(new Event('change'));
+     $('flight-log').scrollIntoView({block:'start'});
+     $('replay').click();
+   });
+ }
  if(phases.length){
    const timeline=el(box,'details');timeline.open=true;
    el(timeline,'summary','Encounter & surface log ('+phases.length+')');
@@ -143,7 +171,7 @@ async function register(){
    }
  }
  function index(r){
-   if(!indexed.has(r))indexed.set(r,norm([...r.slice(0,6),...r.slice(9,19),missions[r[17]]?.[0]].join(' ')));
+   if(!indexed.has(r))indexed.set(r,norm([...r.slice(0,6),...r.slice(9,19),missions[r[17]]?.[0],timelineName(r[17]),r[16]==='S57320'?'Vikram':'',r[15]==='IN'?'India':''].join(' ')));
    return indexed.get(r);
  }
  async function update(prefer=false){

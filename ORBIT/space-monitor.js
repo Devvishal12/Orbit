@@ -47,7 +47,12 @@ function draw(){
   const gap=!i||t-rows[i-1].t>(m.key==='Kp'?4:.15)*hour;
   return (gap?'M':'L')+Math.round(800*(t-start)/(end-start||1))+' '+(hi===lo?75:Math.round(138-126*(v-lo)/(hi-lo)));
  }).join(' '));
- $('span').textContent=ist.format(start)+' → '+ist.format(end)+' IST · Min '+m.format(lo)+' · Max '+m.format(hi);
+ const stats=[ist.format(start)+' → '+ist.format(end)+' IST','Min '+m.format(lo),'Max '+m.format(hi)];
+ $('span').replaceChildren(...stats.map(text=>{
+  const label=document.createElement('span');
+  label.textContent=text;
+  return label;
+ }));
  cursor.max=String(rows.length-1);
  cursor.value=cursor.max;
  cursor.oninput=()=>{

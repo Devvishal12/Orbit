@@ -1,3 +1,5 @@
+import {giantWeather,moonNotes} from './giant-weather.js';
+import {signals} from './planet-signals.js';
 import {metrics,orbits,layers,history,hazards,weather,aurora} from './planet-lab-data.js';
 import {planetDetails} from './planets.js';
 
@@ -20,7 +22,30 @@ root.innerHTML=`<style>
 #planet-lab h3{font-size:clamp(22px,3vw,32px);line-height:1.2;color:white;margin:8px 0}
 #planet-lab [hidden]{display:none}
 @media(max-width:760px){#planet-lab .bench{grid-template-columns:1fr}#planet-lab nav{flex-wrap:nowrap;overflow:auto;padding-bottom:8px}#planet-lab nav button{white-space:nowrap}}
-</style><small>ORBIT / PLANET LAB</small><nav aria-label="Planet experiments"></nav>
+#planet-lab{color-scheme:dark;min-width:0;box-sizing:border-box}
+#planet-lab *{box-sizing:border-box;min-width:0}
+#planet-lab .media:not(:empty){display:grid;gap:16px;background:#060e1b;padding:clamp(14px,3vw,28px);border:1px solid #34445a;border-radius:16px}
+#planet-lab .media strong{font-size:21px;line-height:1.3}
+#planet-lab .media span,#planet-lab label{font-size:14px;color:#bbc9dc}
+#planet-lab .media :is(audio,iframe){width:100%;border:0}
+#planet-lab iframe{aspect-ratio:16/9}
+#planet-lab .media span:empty{display:none}
+#planet-lab button,#planet-lab select{min-height:44px;font-size:14px}
+#planet-lab :focus-visible{outline:2px solid #ffe1bc;outline-offset:3px}
+#planet-lab nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:18px 0 26px}
+#planet-lab nav button{padding:6px;line-height:1.25;white-space:normal;border-radius:9px}
+#planet-lab .chooser{display:none}
+#planet-lab output{display:block;font-variant-numeric:tabular-nums}
+#planet-lab .play{margin-right:14px}
+#planet-lab .bench{align-items:start}
+#planet-lab .bench>div:first-child{align-self:center}
+#planet-lab p{margin:12px 0 16px}
+@media(max-width:1000px){
+ #planet-lab nav{display:none}
+ #planet-lab .chooser{display:block;width:100%;margin:12px 0 18px;font-size:16px}
+ #planet-lab .tools select{width:100%;font-size:16px}
+}
+</style><small>ORBIT / PLANET LAB</small><select class="chooser" aria-label="Planet experiment"></select><nav aria-label="Planet experiments"></nav>
 <div class="bench"><div><canvas width="800" height="480" role="img"></canvas><div class="media"></div></div>
 <div><h3></h3><div class="tools"></div><output></output><p></p><button class="play">Pause</button> <a target="_blank" rel="noopener">NASA facts ↗</a></div></div>`;
 document.querySelector('.worlds .tiles').after(root);
@@ -92,22 +117,27 @@ function update(){
   if(run&&!play.hidden)frame=requestAnimationFrame(tick);
 }
 play.onclick=()=>{run=!run;update()};
-function hush(){stopAudio?.();$('video')?.pause()}
+function hush(){stopAudio?.()}
 new IntersectionObserver(([e])=>{visible=e.isIntersecting;if(!visible)hush();update()}).observe(root);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hush();update()});
 reduced.addEventListener('change',()=>{run=!reduced.matches;update()});
+const chooser=$('.chooser');
+chooser.onchange=()=>{index=chooser.selectedIndex;render()};
 tabs.forEach((name,i)=>{
+ chooser.add(new Option(String(i+1).padStart(2,'0')+' · '+name));
  const b=document.createElement('button');b.textContent=name;
  b.onclick=()=>{index=i;render();b.scrollIntoView({block:'nearest',inline:'nearest'})};
  $('nav').append(b);
 });
 export function openLab(key){id=key;render()}
 function render(){
+  chooser.selectedIndex=index;
   hush();stopAudio=null;time=0;draw=null;
   $('.media').replaceChildren();tools.replaceChildren();play.hidden=false;canvas.hidden=false;
   [...$('nav').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
   const name=title(id),details=planetDetails[id], [radius,g,au,hours]=metrics[id];
   const giant=names.indexOf(id)>3;
+  root.querySelector('small').textContent='ORBIT / '+(giant?(names.indexOf(id)<6?'GAS GIANT':'ICE GIANT'):'ROCKY PLANET')+' / '+(index+1)+' OF '+tabs.length;
   $('h3').textContent=name+' · '+tabs[index];
   canvas.setAttribute('aria-label',$('h3').textContent+' illustration');
   source.href='https://science.nasa.gov/'+id+'/facts/';source.textContent='NASA facts ↗';
@@ -124,15 +154,27 @@ function render(){
   tools.oninput=()=>{explain();update()};
   if(index===0){
     const rows=layers[id],choice=control('Region · bottom to top',rows.map(s=>s.split(' | ')[0]));
-    explain=()=>message(...rows[choice()].split(' | '));
+    explain=()=>{
+      const [region,description]=rows[choice()].split(' | ');
+      message(region,description+(giant?'\n\n'+details.atmosphere+' The globe below the bands represents the visible clouds. Pressure increases inward.':''));
+    };
     scene=()=>{
       const count=rows.length;
       for(let i=count-1;i>=0;i--)dot(400,445,220+200*(i+1)/count,i===choice()?'#73d2ed':['#263854','#203149','#192942','#182236','#101a2e'][i]);
       sphere(id,400,445,220,time*.009);
+      if(giant){
+        for(let i=0;i<count;i++){
+          ctx.fillStyle=i===choice()?'#08162c':'#e7eef9';
+          ctx.textAlign='center';ctx.font='bold 21px system-ui';
+          ctx.fillText(rows[i].split(' | ')[0].split(' · ')[0],400,232-200*(i+.5)/count,330);
+        }
+      }
       label('Layer thickness exaggerated',400,425);
     };
   }
-  if(index===1){
+  if(index===1&&giant){
+    ({scene,explain}=giantWeather(id,ctx,sphere,control,message,source));
+  }else if(index===1){
     const speed=control('Animation speed',{min:1,max:5},2);
     explain=()=>message(weather[id][0],weather[id][1]+'\n'+details.climate+'\nIllustration • no live weather feed.');
     scene=()=>{
@@ -140,14 +182,13 @@ function render(){
       const t=time*speed()*.28;
       for(let i=0;i<400;i++){
         const k=i/400,a=k*27+t+i%3*tau/3,r=12+136*k;
-        let x=400+Math.cos(a)*r,y=240+Math.sin(a)*r*(id==='jupiter' ? .52 : 1);
-        if(['venus','uranus','mars','mercury'].includes(id)){
+        let x=400+Math.cos(a)*r,y=240+Math.sin(a)*r;
+        if(['venus','mars','mercury'].includes(id)){
           y=90+i*47%300;const w=Math.sqrt(192**2-(y-240)**2);
           x=id==='mercury'?430+((i*19+t*90)%350):400-w+((k*93+t*(1+.5*Math.sin(y*.06)))%1)*2*w;
         }
-        dot(x,y,2+3*k,id==='mars'?'#e6a06d66':id==='jupiter'?'#ffab7c88':'#fff8dc69');
+        dot(x,y,2+3*k,id==='mars'?'#e6a06d66':'#fff8dc69');
       }
-      if(id==='saturn')line(Array.from({length:7},(_,i)=>[400+155*Math.cos(i*tau/6+t*.1),240+155*Math.sin(i*tau/6+t*.1)]),'#ffe4aa',5);
     };
   }
   if(index===2||index===8){
@@ -176,6 +217,11 @@ function render(){
         const h=force()*(2+Math.sin(a*7+time*3));
         line([[x,y],[x*1.13,y-h]],id==='earth'?'#52fdbb88':'#b685ff88',3);
       }
+      if(id==='jupiter'){
+        const a=time*.91,x=r*.61*Math.cos(a),y=-r*.69+r*.1*Math.sin(a);
+        dot(x,y,5,'#b3faff');
+        line([[x,y],[x-11*Math.sin(a),y+4],[x-25*Math.sin(a),y+5]],'#6fe5ffc9',3);
+      }
       ctx.restore();
     };
   }
@@ -187,11 +233,14 @@ function render(){
       scene=()=>sphere(id,400,240,160,time*.01);
     }else{
       const pick=control('Selected moons',rows.map(m=>m[0])),rate=control('Earth days per second',{min:.05,max:2,step:.05},.25);
-      explain=()=>{const [moon,d,p]=rows[pick()];message(moon+' · '+d.toLocaleString()+' km', 'Semimajor axis from planet center. One orbit takes '+Math.abs(p)+' Earth days, '+(p<0?'retrograde':'prograde')+'.\n'+rate()+' days per second. Circular paths, compressed distances and arbitrary starting phases.')};
+      let elapsedDays=0,previous=0;
+      explain=()=>{const [moon,d,p]=rows[pick()];message(moon+' · '+d.toLocaleString()+' km', (moonNotes[moon]?moonNotes[moon]+'\n\n':'')+'Semimajor axis from planet center. One orbit takes '+Math.abs(p)+' Earth days, '+(p<0?'retrograde':'prograde')+'.\n'+rate()+' days per second. Circular paths, compressed distances and arbitrary starting phases.')};
       scene=()=>{
+        elapsedDays+=(time-previous)*rate();previous=time;
         sphere(id,400,240,62,time*.03);
+        label('Day '+elapsedDays.toFixed(2),90,36);
         rows.forEach(([moon,d,p],i)=>{
-          const r=115+226*Math.log(d/rows[0][1])/Math.max(.01,Math.log(rows.at(-1)[1]/rows[0][1])||1),a=i*2-time*rate()*tau/p;
+          const r=115+226*Math.log(d/rows[0][1])/Math.max(.01,Math.log(rows.at(-1)[1]/rows[0][1])||1),a=i*2-elapsedDays*tau/p;
           ctx.strokeStyle=pick()===i?'#ffdbb7':'#546481';ctx.beginPath();ctx.ellipse(400,240,r,r*.57,0,0,tau);ctx.stroke();
           const x=400+r*Math.cos(a),y=240+r*.57*Math.sin(a);
           dot(x,y,pick()===i?10:6,pick()===i?'#ffdbb7':'#bbcce1');if(pick()===i)label(moon,x,y-17);
@@ -224,28 +273,7 @@ function render(){
   }
   if(index===6){
     play.hidden=canvas.hidden=true;
-    const frequency=110*Math.sqrt(24/Math.abs(hours));
-    const button=document.createElement('button');
-    button.textContent='Play rotation tone';tools.append(button);
-    const audio=document.createElement('audio');
-    audio.controls=true;audio.preload='none';audio.style.width='100%';
-    audio.src='https://assets.science.nasa.gov/content/dam/science/psd/mars/downloadable_items/4/5/45857_FILTERED_HIGHLIGHTS_-_Sol16RoverDriveHighlights.mp3';
-    $('.media').append('NASA recording · Mars / Perseverance drive, Sol 16 · edited highlights',audio);
-    let ac;
-    stopAudio=()=>{audio.pause();ac?.close();ac=null;button.textContent='Play rotation tone'};
-    audio.onplay=()=>{ac?.close();ac=null;button.textContent='Play rotation tone'};
-    button.onclick=()=>{
-      if(ac)return stopAudio();
-      audio.pause();
-      if(!window.AudioContext){button.textContent='Audio synthesis unavailable';return}
-      ac=new AudioContext();
-      const osc=ac.createOscillator(),gain=ac.createGain();
-      osc.frequency.value=frequency;gain.gain.value=.06;
-      osc.connect(gain).connect(ac.destination);osc.start();
-      button.textContent='Stop tone';
-    };
-    explain=()=>message(frequency.toFixed(1)+' Hz · synthesized','The tone maps rotation to pitch. A 24-hour spin gives 110 Hz. Four times faster doubles the pitch. The separate microphone clip was recorded on Mars, independent of your planet selection.');
-    source.href='https://science.nasa.gov/resource/sounds-of-perseverance-mars-rover-driving-sol-16-90-second-highlights/';source.textContent='NASA audio ↗';
+    stopAudio=signals(id,name,hours,$('.media'),tools,source,message);
   }
   if(index===7||index===13){
     const pov=index===13,clock=control('Local solar time · 0–24',{min:0,max:24,step:.1},pov?12:6);
@@ -386,3 +414,4 @@ function render(){
   };
   explain();update();
 }
+

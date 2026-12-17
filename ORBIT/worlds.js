@@ -83,38 +83,40 @@ model.append(pin);
 hero.append(placeButton,card);
 const rad=Math.PI/180;
 let flight,previousView,tap;
-const rocky=(crust,mantle,core,center)=>[
-  ['Crust',crust,'Unknown','Solid silicate rock'],
-  ['Mantle',mantle,'Unknown','Hot, dense silicate minerals'],
-  ['Outer core',core,'Unknown','Iron-rich metal, possibly liquid'],
-  ['Central region',center,'Unknown','Iron-rich material. A solid inner core is uncertain.']
+const rocky=(surface,crust,base,center,heat)=>[
+  ['Crust',crust,surface+' at surface','Solid silicate rock. Thickness varies by region.'],
+  ['Mantle','Below crust to '+base,'Unknown','Hot, dense silicate minerals.'],
+  ['Outer core','From '+base,heat,'Iron-rich metal with lighter elements. The boundary depth is model-dependent.'],
+  ['Central region','Center at '+center,heat,'The central region is shown separately for orientation. Its physical boundary is uncertain.']
 ];
-const giant=(clouds,center,ice)=>[
-  ['Cloud tops','Reference level',clouds,'Hydrogen and helium with '+(ice?'methane':'ammonia clouds')],
-  ['Envelope','Below clouds','Unknown','Increasing pressure compresses molecular hydrogen into a dense fluid.'],
-  [ice?'Deep mantle':'Metallic region','Deep interior','Unknown',ice?'Hot, compressed water, ammonia and methane mixtures may occur here.':'Conducting metallic hydrogen helps generate the magnetic field.'],
-  ['Core region',center,'Unknown','Rock and heavier elements may blend gradually into surrounding fluid.']
+const giant=(mean,envelope,deep,center,heat,ice)=>[
+  ['Atmosphere','0 km reference · no solid surface',mean+' atmospheric mean','Hydrogen and helium with '+(ice?'methane.':'ammonia clouds.')],
+  ['Envelope',...envelope,'Increasing pressure compresses molecular hydrogen into a dense fluid.'],
+  [ice?'Deep mantle':'Metallic region',...deep,ice?'Models suggest hot, compressed mixtures of water, ammonia and methane.':'Conducting metallic hydrogen helps generate the magnetic field.'],
+  ['Core region','Center at ~'+center+' km',heat,'Rock and heavier elements may blend gradually into surrounding fluid.']
 ];
 const interiors={
-  mercury:rocky('Top tens of km','Down to ~400 km','From ~400 km','Center at 2,440 km'),
-  venus:rocky('Top tens of km','Down to ~3,000 km','From ~3,000 km','Center at 6,052 km'),
+  mercury:rocky('−180 to 430 °C','~26–35 km thick in different models','~400 km','2,440 km','Unknown'),
+  venus:rocky('~467 °C','Top tens of km · uncertain','~2,550–3,150 km','6,052 km','Unknown'),
   earth:[
     ['Crust','Surface to 5–70 km','Up to ~1,000 °C','Basaltic ocean floor and thicker continental rocks.'],
     ['Mantle','Base of crust–2,890 km','~1,000–3,700 °C','Solid magnesium-rich silicates flow slowly over geological time.'],
     ['Outer core','2,890–5,150 km','~4,000–5,500 °C','Moving liquid iron alloy generates Earth’s magnetic field.'],
     ['Inner core','5,150–6,371 km','~5,000–6,000 °C','Pressure keeps iron and nickel solid despite extreme heat.']
   ],
-  mars:rocky('Top tens of km','Down to ~1,700 km','From ~1,700 km','Center at 3,390 km'),
-  jupiter:giant('~−145 °C','Center at ~69,911 km',false),
-  saturn:giant('~−178 °C','Center at ~58,232 km',false),
-  uranus:giant('~−197 °C','Center at ~25,362 km',true),
-  neptune:giant('~−201 °C','Center at ~24,622 km',true)
+  mars:rocky('−153 to 20 °C','~10–50 km thick','~1,715–1,740 km','3,390 km','~1,730–2,130 °C · core estimate'),
+  jupiter:giant('−110 °C',['Transition near 3,000 km','Unknown'],['~14,000 km down in one model','Unknown'],'69,911','Unknown',false),
+  saturn:giant('−140 °C',['Outermost gas ~1,000 km thick','Unknown'],['Below the molecular envelope · uncertain','Unknown'],'58,232','~11,700 °C · model',false),
+  uranus:giant('−195 °C',['~300 km below 1 bar','~47 °C at 100 bar'],['Below the envelope · uncertain','Unknown'],'25,362','~4,980 °C near core',true),
+  neptune:giant('−200 °C',['Below cloud level · uncertain','Unknown'],['Possible methane breakdown at ~7,000 km','Unknown'],'24,622','~5,100 °C · model',true)
 };
 const layers=node('button','Layers'),panel=node('aside','');
 layers.className='layer-toggle';
 panel.className='place-card layer-panel';
 panel.hidden=true;
 panel.innerHTML='<button class="dismiss" aria-label="Close layers">×</button><small></small><h2></h2><nav aria-label="Planet layers"></nav><p></p><strong></strong><p></p><small>Illustrative model · Not to scale · Estimated values</small>';
+const references=node('div','');
+panel.append(references);
 hero.append(layers,panel);
 let cutting=false,savedZoom;
 function chooseLayer(i){
@@ -150,6 +152,18 @@ layers.onclick=()=>{
     const button=node('button',name);
     button.onclick=()=>chooseLayer(i);
     return button;
+  }));
+  const wiki=body.id==='mercury'?'Mercury_(planet)':body.name;
+  references.replaceChildren(...[
+    ['NASA facts','https://science.nasa.gov/'+body.id+'/facts/'],
+    ['Temperatures','https://science.nasa.gov/solar-system/temperatures-across-our-solar-system/'],
+    ['Interior models','https://en.wikipedia.org/wiki/'+wiki+'#Internal_structure']
+  ].map(([label,url])=>{
+    const link=node('a',label+' ↗');
+    link.href=url;
+    link.target='_blank';
+    link.rel='noopener';
+    return link;
   }));
   panel.scrollTop=0;
   panel.querySelector('.dismiss').focus({preventScroll:true});

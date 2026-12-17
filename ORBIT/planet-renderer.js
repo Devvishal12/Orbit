@@ -25,7 +25,11 @@ void main() {
 `;
 
 const fragmentSource = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D uMap;
 uniform float uRing;
 uniform float uAtmosphere;
@@ -90,10 +94,13 @@ void main() {
   float rim = pow(1. - max(normal.z, 0.), 4.) * (.22 + .78*sun);
   if (uVisit > .5) {
     float incidence = dot(normal,light);
-    float terminator = smoothstep(-.09,.09,incidence);
+    float terminator = smoothstep(-.045-uAtmosphere*.25,.12,incidence);
     float limb = pow(clamp(1.-normal.z,0.,1.),3.);
-    lit = albedo*(.16 + 1.035*sqrt(max(0.,incidence+.018))*terminator);
-    rim = limb*(.05+1.7*smoothstep(-.14,.65,incidence));
+    float diffuse = sqrt(max(0.,incidence+.025))*terminator;
+    lit = albedo * mix(vec3(.065,.08,.115), vec3(1.04,1.02,1.), diffuse);
+    float haze = uAtmosphere*pow(clamp(1.-normal.z,0.,1.),1.6)*terminator;
+    lit = mix(lit,uTint,haze*.45);
+    rim = limb*(.04+.94*smoothstep(-.14,.65,incidence));
     lit += vec3(.11,.043,.016)*uAtmosphere*(1.-smoothstep(0.,.14,abs(incidence)));
   }
   gl_FragColor = vec4(lit + uTint * rim * uAtmosphere, 1.);
@@ -131,8 +138,8 @@ function createProgram(gl) {
 }
 
 function sphereGeometry() {
-  const rows = 48;
-  const columns = 72;
+  const rows = 96;
+  const columns = 192;
   const vertices = [];
   const triangles = [];
   for (let row = 0; row <= rows; row++) {
@@ -195,6 +202,8 @@ export function createPlanetRenderer(canvas) {
   );
   const position = gl.getAttribLocation(program, 'aPosition');
   const uv = gl.getAttribLocation(program, 'aUv');
+  const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
+  const filtering = anisotropy && Math.min(4, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
   const textures = new Map();
   gl.enableVertexAttribArray(position);
   gl.enableVertexAttribArray(uv);
@@ -220,6 +229,7 @@ export function createPlanetRenderer(canvas) {
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, filtering);
           gl.generateMipmap(gl.TEXTURE_2D);
           resolve(texture);
         };

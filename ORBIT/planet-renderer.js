@@ -33,6 +33,7 @@ uniform float uEmission;
 uniform vec3 uTint;
 uniform vec3 uLight;
 uniform float uVisit;
+uniform vec3 uCut;
 varying vec3 vNormal;
 varying vec2 vUv;
 varying vec3 vPosition;
@@ -56,6 +57,27 @@ void main() {
     return;
   }
 
+  if (uCut.x > 0.) {
+    vec2 q = vPosition.xy;
+    float wall = .75 * abs(q.x) + 1.01 * (1. - uCut.x);
+    if (vPosition.z > wall) {
+      float r = length(vec3(q, wall));
+      float band = r > .88 ? 0. : r > .56 ? 1. : r > .26 ? 2. : 3.;
+      vec3 c = band < .5 ? vec3(.56,.36,.23) : band < 1.5 ? vec3(.79,.22,.08) :
+               band < 2.5 ? vec3(1.,.55,.1) : vec3(1.,.87,.54);
+      if (uCut.z > .5 && band < 2.5) {
+        c = mix(vec3(.38,.76,.97),vec3(.08,.19,.46),1.-r);
+        if (uCut.z < 1.5) c = mix(c,vec3(.96,.56,.26),r*.84);
+      }
+      float strata = sin(180.*r + 2.*sin(q.y*28.) + sin(q.x*47.));
+      float edge = min(abs(r-.88),min(abs(r-.56),abs(r-.26)));
+      c *= (.93 + .055*strata + .12*sin(33.*r)) * (q.x < 0. ? .79 : 1.);
+      c *= abs(band-uCut.y)<.5 ? 1.23 : .82;
+      c += .25*(1.-smoothstep(.0,.009,edge));
+      gl_FragColor = vec4(c,1.);
+      return;
+    }
+  }
   vec3 normal = normalize(vNormal);
   float sun = max(dot(normal, light), 0.);
   vec3 albedo = texture2D(uMap, vUv).rgb;
@@ -168,7 +190,7 @@ export function createPlanetRenderer(canvas) {
   const sphere = mesh(gl, sphereGeometry());
   const rings = mesh(gl, ringGeometry());
   const uniforms = Object.fromEntries(
-    ['uAspect', 'uAngles', 'uScale', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit']
+    ['uAspect', 'uAngles', 'uScale', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uCut']
       .map(name => [name, gl.getUniformLocation(program, name)])
   );
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -230,6 +252,7 @@ export function createPlanetRenderer(canvas) {
     gl.uniform1f(uniforms.uScale, (body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
     gl.uniform3f(uniforms.uLight, ...(view.light || [-.7,.5,.65]));
+    gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
     gl.uniform1f(uniforms.uVisit, view.light ? 1 : 0);
     gl.uniform1f(uniforms.uAtmosphere, planet.atmosphere);
     gl.uniform1f(uniforms.uEmission, planet.emission ?? 0);
@@ -237,7 +260,7 @@ export function createPlanetRenderer(canvas) {
     gl.uniform1f(uniforms.uRing, 0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     drawMesh(sphere);
-    if (body.id === 'saturn') {
+    if (body.id === 'saturn' && !view.cut) {
       gl.uniform1f(uniforms.uRing, 1);
       gl.uniform3f(uniforms.uAngles, 0, view.pitch, planet.roll);
       gl.depthMask(false);

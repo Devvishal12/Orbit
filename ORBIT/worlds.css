@@ -106,3 +106,13 @@
 .location-photo img{display:block;width:100%;height:clamp(110px,21svh,210px);object-fit:contain;background:#050a13;border-radius:12px;margin-bottom:6px}
 .picture .feature-pin{border-radius:50%;cursor:pointer}
 .picture .feature-pin::after{content:"";position:absolute;inset:-12px;border-radius:50%}
+
+.picture .layer-toggle{display:none;position:absolute;top:16px;left:3%;z-index:3;color:white;background:#0c1526ed;border:1px solid #ffffff45;padding:11px 16px}
+.picture.inspect:not(.located) .layer-toggle:enabled{display:block}
+.layer-panel nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.layer-panel nav button{padding:9px 4px;font-size:13px}
+.layer-panel button[aria-pressed=true]{background:#ffcf96;color:#101827}
+@media(max-width:760px){
+ .picture.inspect:not(.located) .place-button{left:auto;right:3%;translate:none;max-width:70%;padding-inline:8px;white-space:normal}
+ .picture .layer-toggle{padding-inline:9px}
+}

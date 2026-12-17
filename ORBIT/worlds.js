@@ -11,14 +11,17 @@ const touches=new Map();
 try{renderer=createPlanetRenderer(canvas)}catch{}
 function paint(t){
   if(!texture||!visible||document.hidden)return;
+  const goal=cutting?1:0;
+  const step=motion.matches?1:Math.max(1,Math.min(50,t-last))/720;
+  view.cut=Math.max(0,Math.min(1,(view.cut||0)+(cutting?step:-step)));
   if(flight)advance(t);
   else if(spin&&!touches.size){
     const reverse=['venus','uranus'].includes(body.id);
     view.yaw+=(reverse?-1:1)*Math.min(60,t-last)*(previousView ? .000036:.00017);
 
   }
-  if(flight||(spin&&!touches.size))frame=requestAnimationFrame(paint);
-  if(hero.classList.contains('inspect'))projectFeature();
+  if(view.cut!==goal||flight||(spin&&!touches.size))frame=requestAnimationFrame(paint);
+  if(hero.classList.contains('inspect')&&!cutting)projectFeature();
   last=t;
   renderer.draw(body,texture,view);
   fallback.hidden=true;
@@ -80,7 +83,87 @@ model.append(pin);
 hero.append(placeButton,card);
 const rad=Math.PI/180;
 let flight,previousView,tap;
+const rocky=(crust,mantle,core,center)=>[
+  ['Crust',crust,'Unknown','Solid silicate rock'],
+  ['Mantle',mantle,'Unknown','Hot, dense silicate minerals'],
+  ['Outer core',core,'Unknown','Iron-rich metal, possibly liquid'],
+  ['Central region',center,'Unknown','Iron-rich material. A solid inner core is uncertain.']
+];
+const giant=(clouds,center,ice)=>[
+  ['Cloud tops','Reference level',clouds,'Hydrogen and helium with '+(ice?'methane':'ammonia clouds')],
+  ['Envelope','Below clouds','Unknown','Increasing pressure compresses molecular hydrogen into a dense fluid.'],
+  [ice?'Deep mantle':'Metallic region','Deep interior','Unknown',ice?'Hot, compressed water, ammonia and methane mixtures may occur here.':'Conducting metallic hydrogen helps generate the magnetic field.'],
+  ['Core region',center,'Unknown','Rock and heavier elements may blend gradually into surrounding fluid.']
+];
+const interiors={
+  mercury:rocky('Top tens of km','Down to ~400 km','From ~400 km','Center at 2,440 km'),
+  venus:rocky('Top tens of km','Down to ~3,000 km','From ~3,000 km','Center at 6,052 km'),
+  earth:[
+    ['Crust','Surface to 5–70 km','Up to ~1,000 °C','Basaltic ocean floor and thicker continental rocks.'],
+    ['Mantle','Base of crust–2,890 km','~1,000–3,700 °C','Solid magnesium-rich silicates flow slowly over geological time.'],
+    ['Outer core','2,890–5,150 km','~4,000–5,500 °C','Moving liquid iron alloy generates Earth’s magnetic field.'],
+    ['Inner core','5,150–6,371 km','~5,000–6,000 °C','Pressure keeps iron and nickel solid despite extreme heat.']
+  ],
+  mars:rocky('Top tens of km','Down to ~1,700 km','From ~1,700 km','Center at 3,390 km'),
+  jupiter:giant('~−145 °C','Center at ~69,911 km',false),
+  saturn:giant('~−178 °C','Center at ~58,232 km',false),
+  uranus:giant('~−197 °C','Center at ~25,362 km',true),
+  neptune:giant('~−201 °C','Center at ~24,622 km',true)
+};
+const layers=node('button','Layers'),panel=node('aside','');
+layers.className='layer-toggle';
+panel.className='place-card layer-panel';
+panel.hidden=true;
+panel.innerHTML='<button class="dismiss" aria-label="Close layers">×</button><small></small><h2></h2><nav aria-label="Planet layers"></nav><p></p><strong></strong><p></p><small>Illustrative model · Not to scale · Estimated values</small>';
+hero.append(layers,panel);
+let cutting=false,savedZoom;
+function chooseLayer(i){
+  view.layer=i;
+  const [name,depth,temp,material]=interiors[body.id][i];
+  panel.querySelector('h2').textContent=name;
+  panel.querySelector('p').textContent='Depth · '+depth;
+  panel.querySelector('strong').textContent='Temperature · '+temp;
+  panel.querySelectorAll('p')[1].textContent=material;
+  [...panel.querySelector('nav').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+  refresh();
+}
+function closeLayers(){
+  cutting=false;
+  panel.hidden=true;
+  hero.classList.remove('located');
+  view.zoom=savedZoom;
+  layers.focus({preventScroll:true});
+  refresh();
+}
+layers.onclick=()=>{
+  if(!texture||cutting)return;
+  flight=null;
+  cutting=true;
+  savedZoom=view.zoom;
+  view.zoom=body.id==='saturn'?1.86:1.08;
+  view.family=['uranus','neptune'].includes(body.id)?2:['saturn','jupiter'].includes(body.id)?1:0;
+  panel.hidden=false;
+  pin.hidden=true;
+  hero.classList.add('located');
+  panel.querySelector('small').textContent=body.name+' / Interior';
+  panel.querySelector('nav').replaceChildren(...interiors[body.id].map(([name],i)=>{
+    const button=node('button',name);
+    button.onclick=()=>chooseLayer(i);
+    return button;
+  }));
+  panel.scrollTop=0;
+  panel.querySelector('.dismiss').focus({preventScroll:true});
+  chooseLayer(0);
+};
+panel.querySelector('.dismiss').onclick=closeLayers;
+function pickLayer(x,y){
+  const r=Math.hypot(1.25*x,y);
+  if(r<=1)chooseLayer(r>.88?0:r>.56?1:r>.26?2:3);
+}
 function clearPlace(){
+  cutting=false;
+  panel.hidden=true;
+  if(view)view.cut=0;
   flight=null;previousView=null;
   hero.classList.remove('located');
   card.hidden=pin.hidden=true;
@@ -147,6 +230,11 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{
   if(tap&&tap.pointerId===e.pointerId&&hero.classList.contains('inspect')){
     const r=canvas.getBoundingClientRect();
+    if(cutting){
+      const radius=r.width*view.zoom*(body.id==='saturn' ? .45 : .77)/2;
+      tap=null;
+      return pickLayer((e.clientX-r.left-r.width/2)/radius,(e.clientY-r.top-r.height/2)/radius);
+    }
     const distance=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
     if(distance<=r.width*view.zoom*(body.id==='saturn' ? .45 : .77)/2)locate();
   }
@@ -191,7 +279,7 @@ hero.addEventListener('touchend',e=>{
 },{passive:true});
 document.addEventListener('keydown',e=>{
   if(hero.classList.contains('inspect')){
-    if(e.key==='Escape'){if(previousView)dismiss();else inspect(false)}
+    if(e.key==='Escape'){if(cutting)closeLayers();else if(previousView)dismiss();else inspect(false)}
   }else if(hero.getBoundingClientRect().bottom>0&&!e.altKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
     change(e.key==='ArrowRight'?1:-1);
   }
@@ -206,7 +294,7 @@ async function select(){
   pin.title=landmarks[id][0];
   pin.setAttribute('aria-label','Locate '+pin.title);
   placeButton.textContent='Locate · '+landmarks[id][0];
-  placeButton.disabled=true;
+  layers.disabled=placeButton.disabled=true;
   hero.style.setProperty('--sky-color',({mercury:'transparent',venus:'#ffd994',earth:'#50baff',mars:'#ed9564',jupiter:'#f9d4ad',saturn:'#eedbad',uranus:'#99faff',neptune:'#698cff'})[id]);
   hero.style.setProperty('--air-width',id==='saturn'?'48.6%':'83.16%');
   $('#line').textContent=body.line;
@@ -248,7 +336,7 @@ async function select(){
   try{
     const loaded=await renderer.load(id);
     if(body.id!==id)return;
-    texture=loaded;placeButton.disabled=false;refresh();
+    texture=loaded;layers.disabled=placeButton.disabled=false;refresh();
     canvas.style.opacity=1;
     $('.tools').hidden=!hero.classList.contains('inspect');
     $('#hint').textContent='Drag to rotate · Pinch to zoom · Illustrative spin';

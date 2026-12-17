@@ -55,6 +55,21 @@
 #lab article{height:100%;box-sizing:border-box}
 .solar h3{margin:12px 0;font-size:clamp(22px,2.2vw,34px)}
 .solar output{overflow-wrap:anywhere}
+#sunlight{scroll-margin-top:90px}
+#sunlight .journey{margin-bottom:22px}
+#sunlight .flight-card{background:radial-gradient(ellipse at left,#572412,#100f1c 65%);color:#fff3dc;padding:clamp(14px,2vw,28px)}
+#sunlight .times{display:flex;justify-content:space-between;gap:10px;font:12px/1.5 monospace}
+#sunlight .times strong{display:block;color:#ffc281;font-size:clamp(16px,1.7vw,28px)}
+#sunlight .times div:last-child{text-align:right}
+#sunlight .times div:last-child strong{color:#9bddff}
+#sunlight details{border-top:1px solid var(--edge);padding:14px 0}
+#sunlight summary{cursor:pointer;font-weight:700;line-height:1.6}
+#sunlight summary::marker{color:var(--gold)}
+#sunlight details p{margin:10px 0 0;font-size:16px}
+@media(prefers-reduced-motion:no-preference){
+ #sunlight .beam{animation:sunbeam 4s ease-in-out 2}
+ @keyframes sunbeam{0%{transform:translateX(0);opacity:0}10%,85%{opacity:1}100%{transform:translateX(229px);opacity:0}}
+}
 </style>
 </head>
 <body data-topic="sun">
@@ -90,7 +105,39 @@
 <button id="reload">Refresh</button> <a href="space-weather.html">Space weather ↗</a>
 <p><a href="https://helioviewer.org/">Helioviewer ↗</a> · <a href="https://www.swpc.noaa.gov/products/goes-x-ray-flux">NOAA GOES ↗</a></p>
 </div></div></section>
-<section class="solar"><small>02 / FROM SUN TO EARTH</small><h2>What reaches us?</h2>
+<section class="solar" id="sunlight"><small>02 / FROM SUN TO EARTH</small><h2>How old is the sunlight on your skin?</h2>
+<div class="solar-panel solar-data journey">
+<div>
+<div class="instrument flight-card">
+<div class="times"><div>INSIDE THE SUN<strong>≈ 170,000 years</strong></div><div>ACROSS SPACE<strong>≈ 8 min 20 s</strong></div></div>
+<svg viewBox="0 0 460 204" role="img" aria-label="Energy takes a winding path inside the Sun. Visible light travels directly from its surface to Earth.">
+<defs><radialGradient id="ember"><stop stop-color="#fffbd6"/><stop offset=".5" stop-color="#ffb52d"/><stop offset="1" stop-color="#dc4a16"/></radialGradient>
+<radialGradient id="ocean" cx=".18" cy=".36" r=".8"><stop stop-color="#c3faff"/><stop offset=".54" stop-color="#3584c2"/><stop offset="1" stop-color="#101c39"/></radialGradient></defs>
+<g transform="translate(97 102)" stroke="#ffda87"><circle r="89" fill="url(#ember)"/><circle r="67"/><circle r="30"/>
+<path d="M0 0l19 -14 -5 26 17 -7 -9 -24 24 10 -8 25 19 -10 -8 -29 14 18 Q81 -27 89 0" stroke="#702410" stroke-width="3" stroke-linejoin="round"/>
+<circle r="6" fill="#fff"/></g>
+<path d="M186 102H416" stroke="#ffd487" stroke-dasharray="5 5"/>
+<g class="beam" fill="#fff"><circle cx="187" cy="102" r="10" opacity=".22"/><circle cx="187" cy="102" r="4"/></g>
+<circle cx="433" cy="102" r="17" fill="url(#ocean)" stroke="#8bdfff"/>
+<path d="M420 96l8 -8 7 4 -5 7 2 5 -6 7 -1 -9Z" fill="#76bc98"/>
+<g fill="#ffedd6" text-anchor="middle" font-size="15"><text x="300" y="84">≈ 149.6 million km</text><text x="433" y="141">Earth</text></g>
+</svg>
+<div class="times">Illustration · distances and times compressed</div>
+</div>
+<p>The sunshine warming your hand left the Sun just minutes ago. The energy behind it may have started moving outward before humans built the first cities.</p>
+<a href="https://science.nasa.gov/sun/facts/">NASA · Inside the Sun ↗</a>
+</div>
+<div>
+<details open><summary>01 · A tiny loss of mass powers the Sun</summary>
+<p>At about 15 million °C, hydrogen nuclei fuse in a series of reactions. Four protons ultimately form a helium nucleus. A small difference in mass becomes energy, including high-energy light. <a href="#fusion-lab">Try the fusion steps ↓</a></p></details>
+<details><summary>02 · Why does the journey take so long?</summary>
+<p>Dense plasma scatters, absorbs and re-emits light. Energy travels in tiny, unpredictable steps, sometimes heading back toward the center. Farther out, rising hot plasma carries heat toward the surface.</p>
+<p>NASA estimates roughly 170,000 years for energy to work its way outward. That estimate describes energy transport. Individual photons are created and absorbed along the way.</p></details>
+<details><summary>03 · The last 8 minutes and 20 seconds</summary>
+<p>At the photosphere, the gas becomes transparent enough for visible light to escape. Across nearly empty space, light travels about 300,000 km every second. At Earth’s average orbital distance, the trip takes about 500 seconds.</p>
+<p>Earth’s orbit is slightly elliptical, so sunlight arrives a few seconds sooner in early January than in early July.</p></details>
+</div></div>
+<h3>What else reaches us?</h3>
 <div class="solar-data"><article class="solar-panel"><h3>Light · about 8 min 20 s</h3><p>A flare releases magnetic energy and brightens a small area of the solar atmosphere. Its X-rays can disrupt radio on Earth’s sunlit side.</p></article>
 <article class="solar-panel"><h3>Plasma · hours to days</h3><p>A coronal mass ejection carries magnetized plasma into space. If it reaches Earth, it can trigger a geomagnetic storm and auroras. Many flares have no associated ejection.</p></article></div>
 <p><a href="solar-system.html#sun">Explore the Sun in the solar system ↗</a></p></section>
@@ -100,7 +147,7 @@
 <article class="solar-panel"><small>MONTHLY SUNSPOT NUMBER</small><h3>The 11-year rhythm</h3><div class="instrument" id="chart"></div><input type="range" id="month" aria-label="Observation month"><output id="count"></output><p>Drag through up to 22 years of observations. The index weights groups and individual spots. Peaks mark periods of intense magnetic activity. Cycle lengths vary and the magnetic polarity reverses near each maximum.</p><a href="https://www.swpc.noaa.gov/products/solar-cycle-progression">NOAA solar cycle ↗</a></article></section>
 <section class="solar" id="lab"><small>04 / INTERACTIVE LAB</small><h2>From atoms to orbits</h2><div class="solar-data">
 <article class="solar-panel"><small>01 / DIAMETERS</small><h3>Beside the Sun</h3><select id="world" aria-label="Planet"></select><div class="instrument" id="scale"></div><output id="ratio"></output><p>Both disks use the same scale. The gap is for visibility. A rocky planet can appear smaller than a pixel on a phone.</p><a href="https://science.nasa.gov/solar-system/planets/">NASA planets ↗</a></article>
-<article class="solar-panel"><small>02 / PROTON–PROTON CHAIN</small><h3>Build helium</h3><div class="instrument" id="reaction"></div><div class="rack"><button id="fuse">Fuse nuclei →</button></div><p id="physics"></p><a href="https://science.nasa.gov/sun/facts/">NASA solar core ↗</a></article>
+<article class="solar-panel" id="fusion-lab"><small>02 / PROTON–PROTON CHAIN</small><h3>Build helium</h3><div class="instrument" id="reaction"></div><div class="rack"><button id="fuse">Fuse nuclei →</button></div><p id="physics"></p><a href="https://science.nasa.gov/sun/facts/">NASA solar core ↗</a></article>
 <article class="solar-panel"><small>03 / PARKER SOLAR PROBE</small><h3>Into the corona</h3><div class="instrument" id="path"></div><input id="flight" type="range" min="0" max="4" value="4" aria-label="Mission milestone"><output id="encounter"></output><p>Seven Venus gravity assists reduced orbital angular momentum, bringing the probe closer to the Sun. The curve illustrates the shrinking orbit, not live tracking.</p><a href="https://science.nasa.gov/mission/parker-solar-probe/">Mission log ↗</a></article>
 <article class="solar-panel"><small>04 / STELLAR EVOLUTION</small><h3>A star’s lifetime</h3><div class="instrument" id="life"></div><input id="age" type="range" min="0" max="4" value="1" aria-label="Evolution stage"><output id="era"></output><p>Stages are schematic. The Sun has too little mass to explode as a core-collapse supernova.</p><a href="https://science.nasa.gov/universe/stars/lifecycle/">NASA stellar evolution ↗</a></article>
 <article class="solar-panel"><small>05 / EARTH-DIRECTED CME</small><h3>When could it arrive?</h3><label for="speed">Launch speed · km/s</label><input id="speed" type="range" min="250" max="2500" step="50" value="800"><output id="arrival"></output><p>Simulation from now across 149.6 million km at constant speed. Solar wind drag, direction and magnetic orientation change the real arrival and impact.</p></article>

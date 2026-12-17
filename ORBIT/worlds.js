@@ -305,7 +305,7 @@ const fields={
   earth:[10,0,'Tilted dipole · ~10°','Moving liquid iron in Earth’s outer core sustains a magnetic field. The magnetic poles drift over time.'],
   mars:[0,0,'Magnetosphere of Mars','The Sun is on the left. Solar wind slows at the bow shock and its magnetic field wraps around the ionosphere. Twisted field lines and escaping ions stream into the magnetotail on the right. Small loops mark localized crustal magnetism, not a global dipole.'],
   jupiter:[10,0,'Jovian magnetosphere','Jupiter has the largest planetary magnetosphere in the solar system. It reaches 1–3 million km toward the Sun. Yellow arrows show solar wind bending around the violet boundary. The tail stretches over a billion km to the left, potentially reaching Saturn’s orbit. Distances are compressed.'],
-  saturn:[0,0,'Nearly aligned dipole','Saturn’s magnetic axis almost coincides with its rotation axis. The field originates deep inside the planet.'],
+  saturn:[0,0,'Saturn’s magnetosphere','Solar wind from the left bends around the silver bow shock. The inner boundary is the magnetopause. Red shows the hot plasma sheet stretching into the tail. The blue dot traces Titan’s orbit and its wake. Saturn’s magnetic axis nearly aligns with its spin axis.'],
   uranus:[59,.3,'Offset dipole · ~59°','A large tilt and an off-center field make the magnetosphere change orientation dramatically as Uranus rotates.'],
   neptune:[47,.5,'Offset dipole · ~47°','Neptune’s magnetic axis is tilted and displaced from its center. The real field also has strong non-dipole components.']
 };
@@ -336,7 +336,7 @@ fieldButton.onclick=()=>{
   const [,,title,detail]=view.field;
   fieldCard.querySelector('small').textContent=body.name+' / Magnetic field';
   fieldCard.querySelector('h2').textContent=title;
-  fieldCard.querySelector('p').textContent=['mars','jupiter'].includes(body.id)?detail:detail+' Solar wind arrives from the right. The red arc marks the bow shock. The blue wake extends away from the Sun.';
+  fieldCard.querySelector('p').textContent=['mars','jupiter','saturn'].includes(body.id)?detail:detail+' Solar wind arrives from the right. The red arc marks the bow shock. The blue wake extends away from the Sun.';
   fieldCard.querySelector('a').href='https://science.nasa.gov/'+body.id+'/facts/#magnetosphere';
   hero.classList.add('located');
   pin.hidden=true;

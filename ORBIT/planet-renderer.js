@@ -72,6 +72,51 @@ varying vec3 vPosition;
 void main() {
   vec3 light = normalize(uLight);
 
+  if(uRing>6.5){
+    // Saturn's solar-wind frame, with a tilted equatorial plasma sheet.
+    float t=6.283185*uFlow;
+    vec2 p=vPosition.xy;
+    vec2 q=mat2(.961,-.276,.276,.961)*p;
+    float tail=smoothstep(0.,5.,q.x);
+    q.y-=tail*.24*sin(1.5*q.x-t);
+    float nose=3.6+.10*sin(2.*t);
+    float shell=length(vec2(min(q.x,0.),q.y*1.16))-.22*max(q.x,0.);
+    float mp=shell-nose;
+    float bow=mp-1.07;
+    float sheath=smoothstep(-.12,.1,mp)*(1.-smoothstep(-.08,.12,bow));
+    vec3 silver=vec3(.79,.86,1.);
+    vec3 col=silver*(.26*sheath+.45*exp(-9.*abs(mp))+.38*exp(-5.*abs(bow)));
+    float inner=1.-smoothstep(-.22,.0,mp);
+    float disc=length(vec2(q.x,q.y*2.45));
+    float sheet=abs(q.y)-.82-.43*tail;
+    float heat=max(1.-smoothstep(2.7,4.9,disc),tail*(1.-smoothstep(-.6,.45,sheet)));
+    col+=inner*heat*vec3(.68,.045,.06)*(.78+.18*sin(3.*q.x-2.*t));
+    float angle=atan(q.y*2.45,q.x+.0001);
+    float orbit=exp(-35.*abs(disc-3.28));
+    float current=exp(-15.*abs(disc-2.65));
+    col+=silver*(.68*orbit+current*(.45+.42*cos(5.*angle-3.*t)));
+    vec2 moon=vec2(3.28*cos(t),1.34*sin(t));
+    float dist=length(q-moon);
+    col+=vec3(.55,.82,1.)*(1.-smoothstep(.075,.115,dist)+.65*exp(-6.*dist));
+    col+=vec3(.18,.68,.88)*exp(-10.*abs(q.y-moon.y))*smoothstep(0.,.18,q.x-moon.x)*exp(-1.7*abs(q.x-moon.x));
+    // Polar lobes fan out from the cusps into the tail.
+    float h=abs(q.y);
+    float arc=length(vec2(min(q.x,0.),h))-.32*max(q.x,0.);
+    float lobe=abs(fract((arc+.13*sin(q.x-t))*1.55)-.5);
+    float cusp=abs(q.x)-.85*(h-1.);
+    col+=silver*inner*smoothstep(.8,1.6,h)*smoothstep(-.25,.6,cusp)*(.48*exp(-18.*lobe)+.14*exp(-4.*lobe));
+    float path=q.x-.7*max(0.,4.3+min(0.,q.x))+.8*h;
+    float phase=fract(3.*uFlow-.76*path);
+    float lane=abs(mp-.53);
+    float arrow=(1.-smoothstep(.18,.23,phase))*(1.-smoothstep(.0,.04,lane-.82*phase));
+    float stem=(1.-smoothstep(.028,.06,lane))*(1.-smoothstep(.25,.53,phase));
+    float wind=abs(fract((q.y-.32*q.x)*.65)-.5);
+    float stream=(1.-smoothstep(.015,.04,wind))*smoothstep(.02,.36,bow)*(.42+.38*cos(5.*q.x-4.*t));
+    col+=vec3(1.,.63,.09)*(max(arrow,stem)+stream);
+    float opacity=clamp(max(col.r,max(col.g,col.b))*1.4,0.,1.);
+    gl_FragColor=vec4(col/max(.001,opacity),opacity);
+    return;
+  }
   if(uRing>5.5){
     vec2 q=vPosition.xy;
     float t=6.283185*uFlow;
@@ -443,9 +488,9 @@ export function createPlanetRenderer(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
     gl.uniform3f(uniforms.uWind,0,0,view.field ? .14 : .32);
-    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='jupiter' ? .18 : body.id==='saturn' ? .26 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
+    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='jupiter' ? .18 : body.id==='saturn' ? .15 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
-    gl.uniform3f(uniforms.uLight, ...(view.field ? (body.id==='mars'?[-.85,.3,.88]:[1,.08,.14]) : view.light || [-.7,.5,.65]));
+    gl.uniform3f(uniforms.uLight, ...(view.field ? ((body.id==='mars'||body.id==='saturn')?[-.85,.3,.88]:[1,.08,.14]) : view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
     gl.uniform1f(uniforms.uOcean, body.id==='earth'?1:0);
     gl.uniform1f(uniforms.uVisit, view.light ? 1 : 0);
@@ -455,6 +500,15 @@ export function createPlanetRenderer(canvas) {
     gl.uniform1f(uniforms.uRing, 0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     drawMesh(sphere);
+    if(body.id==='saturn' && view.field){
+      gl.uniform1f(uniforms.uFlow,view.flow||0);
+      gl.uniform3f(uniforms.uWind,-1,1,.14);
+      gl.uniform1f(uniforms.uRing,7);
+      gl.depthMask(false);
+      drawMesh(plasma);
+      gl.depthMask(true);
+      gl.uniform3f(uniforms.uWind,0,0,.14);
+    }
     if (body.id === 'saturn' && !view.cut) {
       gl.uniform1f(uniforms.uRing, 1);
       gl.uniform3f(uniforms.uAngles, 0, view.pitch, planet.roll);
@@ -462,7 +516,7 @@ export function createPlanetRenderer(canvas) {
       drawMesh(rings);
       gl.depthMask(true);
     }
-    if(view.field){
+    if(view.field && body.id!=='saturn'){
       if(!fields.has(body.id))fields.set(body.id,{field:mesh(gl,fieldGeometry(body.id,view.field[0],view.field[1]))});
       gl.uniform1f(uniforms.uRing,2);
       if(body.id==='jupiter')gl.uniform3f(uniforms.uAngles,0,0,-.17*Math.cos(view.yaw));

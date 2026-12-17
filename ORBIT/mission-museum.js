@@ -204,8 +204,96 @@ const fatal={
  '1986-F01':'Challenger · The shuttle broke apart shortly after liftoff. All seven crew members died before reaching space.',
  '2003-003':'Columbia · Damage to the left wing during launch led to breakup on reentry. All seven crew members died.'
 };
+const issPhotos={
+ "AS-00579": "https://images-assets.nasa.gov/image/jsc2025e067906_alt/jsc2025e067906_alt~large.jpg?w=1920&h=1279&fit=clip&crop=faces%2Cfocalpoint",
+ "AS-00784": "https://images-assets.nasa.gov/image/jsc2024e015919/jsc2024e015919~large.jpg?w=1536&h=1920&fit=clip&crop=faces%2Cfocalpoint",
+ "AS-00639": "https://images-assets.nasa.gov/image/jsc2025e067809_alt/jsc2025e067809_alt~large.jpg?w=1920&h=1536&fit=clip&crop=faces%2Cfocalpoint",
+ "AS-00622": "https://www.nasa.gov/wp-content/uploads/2023/03/jsc2022e016923.jpg?w=150&h=150&crop=1",
+ "AS-00785": "https://images-assets.nasa.gov/image/jsc2026e413251/jsc2026e413251~large.jpg?w=1536&h=1920&fit=clip&crop=faces%2Cfocalpoint",
+ "AS-00786": "https://images-assets.nasa.gov/image/jsc2026e413250/jsc2026e413250~large.jpg?w=1536&h=1920&fit=clip&crop=faces%2Cfocalpoint",
+ "AS-00787": "https://images-assets.nasa.gov/image/jsc2026e413252/jsc2026e413252~large.jpg?w=1536&h=1920&fit=clip&crop=faces%2Cfocalpoint"
+};
+const animalPhotos=[
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Laika_in_1957.jpg/250px-Laika_in_1957.jpg",
+  "Laika in 1957 · Museum of Cosmonautics / Moscow Main Archive · CC BY 4.0"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Drosophila_melanogaster_Proboscis.jpg/250px-Drosophila_melanogaster_Proboscis.jpg",
+  "Fruit fly · species reference · Sanjay Acharya · CC BY-SA 4.0"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Albert_II_V2_launch.jpg/250px-Albert_II_V2_launch.jpg",
+  "Albert II’s V-2 launch · Air Research and Development Command · public domain"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Russian_space_dog_box.jpg/250px-Russian_space_dog_box.jpg",
+  "Space dog cabin · reference photo · Bricktop · CC BY-SA 3.0"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/1-%D0%BF%D1%83%D1%81%D0%BA%D1%83-%D0%BF%D0%BE%D1%81%D0%B2%D1%8F%D1%89%D0%B0%D0%B5%D1%82%D1%81%D1%8F_1S.jpg/500px-1-%D0%BF%D1%83%D1%81%D0%BA%D1%83-%D0%BF%D0%BE%D1%81%D0%B2%D1%8F%D1%89%D0%B0%D0%B5%D1%82%D1%81%D1%8F_1S.jpg",
+  "R-1 rocket model · Russian Ministry of Defence · CC BY 4.0"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Gordo_before_launch.jpg/250px-Gordo_before_launch.jpg",
+  "Gordo before launch · US Army · public domain"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Miss_Baker_in_her_bio-pack.jpg/250px-Miss_Baker_in_her_bio-pack.jpg",
+  "Baker in her carrier · NASA · public domain"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Vostok_spacecraft.jpg/330px-Vostok_spacecraft.jpg",
+  "Vostok spacecraft · reference photo · HPH · CC BY-SA 3.0"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Belka_space_dog.jpg/250px-Belka_space_dog.jpg",
+  "Belka, museum exhibit · Museum of Cosmonautics · CC0"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Vostok_spacecraft-_cabin_layout.jpg/250px-Vostok_spacecraft-_cabin_layout.jpg",
+  "Vostok cabin · reference photo · Tempe · CC BY-SA 3.0"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Ham_the_chimp_%28cropped%29.jpg/250px-Ham_the_chimp_%28cropped%29.jpg",
+  "Ham · NASA · public domain"
+ ],
+ [
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Chimpanzee_Enos_before_the_flight_of_Mercury-Atlas_5.jpg/250px-Chimpanzee_Enos_before_the_flight_of_Mercury-Atlas_5.jpg",
+  "Enos before flight · NASA · public domain"
+ ]
+];
+function photo(parent,src,alt){
+ const img=new Image();
+ img.loading='lazy';img.alt=alt;img.referrerPolicy='no-referrer';
+ img.onerror=()=>img.remove();img.src=src;parent.prepend(img);
+}
+function commons(src){
+ return 'https://commons.wikimedia.org/wiki/File:'+src.split('/').at(-2);
+}
+let portraitIndex;
+const portraits=new Map();
+async function archivePortrait(box,id,name){
+ const holder=el(box,'figure',null,'archivePhoto');
+ try{
+   if(issPhotos[id]){
+     photo(holder,issPhotos[id],name);
+     link(holder,'NASA · Expedition 75','https://www.nasa.gov/mission/expedition-75/');
+     return;
+   }
+   portraitIndex??=load('portrait-index.json');
+   const title=(await portraitIndex)[id];
+   if(!title||!holder.isConnected)return holder.remove();
+   if(!portraits.has(id))portraits.set(id,load('https://en.wikipedia.org/api/rest_v1/page/summary/'+title));
+   const data=await portraits.get(id);
+   const src=data.thumbnail?.source?.split('?')[0];
+   if(!holder.isConnected||!src?.includes('/commons/thumb/')||!/(astronaut|cosmonaut|spaceflight|taikonaut|space tourist|space traveller|space traveler)/i.test(data.extract))return holder.remove();
+   photo(holder,src,name);link(holder,'Photo & license',commons(src));
+ }catch{portraits.delete(id);holder.remove()}
+}
 function personCard(box,[id,p]){
  const [name,country,born,died,time,evas,rides,native,origin,count]=p;
+ archivePortrait(box,id,name);
  heading(box,country+' · '+id,name);
  fields(box,[['Born',born],['Died',died],['Also listed as',native!==name&&native],['Origin code',origin],['Flights',count],['Time in space',duration(time)],['EVA entries',String(evas)]]);
  const loss=rides.find(r=>fatal[r[6]]);
@@ -265,7 +353,11 @@ async function humanArchive(){
    const host=$('crewNow');host.replaceChildren();
    for(const [id,name,ship,role] of data.crew){
      const label=name+' · '+ship;
-     if(people[id])button(host,label,()=>focusPerson(id));else el(host,'span',label+' / '+role);
+     if(people[id]){
+       const tile=button(host,'',()=>focusPerson(id));
+       if(issPhotos[id])photo(tile,issPhotos[id],name);
+       el(tile,'strong',name);el(tile,'span',ship);el(tile,'span',role);
+     }else el(host,'span',label+' / '+role);
    }
  }
  crew();setInterval(crew,3600000);
@@ -289,9 +381,14 @@ const animals=[
 function showAnimals(filter){
  const host=$('animals');host.replaceChildren();
  for(const b of $('animalFilters').children)b.setAttribute('aria-pressed',b.textContent===filter);
- for(const [date,name,species,outcome,story] of animals){
+ for(const [index,[date,name,species,outcome,story]] of animals.entries()){
    if(filter!=='All flights'&&filter!==outcome)continue;
-   const card=el(host,'article');heading(card,date,name);
+   const card=el(host,'article');
+   const [src,credit]=animalPhotos[index];
+   const fig=el(card,'figure');
+   photo(fig,src,credit.split(' · ')[0]);
+   link(el(fig,'figcaption'),credit,commons(src));
+   heading(card,date,name);
    el(card,'strong',species+' · '+outcome);el(card,'p',story);
  }
 }

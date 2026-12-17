@@ -20,8 +20,9 @@ async function reports(name,url){
    if(!title||!path||!Number.isFinite(Date.parse(date)))continue;
    const href=new URL(path,url);
    if(href.origin!==new URL(url).origin)continue;
-   if(!/launch|telescope|mission|satellite|spacecraft|artemis|mars|rover|orbit|moon|astronaut|station|hubble|voyager|perseverance|osiris|rocket|webb|probe|ariane|sentinel|hera |dimorphos|lvm3|pslv|gaganyaan|chandrayaan|aditya|gslv|sslv/i.test(title))continue;
-   items.push({name,title,date:Date.parse(date),href:href.href});
+   if(name!=='NASA ISS'&&!/launch|telescope|mission|satellite|spacecraft|artemis|mars|rover|orbit|moon|astronaut|station|hubble|voyager|perseverance|osiris|rocket|webb|probe|ariane|sentinel|hera |dimorphos|lvm3|pslv|gaganyaan|chandrayaan|aditya|gslv|sslv/i.test(title))continue;
+   const summary=name==='NASA ISS'?field('description'):null;
+   items.push({name,title,date:Date.parse(date),href:href.href,summary:summary?.length>205?summary.slice(0,205).replace(/\s+\S*$/,'')+'…':summary});
    if(items.length===4)break;
  }
  return items;
@@ -43,6 +44,8 @@ module.exports=async(req,res)=>{
    if(feed==='launch'){
      const result=await get('https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=10&mode=list');
      data=result.results.filter(r=>Date.parse(r.net)>Date.now()).map(r=>[r.name,r.net,r.status.name,r.net_precision?.name]);
+   }else if(feed==='station'){
+     data=await reports('NASA ISS','https://www.nasa.gov/blogs/spacestation/feed/');
    }else if(feed==='news'){
      const sources=[['NASA','https://www.nasa.gov/feed/'],['ESA','https://www.esa.int/rssfeed/TopNews'],['ISRO','https://www.isro.gov.in/Press.html']];
      data=(await Promise.allSettled(sources.map(s=>reports(...s)))).flatMap(x=>x.value||[]).sort((a,b)=>b.date-a.date);
@@ -56,7 +59,7 @@ module.exports=async(req,res)=>{
      for(const id of [-31,-32])try{data.push(await range(id))}catch{}
    }else return res.status(400).json({});
    if(Array.isArray(data)&&!data.length)throw Error();
-   res.setHeader('Cache-Control','public, s-maxage='+(feed==='launch'?600:feed==='news'?1800:3600));
+   res.setHeader('Cache-Control','public, s-maxage='+(['launch','station'].includes(feed)?600:feed==='news'?1800:3600));
    res.json({data,checked:Date.now()});
  }catch{res.status(503).json({})}
 };

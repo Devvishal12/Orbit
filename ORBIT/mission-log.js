@@ -43,8 +43,7 @@ const goals=[
 ];
 const get=id=>document.getElementById(id);
 const selector=get('flight'),play=get('replay'),photo=get('target-photo');
-const cards=[...get('entries').children];
-const records=trips.map((trip,i)=>({...trip,goal:goals[i],card:cards[i],worlds:[...new Set(trip.stops.slice(1).map(s=>s[1]).filter(w=>w!=='Vikram'))]}));
+const records=trips.map((trip,i)=>({...trip,goal:goals[i]}));
 records.forEach(({name},i)=>selector.add(new Option(name,i)));
 let selected,step=0,hindi=false,timer;
 function pause(){
@@ -65,7 +64,7 @@ function select(index=0){
  pause();selected=records[selector.value];
  get('flight-name').textContent=selected.name;
  get('objective').textContent=selected.goal;
- get('journey').href=selected.card.href;get('source').href=selected.href;
+ get('journey').href='solar-system.html?mission='+encodeURIComponent(selected.name)+'#space-lab';get('source').href=selected.href;
  get('stops').replaceChildren();
  selected.stops.forEach(([date,world,en,hi],i)=>{
    const btn=document.createElement('button');
@@ -86,17 +85,3 @@ play.onclick=()=>{
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 get('flight-log').hidden=false;
-const filter=get('world-filter'),search=get('find-mission'),order=get('order');
-[...new Set(records.flatMap(r=>r.worlds))].sort().forEach(w=>filter.add(new Option(w,w)));
-function update(){
- let count=0;
- const query=search.value.trim().toLowerCase();
- const sorted=[...records].sort((a,b)=>order.value*a.stops[0][0].localeCompare(b.stops[0][0]));
- for(const {worlds,name,card} of sorted){
-   card.hidden=!!((filter.value&&!worlds.includes(filter.value))||![name,...worlds].join(' ').toLowerCase().includes(query));
-   if(!card.hidden)count++;
-   get('entries').append(card);
- }
- get('matches-count').textContent=count?count+' of '+records.length+' missions · Select a card to open Space Lab':'No match. Try another destination or clear the search.';
-}
-filter.onchange=order.onchange=search.oninput=update;update();

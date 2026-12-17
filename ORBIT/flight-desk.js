@@ -55,6 +55,15 @@ function clock(){
  }
 }
 const panels={
+ station(data,checked){
+   $('stationStories').replaceChildren();
+   $('stationStamp').textContent='NASA · Checked '+ist(checked)+' · Refreshes every 10 minutes';
+   for(const {date,title,href,summary} of data){
+     const story=node($('stationStories'),'article','','sheet');
+     node(story,'small',ist(date));link(story,title,href);
+     if(summary)node(story,'p',summary);
+   }
+ },
  launch(data,checked){
    launches=data;$('launchList').replaceChildren();
    node($('launchList'),'small','Checked '+ist(checked));
@@ -89,14 +98,14 @@ async function update(){
  if(document.hidden)return;
  for(const feed of Object.keys(panels)){
    if(deadlines[feed]>Date.now())continue;
-   deadlines[feed]=Date.now()+({launch:10,voyager:60,news:30,fx:360})[feed]*60000;
+   deadlines[feed]=Date.now()+({station:10,launch:10,voyager:60,news:30,fx:360})[feed]*60000;
    try{
      const res=await fetch('/api/flight-desk?feed='+feed,{signal:AbortSignal.timeout(18000)});
      if(!res.ok)throw Error();
      const {data,checked}=await res.json();panels[feed](data,checked);
    }catch{
      deadlines[feed]=Date.now()+120000;
-     const host=$(({launch:'launchList',voyager:'signals',news:'reportStamp',fx:'exchange'})[feed]);
+     const host=$(({station:'stationStamp',launch:'launchList',voyager:'signals',news:'reportStamp',fx:'exchange'})[feed]);
      if(!host.childElementCount)host.textContent='Feed delayed · retrying automatically';
    }
  }

@@ -20,7 +20,8 @@ function paint(t){
     view.yaw+=(reverse?-1:1)*Math.min(60,t-last)*(previousView ? .000036:.00017);
 
   }
-  if(view.cut!==goal||flight||(spin&&!touches.size))frame=requestAnimationFrame(paint);
+  const sliding=slide?.playState==='running'&&!hero.classList.contains('inspect');
+  if(view.cut!==goal||flight||(spin&&!touches.size&&!sliding))frame=requestAnimationFrame(paint);
   if(hero.classList.contains('inspect')&&!cutting&&!moons.length)projectFeature();
   if(moons.length)orbitMoons(Math.min(60,t-last));
   last=t;
@@ -413,6 +414,7 @@ async function select(){
   const next=worlds.find(b=>b.id===location.hash.slice(1))||worlds[2];
   if(next===body){
     slide?.cancel();
+    hero.querySelectorAll('.neighbor').forEach(b=>b.getAnimations().forEach(a=>a.cancel()));
     return;
   }
   const ready=renderer?.load(next.id).catch(()=>null);
@@ -422,16 +424,21 @@ async function select(){
   const stage=hero.getBoundingClientRect();
   const distance=(worlds.indexOf(next)-worlds.indexOf(old)+worlds.length)%worlds.length;
   const direction=distance<=worlds.length/2?1:-1;
-  const side=direction*stage.width*.45;
+  const side=direction*stage.width*.44;
   if(old&&!motion.matches&&visible){
     const from=model.getBoundingClientRect();
     const offset=stage.height*.46-(from.top-stage.top+from.height/2);
     const style=getComputedStyle(model);
     const start={transform:style.transform,opacity:style.opacity};
     slide?.cancel();
+    for(const button of hero.querySelectorAll('.neighbor')){
+      button.getAnimations().forEach(a=>a.cancel());
+      button.animate([{opacity:1},{opacity:.24}],{delay:400,duration:480,fill:'forwards'});
+    }
     slide=model.animate([start,
-      {transform:'translate3d('+(-side)+'px,'+offset+'px,0) scale(.14)',opacity:0}
-    ],{duration:720,easing:'cubic-bezier(.42,0,.34,1)',fill:'forwards'});
+      {transform:'translate3d('+(-side)+'px,'+offset+'px,0) scale(.16)',opacity:.92}
+    ],{duration:880,easing:'cubic-bezier(.38,0,.4,1)',fill:'forwards'});
+    slide.oncancel=refresh;
     await slide.finished.catch(()=>{});
     if(ticket!==selection)return;
   }
@@ -439,7 +446,7 @@ async function select(){
   body=next;
   const {id,name,description,type,facts}=body,info=planetDetails[id];
   const inspecting=hero.classList.contains('inspect');
-  const arrival={duration:1050,fill:'backwards',easing:'cubic-bezier(.33,0,.18,1)'};
+  const arrival={duration:1120,fill:'backwards',easing:'cubic-bezier(.36,0,.32,1)'};
   canvas.tabIndex=inspecting?0:-1;
   hero.classList.toggle('rings',id==='saturn');
   pin.title=landmarks[id][0];
@@ -488,11 +495,12 @@ async function select(){
     const to=model.getBoundingClientRect();
     const rise=stage.height*.46-(to.top-stage.top+to.height/2);
     slide=model.animate([
-      {transform:'translate3d('+side+'px,'+rise+'px,0) scale(.14)',opacity:0},
+      {transform:'translate3d('+side+'px,'+rise+'px,0) scale(.16)',opacity:.92},
       {transform:'translate3d(0,0,0) scale(1)',opacity:1}
     ],arrival);
+    slide.onfinish=slide.oncancel=refresh;
     $('.headline').getAnimations().forEach(a=>a.cancel());
-    $('.headline').animate([{opacity:0,transform:'translateX('+direction*40+'px)'},{opacity:1,transform:'none'}],{...arrival,duration:700});
+    $('.headline').animate([{opacity:.6,transform:'translateX('+direction*16+'px)'},{opacity:1,transform:'none'}],{...arrival,duration:700});
   }
   try{
     const loaded=await ready;

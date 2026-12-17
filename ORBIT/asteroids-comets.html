@@ -29,14 +29,48 @@
 #trail figcaption{font-size:13px;color:#c4ccdc;line-height:1.5;margin-top:15px}
 #trail a{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:850px){#trail .layout{grid-template-columns:minmax(0,1fr)}}
-</style></head>
+#field{margin:0 var(--pad);line-height:1.6}
+#field section{margin:56px 0;scroll-margin-top:86px}
+#field h2{margin:8px 0 24px;font-size:clamp(32px,4vw,64px)}
+#field h3{font-size:clamp(22px,2vw,34px);margin:4px 0 14px;line-height:1.2}
+#field a,#field small{color:var(--accent)}
+#field a{text-decoration:underline;text-underline-offset:4px}
+#field .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#field article,#field .spacebox{background:var(--surface);border:1px solid var(--edge);padding:clamp(16px,2vw,32px);border-radius:var(--site-radius);overflow-wrap:anywhere;min-width:0}
+#field .spacebox{background:radial-gradient(ellipse at 40% 30%,#222840,#080b14 78%);color:#fff;position:relative;overflow:hidden}
+#field .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#field :is(button,select){display:inline-block;max-width:100%;font:inherit;font-size:15px;min-height:44px;border:1px solid var(--edge);border-radius:var(--site-button-radius);background:var(--site-button);color:var(--site-button-text);padding:8px 16px}
+#field button[aria-pressed=true],#field button:hover{background:var(--ink);color:var(--paper)}
+#field input{display:block;width:100%;margin:14px 0;accent-color:var(--accent)}
+#field output{display:block;border-left:3px solid var(--accent);padding:10px 16px;margin:18px 0;background:color-mix(in srgb,var(--accent) 7%,transparent);font:16px/1.6 monospace}
+#field .scroll{max-height:340px;overflow:auto;margin-bottom:18px}
+#field .scroll>*{display:block;text-align:left;width:100%;padding:13px;border-radius:8px;margin:6px 0;border-bottom:1px solid var(--edge)}
+#viewport{height:clamp(240px,30vw,440px);position:relative}
+#field #rocks{display:block;position:static;z-index:auto;width:100%;height:100%;touch-action:none;cursor:grab}
+#field #hint{font:13px/1.6 monospace;color:#c8d4ef}
+#field .bars{margin:20px 0;background:#101725;border-radius:14px;padding:22px}
+#field .bars div{height:14px;background:#ffbb75;margin:12px 0}
+#field .bars div+div{background:#77d4fa}
+#field :is(#eventScene,#binary){height:200px;margin:15px 0}
+#field #eventScene{background:linear-gradient(#101630,#b16e4d 78%,#22435c 79%)}
+#skyRock,#flash,#primary,#satellite,#binary:before{position:absolute;border-radius:50%}
+#skyRock{top:10%;left:20%;width:22px;height:22px;background:#ffcc89;box-shadow:0 0 20px #ff731f}
+#flash{left:50%;bottom:12%;width:80px;height:80px;margin-left:-40px;background:radial-gradient(#fff,#ff8e32,transparent 70%);opacity:0}
+#primary{top:50%;left:50%;width:44px;height:44px;margin:-22px;background:radial-gradient(circle at 30% 25%,#dac6ab,#584d44 60%,#0a0908)}
+#binary:before,#satellite{content:'';width:150px;height:150px;top:50%;left:50%;margin:-75px;border:1px dashed #ffffff55}
+#satellite:after,#satellite:before{content:'';position:absolute;left:50%;top:-7px;width:14px;height:14px;border-radius:50%;background:#ffbd72}
+#satellite:before{background:#81cfff;transform-origin:0 82px;transform:rotate(var(--lead,0deg))}
+@media(max-width:860px){#field .pair{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){#skyRock,#flash{transition:transform 1s ease,opacity .7s}}
+</style>
+<script type="module" src="small-lab.js"></script></head>
 <body data-topic="asteroids-comets">
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
 <main>
 <section class="topic-cover">
 <div><small><a href="index.html#atlas">Atlas</a> / 05</small>
 <h1>Asteroids &amp; Comets<span>.</span></h1><p>Follow rocky remnants and icy visitors on their paths around the Sun.</p>
-<a class="launch" href="solar-system.html#system">Open orbit map ↗</a><div class="atlas-jumps"><a href="#trail">Trace an orbit ↓</a><a href="#entries">Browse objects ↓</a></div></div>
+<a class="launch" href="solar-system.html#system">Open orbit map ↗</a><div class="atlas-jumps"><a href="#trail">Trace an orbit ↓</a><a href="#studio">3D Studio ↓</a><a href="#earthwatch">Earth tracker ↓</a><a href="#experiments">Impact lab ↓</a><a href="#skywatch">Meteor calendar ↓</a><a href="#rock-news">News ↓</a><a href="#entries">Browse objects ↓</a></div></div>
 <img src="assets/bennu.webp" alt="Bennu" id="portrait">
 </section>
 <section id="trail" hidden>
@@ -64,6 +98,51 @@
 <p><a id="profile">Full profile ↗</a> · <a id="elements">JPL orbital data ↗</a></p></article>
 </div></section>
 <section class="block"><h2>Small bodies</h2><div class="grid" id="entries"></div></section>
+<div id="field">
+<section id="studio">
+<small>02 / OBJECT STUDIO</small><h2>Rock, ice &amp; sunlight</h2>
+<div id="modes" class="chips"><button>Asteroid</button><button>Inside</button><button>Comet</button><button>Main belt</button><button>Flyby</button></div>
+<div class="pair"><div class="spacebox">
+<div id="viewport"><canvas id="rocks" aria-label="Interactive small body model">3D illustration</canvas></div>
+<div class="chips"><button id="spin">Pause</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="resetView">Reset</button></div>
+<p id="hint">Drag to rotate · illustrative shapes and compressed distances</p></div>
+<article><small id="modeLabel"></small><h3 id="modeTitle"></h3><p id="description"></p>
+<label id="adjustLabel" for="adjust"></label><input id="adjust" type="range" min="0" max="100" value="50"><output id="measurement"></output>
+<a href="https://science.nasa.gov/solar-system/asteroids/">NASA · Asteroids ↗</a> · <a href="https://science.nasa.gov/solar-system/comets/">Comets ↗</a>
+</article></div></section>
+<section id="earthwatch"><small>03 / NASA JPL · IST</small><h2>Passing Earth</h2>
+<p id="checked" role="status">Checking JPL predictions…</p>
+<div class="pair"><article><h3>Upcoming approaches</h3>
+<label>Forecast window <select id="days"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>
+<p>Within 0.05 AU of Earth’s center. One lunar distance (LD) is 384,400 km. Select a pass for a 3D replay.</p><div class="scroll" id="passes"></div>
+<a href="https://cneos.jpl.nasa.gov/ca/">JPL close approaches ↗</a></article>
+<article><h3>Impact risk · Sentry</h3><p>Separate from the flyby list. Up to six objects from a Palermo score filter of −4 and above, sorted by cumulative score. Percentages combine possible impacts over the listed years.</p><div id="risks" class="scroll"></div>
+<p>Negative Palermo scores indicate risk below the natural background for comparable events. New observations can rule out possible impacts.</p><a href="https://cneos.jpl.nasa.gov/sentry/">Full Sentry table ↗</a></article></div></section>
+<section id="experiments"><small>04 / INTERACTIVE LAB</small><h2>What if it hit?</h2>
+<div class="pair">
+<article><h3>How big is it?</h3><select id="scaleBody" aria-label="Compare object"></select> alongside <select id="reference" aria-label="Reference size"></select>
+<div class="bars"><div></div><div></div></div><output id="scaleResult"></output><p>The bars compare lengths on one linear scale. The smaller one may disappear at screen resolution. City width is illustrative.</p></article>
+<article><h3>Impact energy</h3>
+<label>Diameter · m<input id="diam" type="range" min="10" max="1000" value="100" step="10"></label>
+<label>Speed · km/s<input id="speed" type="range" min="11" max="72" value="20"></label>
+<label>Angle above ground · degrees<input id="angle" type="range" min="5" max="90" value="45"></label>
+<output id="impact"></output><p>Rock sphere at 3,000 kg/m³. Energy is ½mv². Angle changes vertical speed. Entry breakup, air resistance and local damage are outside this model.</p></article>
+<article><small>66 MILLION YEARS AGO · YUCATÁN</small><h3>Chicxulub in four scenes</h3>
+<div id="eventScene" class="spacebox"><div id="skyRock"></div><div id="flash"></div></div>
+<input type="range" id="epoch" min="0" max="3" value="0" aria-label="Chicxulub scene"><button id="storyPlay">Play story</button><p id="storyText"></p>
+<a href="https://www.lpi.usra.edu/science/kring/Chicxulub/">Lunar and Planetary Institute ↗</a></article>
+<article><small>PLANETARY DEFENSE · 2022</small><h3>Change an orbit</h3>
+<div id="binary" class="spacebox"><div id="primary"></div><div id="satellite"></div></div>
+<label>Period reduction · minutes<input type="range" id="deflect" min="0" max="60" value="33"></label><output id="dart"></output>
+<button id="dartPlay">Play comparison</button>
+<p>DART struck Dimorphos, a moon of Didymos. Ejected debris helped transfer momentum. Compare the original 11 h 55 min orbit with the approximate 33-minute reduction. One original orbit takes 12 seconds here.</p><a href="https://science.nasa.gov/mission/dart/">NASA DART ↗</a></article>
+</div></section>
+<section id="skywatch"><small>05 / OBSERVING FROM INDIA</small><h2>Watch the sky</h2><div class="pair">
+<article><h3>Meteor shower calendar</h3><select id="shower" aria-label="Annual shower"></select><output id="peak"></output><p id="skyNote"></p><p>Typical annual windows in local time across India. Exact peaks and moonlight vary each year. Choose an open site away from city lights, allow 20 minutes for dark adaptation and look across the sky.</p><a href="https://www.imo.net/resources/calendar/">Annual IMO calendar ↗</a></article>
+<article><small>1P / HALLEY</small><h3>Until the return year</h3><output id="countdown"></output><p>Countdown to 1 January 2061 IST, the start of Halley’s expected return year. Its closest solar approach comes later. Last seen at perihelion in 1986, it sheds debris behind the Eta Aquariids and Orionids.</p><button id="halleyPath">Trace Halley’s orbit ↑</button> <a href="https://science.nasa.gov/solar-system/comets/1p-halley/">NASA ↗</a></article>
+</div></section>
+<section id="rock-news"><small>06 / SCIENCEDAILY</small><h2>Small bodies in the news</h2><p id="newsTime"></p><div class="pair" id="headlines"></div></section>
+</div>
 </main>
 <footer><a href="index.html">← Dashboard</a><a href="missions.html">Space Missions →</a></footer>
 </body></html>

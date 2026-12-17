@@ -25,13 +25,15 @@ async function readFeed([source,url]){
     if(!title||!link.startsWith(new URL(url).origin+'/')||!Number.isFinite(published)||published>Date.now())continue;
     const text=field('description');
     if(source==='ScienceDaily'&&!solar.test(title))continue;
+    if(source==='ScienceDaily · Small bodies'&&!/(asteroid|meteor|comet|3I[/]ATLAS|Bennu|Ryugu|Dimorphos)/i.test(title))continue;
     const summary=text.length>165?text.slice(0,165).replace(/\s+\S*$/,'')+'…':text;
     articles.push({source,title,link,published,summary});
   }
   return articles;
 }
 module.exports=async function news(req,res){
-  const results=await Promise.allSettled(feeds.map(readFeed));
+  const sources=req.query.topic==='rocks' ? [['ScienceDaily · Small bodies','https://www.sciencedaily.com/rss/space_time/asteroids,_comets_and_meteors.xml']] : feeds;
+  const results=await Promise.allSettled(sources.map(readFeed));
   const unique=new Map();
   for(const result of results)for(const item of result.value||[])unique.set(item.link,item);
   const articles=[...unique.values()].sort((a,b)=>b.published-a.published).slice(0,12);

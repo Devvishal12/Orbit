@@ -407,28 +407,39 @@ document.addEventListener('keydown',e=>{
     change(e.key==='ArrowRight'?1:-1);
   }
 });
-let selection=0;
+let selection=0,slide;
 async function select(){
   const ticket=++selection;
   const next=worlds.find(b=>b.id===location.hash.slice(1))||worlds[2];
-  if(next===body)return;
+  if(next===body){
+    slide?.cancel();
+    return;
+  }
   const ready=renderer?.load(next.id).catch(()=>null);
   if(body&&ready)await ready;
   if(ticket!==selection)return;
   const old=body;
-  const from=model.getBoundingClientRect();
   const stage=hero.getBoundingClientRect();
-  let snapshot;
-  if(old&&texture&&visible&&!motion.matches){
-    snapshot=document.createElement('canvas');
-    snapshot.width=snapshot.height=Math.min(canvas.width,1280);
-    renderer.draw(old,texture,view);
-    snapshot.getContext('2d').drawImage(canvas,0,0,snapshot.width,snapshot.height);
+  const distance=(worlds.indexOf(next)-worlds.indexOf(old)+worlds.length)%worlds.length;
+  const direction=distance<=worlds.length/2?1:-1;
+  const side=direction*stage.width*.45;
+  if(old&&!motion.matches&&visible){
+    const from=model.getBoundingClientRect();
+    const offset=stage.height*.46-(from.top-stage.top+from.height/2);
+    const style=getComputedStyle(model);
+    const start={transform:style.transform,opacity:style.opacity};
+    slide?.cancel();
+    slide=model.animate([start,
+      {transform:'translate3d('+(-side)+'px,'+offset+'px,0) scale(.14)',opacity:0}
+    ],{duration:720,easing:'cubic-bezier(.42,0,.34,1)',fill:'forwards'});
+    await slide.finished.catch(()=>{});
+    if(ticket!==selection)return;
   }
+  slide?.cancel();
   body=next;
   const {id,name,description,type,facts}=body,info=planetDetails[id];
   const inspecting=hero.classList.contains('inspect');
-  const arrival={delay:400,duration:500,fill:'backwards',easing:'cubic-bezier(.22,.65,.25,1)'};
+  const arrival={duration:1050,fill:'backwards',easing:'cubic-bezier(.33,0,.18,1)'};
   canvas.tabIndex=inspecting?0:-1;
   hero.classList.toggle('rings',id==='saturn');
   pin.title=landmarks[id][0];
@@ -444,7 +455,7 @@ async function select(){
     const preview=adjacent(delta),button=$(selector);
     button.getAnimations().forEach(a=>a.cancel());
     if(old&&!motion.matches&&!inspecting){
-      button.animate([{opacity:0,transform:'translateX('+delta*18+'px)'},{opacity:1,transform:'none'}],{...arrival,duration:240});
+      button.animate([{opacity:0,transform:'translateX('+delta*18+'px)'},{opacity:1,transform:'none'}],{...arrival,delay:400,duration:560});
     }
     button.onpointerenter=()=>renderer?.load(preview.id).catch(()=>{});
     button.querySelector('img').src='assets/'+preview.id+'.webp';
@@ -474,38 +485,14 @@ async function select(){
   $('.tools').hidden=!inspecting;
   $('#hint').textContent='Loading 3D model…';
   if(old&&old!==body&&!motion.matches){
-    const distance=(worlds.indexOf(body)-worlds.indexOf(old)+worlds.length)%worlds.length;
-    const direction=distance<=worlds.length/2?1:-1;
-    const side=direction*stage.width*.45;
-    hero.querySelector('.departing-planet')?.remove();
-    const ghost=snapshot||new Image();
-    ghost.className='departing-planet';
-    ghost.alt='';
-    if(!snapshot)ghost.src='assets/'+old.id+'.webp';
-    if(inspecting)ghost.style.borderRadius='50%';
-    const size=from.width*(snapshot||old.id==='saturn'?1:.83);
-    Object.assign(ghost.style,{width:size+'px',height:size+'px',
-      left:from.left-stage.left+(from.width-size)/2+'px',
-      top:from.top-stage.top+(from.height-size)/2+'px'});
-    model.before(ghost);
-    const offset=stage.height*.46-(from.top-stage.top+from.height/2);
-    const timing={duration:400,easing:'cubic-bezier(.42,0,.65,1)',fill:'forwards'};
-    const departure=ghost.animate([
-      {transform:'none',opacity:1},
-      {offset:.48,transform:'translate('+(-side*.63)+'px,'+(offset*.35)+'px) scale(.56)',opacity:.84},
-      {transform:'translate('+(-side)+'px,'+offset+'px) scale(.13)',opacity:0}
-    ],timing);
-    departure.onfinish=departure.oncancel=()=>ghost.remove();
     const to=model.getBoundingClientRect();
     const rise=stage.height*.46-(to.top-stage.top+to.height/2);
-    model.getAnimations().forEach(animation=>animation.cancel());
-    model.animate([
-      {transform:'translate('+side+'px,'+rise+'px) scale(.14)',opacity:0},
-      {offset:.52,transform:'translate('+(side*.37)+'px,'+(rise*.35)+'px) scale(.56)',opacity:.97},
-      {transform:'none',opacity:1}
+    slide=model.animate([
+      {transform:'translate3d('+side+'px,'+rise+'px,0) scale(.14)',opacity:0},
+      {transform:'translate3d(0,0,0) scale(1)',opacity:1}
     ],arrival);
     $('.headline').getAnimations().forEach(a=>a.cancel());
-    $('.headline').animate([{opacity:0,transform:'translateX('+direction*40+'px)'},{opacity:1,transform:'none'}],{...arrival,duration:320});
+    $('.headline').animate([{opacity:0,transform:'translateX('+direction*40+'px)'},{opacity:1,transform:'none'}],{...arrival,duration:700});
   }
   try{
     const loaded=await ready;
@@ -554,7 +541,8 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);refresh()};
 new ResizeObserver(()=>{
-  const pixels=Math.min(2048,Math.round(canvas.clientWidth*Math.max(1.5,devicePixelRatio)));
+  const detailed=hero.classList.contains('inspect');
+  const pixels=Math.min(detailed?2048:1440,Math.round(canvas.clientWidth*Math.max(detailed?1.5:1,devicePixelRatio)));
   if(canvas.width===pixels)return;
   canvas.width=canvas.height=pixels;
   refresh();

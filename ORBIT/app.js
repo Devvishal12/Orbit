@@ -609,39 +609,4 @@ function updateNav() {
 window.addEventListener('hashchange', updateNav);
 updateNav();
 
-const stars = document.querySelector('#stars');
-function paintStars() {
-  const { width, height } = stars.getBoundingClientRect();
-  const scale = Math.min(devicePixelRatio, 2);
-  stars.width = Math.floor(width * scale);
-  stars.height = Math.floor(height * scale);
-  const ctx = stars.getContext('2d');
-  ctx.scale(scale, scale);
-  let state = 7559;
-  const random = () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-  const amount = Math.floor(width * height / 2300);
-  for (let index = 0; index < amount; index++) {
-    const x = random() * width;
-    const y = random() * height;
-    const light = random();
-    const r = light > .97 ? 1.1 : .22 + random() * .55;
-    ctx.fillStyle = `rgba(236, ${172 + Math.round(random() * 47)}, 205, ${.12 + light * .48})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, 2 * Math.PI);
-    ctx.fill();
-    if (light > .993) {
-      ctx.strokeStyle = '#fbc7b750';
-      ctx.beginPath();
-      ctx.moveTo(x - 4, y);
-      ctx.lineTo(x + 4, y);
-      ctx.moveTo(x, y - 4);
-      ctx.lineTo(x, y + 4);
-      ctx.stroke();
-    }
-  }
-}
-new ResizeObserver(paintStars).observe(stars);
 renderCatalog();

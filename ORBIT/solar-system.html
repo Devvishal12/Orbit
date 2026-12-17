@@ -13,6 +13,9 @@
   <style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){::view-transition-group(*){animation:none}}</style>
 <link rel="stylesheet" href="navigation.css">
 <style>
+main > section:not(#system):not(:target):not(:has(:target)),
+body:not(:has(main > section:not(#system):is(:target,:has(:target)))) > footer,
+main:has(> section:not(#system):is(:target,:has(:target))) > #system{display:none}
 .visit-tools{padding:14px;border-bottom:1px solid #ffffff26}
 .visit-tools form,.tour-row{display:flex;gap:7px;flex-wrap:wrap}
 .visit-tools :is(input[type=search],button,select),.visit button{background:#202a3b;color:#fff;border:1px solid #ffffff32;padding:9px 13px;border-radius:18px;font:500 14px var(--body)}
@@ -135,32 +138,6 @@ body.immersive #system .map-frame{position:fixed;inset:0;z-index:1000;width:100%
   </header>
   <main>
     <button id="orbit-language" class="filter" type="button">हिन्दी</button>
-    <section class="hero" aria-labelledby="hero-heading">
-      <canvas id="stars" aria-hidden="true"></canvas>
-      <div class="hero-glow"></div>
-      <div class="shell hero-shell">
-        <div class="hero-content">
-          <div class="eyebrow"><span class="status-dot"></span> A FIELD GUIDE TO SPACE</div>
-          <h1 id="hero-heading">The Solar<br><em>System<span>.</span></em></h1>
-          <p>Journey through our cosmic neighborhood. Meet the worlds, moons, and small bodies that orbit our Sun.</p>
-          <div class="hero-actions">
-            <a class="button primary" href="#explore">Start exploring <span class="arrow-up-right" aria-hidden="true"></span></a>
-            <a class="subtle" href="#system"><span class="map-icon" aria-hidden="true">◎</span> View orbit map</a>
-          </div>
-        </div>
-        <div class="planet-scene" aria-hidden="true">
-          <div class="scene-halo"></div>
-          <div class="orbit-line orbit-outer"><i></i></div>
-          <div class="orbit-line orbit-middle"><i></i></div>
-          <div class="orbit-line orbit-inner"></div>
-          <img class="hero-planet" src="assets/jupiter-hero.webp" alt="" fetchpriority="high">
-          <span class="cross cross-top">+</span><span class="cross cross-right">+</span><span class="cross cross-left">+</span>
-          <span class="scene-point"></span>
-        </div>
-        <button class="featured" type="button" data-object="jupiter"><span class="featured-line" aria-hidden="true"></span><span class="featured-copy"><small>FEATURED WORLD</small><strong>Jupiter <span class="arrow-up-right" aria-hidden="true"></span></strong></span></button>
-        <a class="scroll-link" href="#explore" aria-label="Scroll to explore"><span aria-hidden="true">↓</span> SCROLL TO EXPLORE</a>
-      </div>
-    </section>
     <section id="explore" class="section explorer shell" aria-labelledby="explore-heading">
       <div class="section-kicker"><span></span> THE CELESTIAL ATLAS</div>
       <div class="section-heading">
@@ -328,9 +305,6 @@ body.immersive #system .map-frame{position:fixed;inset:0;z-index:1000;width:100%
     <div id="search-results" class="search-results"></div>
   </dialog>
   <script>window.addEventListener("load",()=>{if(location.hash==="#moon-directory"){document.querySelector("[data-filter=Moons]")?.click();document.querySelector("#moon-directory").scrollIntoView()}})</script>
-  <script>
-    document.querySelector('main .hero').before(document.querySelector('#system'));
-  </script>
   <script type="module">
     const id=new URLSearchParams(location.search).get("body");
     if(id){

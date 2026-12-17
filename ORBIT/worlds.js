@@ -303,7 +303,7 @@ const fields={
   mercury:[0,.2,'Offset dipole','Mercury’s weak field is nearly aligned with its spin axis and shifted toward the north pole.'],
   venus:[0,0,'Induced field','Solar wind drapes magnetic field lines around the ionosphere. Venus has no known global internal dipole. The Sun is to the right.'],
   earth:[10,0,'Tilted dipole · ~10°','Moving liquid iron in Earth’s outer core sustains a magnetic field. The magnetic poles drift over time.'],
-  mars:[0,0,'Crustal magnetism','Mars has no global dipole today. These small loops illustrate magnetized ancient rocks in the southern hemisphere, not exact locations.'],
+  mars:[0,0,'Magnetosphere of Mars','The Sun is on the left. Solar wind slows at the bow shock and its magnetic field wraps around the ionosphere. Twisted field lines and escaping ions stream into the magnetotail on the right. Small loops mark localized crustal magnetism, not a global dipole.'],
   jupiter:[10,0,'Strong dipole · ~10°','Conducting metallic hydrogen drives a powerful field. Its complex polar structure is simplified here.'],
   saturn:[0,0,'Nearly aligned dipole','Saturn’s magnetic axis almost coincides with its rotation axis. The field originates deep inside the planet.'],
   uranus:[59,.3,'Offset dipole · ~59°','A large tilt and an off-center field make the magnetosphere change orientation dramatically as Uranus rotates.'],
@@ -336,7 +336,7 @@ fieldButton.onclick=()=>{
   const [,,title,detail]=view.field;
   fieldCard.querySelector('small').textContent=body.name+' / Magnetic field';
   fieldCard.querySelector('h2').textContent=title;
-  fieldCard.querySelector('p').textContent=detail+' Solar wind arrives from the right. The red arc marks the bow shock. The blue wake extends away from the Sun.';
+  fieldCard.querySelector('p').textContent=body.id==='mars'?detail:detail+' Solar wind arrives from the right. The red arc marks the bow shock. The blue wake extends away from the Sun.';
   fieldCard.querySelector('a').href='https://science.nasa.gov/'+body.id+'/facts/#magnetosphere';
   hero.classList.add('located');
   pin.hidden=true;

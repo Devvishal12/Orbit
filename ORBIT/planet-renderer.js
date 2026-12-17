@@ -52,6 +52,7 @@ uniform sampler2D uMap;
 uniform float uRing;
 uniform mediump float uFlow;
 uniform float uNose;
+uniform bool uMars;
 uniform float uAtmosphere;
 uniform float uEmission;
 uniform vec3 uTint;
@@ -66,6 +67,37 @@ varying vec3 vPosition;
 void main() {
   vec3 light = normalize(uLight);
 
+  if(uMars && uRing>3.5){
+    vec2 p=vPosition.xy;
+    float t=6.283185*uFlow;
+    float wake=smoothstep(.25,1.95,p.x);
+    float wave=sin(5.*p.x-2.*t);
+    p.y-=wake*(.09*wave+.04*sin(11.*p.x-3.*t));
+    float front=length(vec2(min(p.x,0.),p.y));
+    float shock=front-uNose-.24*wake-.035*sin(6.*p.y-t);
+    float boundary=front-1.09-.11*wake;
+    float upstream=smoothstep(.03,.26,shock);
+    float flow=sin(8.*p.x-3.*t+3.*p.y);
+    float drape=boundary*9.+.16*flow+.07*sin(21.*p.y+t);
+    float lines=1.-smoothstep(.012,.11,abs(fract(drape)-.5));
+    float wind=1.-smoothstep(.005,.045,abs(fract(2.25*(p.y-p.x)+.1*wave)-.5));
+    float arc=exp(-26.*abs(shock));
+    float glow=exp(-6.*abs(shock))+.6*exp(-10.*abs(boundary));
+    vec3 orange=vec3(1.,.34,.07);
+    vec3 color=vec3(.38,.115,.095)*glow;
+    color+=orange*(.35*arc+.55*exp(-50.*abs(boundary)));
+    color+=orange*(.52+.26*flow)*mix(lines*smoothstep(-.12,.02,boundary),wind,upstream);
+    // Draped flux tubes and escaping ions downstream of Mars.
+    float x=p.x-1.;
+    float twist=sin(11.*x-2.*t);
+    float tubes=abs(p.y-.52+.13*x)-.16*twist;
+    float threads=exp(-95.*abs(tubes)) + exp(-95.*abs(tubes+.32*twist));
+    float ions=abs(p.y+.56+.15*x-.055*wave);
+    float trail=pow(.5+.5*cos(23.*x-5.*t),6.)*exp(-15.*ions);
+    color+=smoothstep(.64,1.22,p.x)*(orange*(.7*threads+.25*exp(-6.*ions))+vec3(1.,.68,.32)*trail);
+    gl_FragColor=vec4(color,1.);
+    return;
+  }
   if(uRing>3.5){
     // Sun at right. The shock and wake move in the solar frame.
     vec2 q=vPosition.xy;
@@ -96,6 +128,7 @@ void main() {
     float pulse=1.-smoothstep(.001,.019,d);
     float fade=1.-smoothstep(.68,1.,length(vPosition.xy)*.32);
     vec3 cyan=mix(vec3(.06,.36,.98),vec3(.1,.98,1.),1.-smoothstep(1.,3.8,length(vPosition)));
+    if(uMars)cyan=vec3(1.,.34,.055);
     if(uRing>2.5){
       float glow=max(0.,1.-2.*length(gl_PointCoord-.5));
       gl_FragColor=vec4(cyan+vec3(.45,.55,.55)*pulse,fade*glow*glow*(.038+.8*pulse));
@@ -305,7 +338,7 @@ export function createPlanetRenderer(canvas) {
   const sphere = mesh(gl, sphereGeometry());
   const rings = mesh(gl, ringGeometry());
   const uniforms = Object.fromEntries(
-    ['uAspect', 'uAngles', 'uScale', 'uWind', 'uFlow', 'uNose', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uOcean', 'uCut']
+    ['uAspect', 'uAngles', 'uScale', 'uWind', 'uFlow', 'uNose', 'uMars', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uOcean', 'uCut']
       .map(name => [name, gl.getUniformLocation(program, name)])
   );
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -372,7 +405,7 @@ export function createPlanetRenderer(canvas) {
     gl.uniform3f(uniforms.uWind,0,0,view.field ? .14 : .32);
     gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='saturn' ? .26 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
-    gl.uniform3f(uniforms.uLight, ...(view.field ? [1,.08,.14] : view.light || [-.7,.5,.65]));
+    gl.uniform3f(uniforms.uLight, ...(view.field ? (body.id==='mars'?[-.85,.3,.88]:[1,.08,.14]) : view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
     gl.uniform1f(uniforms.uOcean, body.id==='earth'?1:0);
     gl.uniform1f(uniforms.uVisit, view.light ? 1 : 0);
@@ -396,6 +429,7 @@ export function createPlanetRenderer(canvas) {
       else gl.uniform3f(uniforms.uAngles,view.yaw,view.pitch,planet.roll);
       gl.depthMask(false);
       const bend=body.id==='venus'||body.id==='mars'?0:body.id==='jupiter' ? .55:.42;
+      gl.uniform1i(uniforms.uMars,body.id==='mars'?1:0);
       const {field}=fields.get(body.id);
       gl.uniform1f(uniforms.uFlow,view.flow||0);
       gl.uniform3f(uniforms.uWind,bend,1,.14);

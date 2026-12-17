@@ -230,7 +230,8 @@ async function studio(){
        shell.geometry=new T.SphereGeometry(1,48,36,Math.PI/2+half,Math.PI*2-2*half);
        sides.forEach((s,i)=>s.rotation.y=-Math.PI/2+(i?half:-half));
      };
-     advance=dt=>model.rotation.y=.35*Math.sin(performance.now()/2200);
+     let angle=0;
+     advance=dt=>{angle+=dt/2.2;model.rotation.y=.35*Math.sin(angle)};
    }else if(mode===2){
      const head=rock();head.scale.setScalar(.21);head.position.x=-.86;
      const tails=[0x68ceff,0xffce96].map((color,i)=>{
@@ -279,21 +280,29 @@ async function studio(){
      const p=flyby||{km:384400,speed:15},scale=Math.min(1.15/(43200*p.speed),.95/p.km);
      const y=-.26+Math.max(.42,p.km*scale);
      mesh(new T.BoxGeometry(86400*p.speed*scale,.006,.006),0xffc07a).position.y=y;
-     apply=f=>visitor.position.set((f-.5)*86400*p.speed*scale,y,0);
-     advance=dt=>{ui.adjust.value=(+ui.adjust.value+1)%101;apply(ui.adjust.value/100);measure()};
+     let progress=0;
+     apply=f=>{
+       progress=f;
+       visitor.position.set((f-.5)*86400*p.speed*scale,y,0);
+     };
+     advance=dt=>{
+       apply((progress+dt/12)%1);
+       const percent=Math.round(progress*100);
+       if(percent!==+ui.adjust.value){ui.adjust.value=percent;measure()}
+     };
    }
  }
  function render(){
    camera.position.z=3.65/Math.min(1,camera.aspect)/zoom;renderer.render(scene,camera);
  }
  function tick(now){
-   if(now-last>=(mode===4?110:32)){advance(Math.min(.12,(now-last)/1000));last=now;render()}
+   advance(Math.min(.06,(now-last)/1000));last=now;render();
    frame=requestAnimationFrame(tick);
  }
  function schedule(){
    cancelAnimationFrame(frame);
    ui.spin.textContent=running?'Pause':'Play';
-   if(visible&&!document.hidden){render();if(running)frame=requestAnimationFrame(tick)}
+   if(visible&&!document.hidden){render();if(running){last=performance.now();frame=requestAnimationFrame(tick)}}
  }
  redraw=reset=>{
    if(reset)build();
@@ -320,6 +329,10 @@ async function studio(){
 const loader=new IntersectionObserver(([entry])=>{
  if(!entry.isIntersecting)return;
  loader.disconnect();
- studio().catch(()=>{ui.hint.textContent='3D unavailable. Check WebGL and the connection. The field notes remain available.'});
+ studio().catch(()=>{
+   ui.viewport.hidden=true;
+   ui.spin.parentElement.hidden=true;
+   ui.spin.parentElement.style.display='none';
+   ui.hint.textContent='3D unavailable. Check WebGL and the connection. The field notes remain available.'});
 },{rootMargin:'400px'});
 loader.observe(ui.studio);

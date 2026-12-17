@@ -55,6 +55,7 @@ function countdown(){
  el('launch').textContent=launch.name+' · '+(s>0?Math.floor(s/86400)+'d '+new Date(s%86400*1000).toISOString().slice(11,19)+' · provisional':'Awaiting schedule update');
 }
 function poll(id,url,period,render){
+ if(!el(id))return;
  async function update(){
   if(document.hidden)return;
   try{
@@ -77,5 +78,6 @@ poll('solar','https://services.swpc.noaa.gov/json/goes/primary/xray-flares-lates
 poll('launch','https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=5',900000,d=>{
  launch=d.results.find(l=>Date.parse(l.net)>Date.now());if(!launch)throw Error();countdown();
 });
-setInterval(countdown,1000);
-clocks();setInterval(clocks,30000);calendar();setInterval(calendar,3600000);
+if(el('launch'))setInterval(countdown,1000);
+if(el('dist')){clocks();setInterval(clocks,30000)}
+if(el('sky')){calendar();setInterval(calendar,3600000)}

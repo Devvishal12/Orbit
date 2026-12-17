@@ -35,9 +35,6 @@ input.onfocus=input.oninput;
 input.onkeydown=e=>{if(e.key==='Enter')hits.firstElementChild?.click();if(e.key==='Escape')hits.hidden=true};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#lookup'))hits.hidden=true});
 $('#random').onclick=()=>{const b=bodies[Math.floor(Math.random()*bodies.length)];select(b);profile(b)};
-const setTheme=v=>{document.body.classList.toggle('light',v==='light');$('#theme').textContent=v==='light'?'☾':'☀'};
-setTheme(localStorage.getItem('orbit-theme'));
-$('#theme').onclick=()=>{const v=document.body.classList.contains('light')?'dark':'light';setTheme(v);localStorage.setItem('orbit-theme',v)};
 let gl,planet,texture,frame,last=0,visible=true,drag,yaw=0,pitch=.16;
 try{gl=createPlanetRenderer(canvas)}catch{}
 const satellites={earth:['moon'],mars:['phobos','deimos'],jupiter:['europa','io'],saturn:['titan','enceladus'],uranus:['titania'],neptune:['triton']};

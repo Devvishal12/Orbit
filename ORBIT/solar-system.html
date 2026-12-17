@@ -6,13 +6,16 @@
   <meta name="theme-color" content="#0a090c">
   <meta name="description" content="Explore our solar system, from the Sun and eight planets to moons, dwarf planets, asteroids, and comets.">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <title>Orbit — A Field Guide to the Solar System</title>
+  <title>3D Solar System — ORBIT</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
   <script type="module" src="space-lab.js"></script>
   <style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){::view-transition-group(*){animation:none}}</style>
+<link rel="stylesheet" href="navigation.css">
+<script type="module" src="navigation.js"></script>
 </head>
 <body>
+  <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
   <header class="site-header">
     <div class="shell header-inner">
       <a class="brand" href="index.html" aria-label="Orbit home"><span class="brand-mark" aria-hidden="true"></span><span>ORBIT<span class="brand-period">.</span></span></a>
@@ -215,6 +218,9 @@
     <div id="search-results" class="search-results"></div>
   </dialog>
   <script>window.addEventListener("load",()=>{if(location.hash==="#moon-directory"){document.querySelector("[data-filter=Moons]")?.click();document.querySelector("#moon-directory").scrollIntoView()}})</script>
+  <script>
+    document.querySelector('main .hero').before(document.querySelector('#system'));
+  </script>
   <script type="module">
     const id=new URLSearchParams(location.search).get("body");
     if(id){
@@ -227,6 +233,33 @@
         for(let i=0;i<bodies.length&&!card()&&!more.hidden;i++)more.click();
         card()?.click();
       }
+    }
+  </script>
+  <script type="module">
+    const mapSection=document.querySelector('#system');
+
+    const params=new URLSearchParams(location.search);
+    const mode=params.get('mode');
+    if(mode==='demo')document.querySelector('#map-demo').click();
+    if(mode==='date')document.querySelector('#map-date').focus({preventScroll:true});
+    if(params.has('mission')){
+      const destination=document.querySelector('#lab-destination');
+      const mission=document.querySelector('#lab-mission');
+      if(destination && mission){
+        destination.value='all';
+        destination.dispatchEvent(new Event('change'));
+        const option=Array.from(mission.options).find(o=>o.text===params.get('mission'));
+        if(option){
+          mission.value=option.value;
+          mission.dispatchEvent(new Event('change'));
+          window.addEventListener('load',()=>mission.closest('.lab-panel').scrollIntoView());
+        }
+      }
+    }
+    if(mode==='timeline'||location.hash==='#map-timeline'){
+      const control=document.querySelector('#map-timelapse');
+      if(control.getAttribute('aria-pressed')!=='true')control.click();
+      mapSection.scrollIntoView();
     }
   </script>
 </body>

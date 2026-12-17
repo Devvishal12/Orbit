@@ -36,6 +36,7 @@ function paint(t){
 
   }
   const sliding=slide?.playState==='running'&&!inspectMode;
+  if(view.field&&spin&&!motion.matches)view.flow=((view.flow||0)+Math.min(60,t-last)/5400)%1;
   if(view.cut!==goal||flight||(spin&&!touches.size&&!sliding))refresh();
   if(inspectMode&&!view.field&&!cutting&&!moons.length)projectFeature();
   if(moons.length)orbitMoons(Math.min(60,t-last));
@@ -312,7 +313,7 @@ const fieldButton=node('button','Magnetic Field'),fieldCard=node('aside','');
 fieldButton.className='field-toggle';
 fieldCard.className='place-card';
 fieldCard.hidden=true;
-fieldCard.innerHTML='<button class="dismiss" aria-label="Close magnetic field">×</button><small></small><h2></h2><p></p><small>Illustration · Size and strength not to scale</small><a target="_blank" rel="noopener">NASA ↗</a>';
+fieldCard.innerHTML='<button class="dismiss" aria-label="Close magnetic field">×</button><small></small><h2></h2><p></p><small>Illustrative particles · Size and strength not to scale</small><a target="_blank" rel="noopener">NASA ↗</a>';
 hero.append(fieldButton,fieldCard);
 let fieldZoom;
 function closeField(){
@@ -333,7 +334,7 @@ fieldButton.onclick=()=>{
   const [,,title,detail]=view.field;
   fieldCard.querySelector('small').textContent=body.name+' / Magnetic field';
   fieldCard.querySelector('h2').textContent=title;
-  fieldCard.querySelector('p').textContent=detail;
+  fieldCard.querySelector('p').textContent=detail+(body.id==='mars'||body.id==='venus'?'':' Solar wind from the left stretches the field into a tail on the right.');
   fieldCard.querySelector('a').href='https://science.nasa.gov/'+body.id+'/facts/#magnetosphere';
   hero.classList.add('located');
   pin.hidden=true;

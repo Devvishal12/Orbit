@@ -6,6 +6,7 @@ attribute vec2 aUv;
 uniform vec2 uAspect;
 uniform vec3 uAngles;
 uniform float uScale;
+uniform vec3 uWind;
 varying vec3 vNormal;
 varying vec2 vUv;
 varying vec3 vPosition;
@@ -17,10 +18,15 @@ void main() {
   vec3 p = vec3(cy*aPosition.x + sy*aPosition.z, aPosition.y, cy*aPosition.z - sy*aPosition.x);
   p = vec3(p.x, cx*p.y - sx*p.z, sx*p.y + cx*p.z);
   p = vec3(cz*p.x - sz*p.y, sz*p.x + cz*p.y, p.z);
+  if(uWind.x>0.){
+    float reach=max(0.,length(p)-1.);
+    p.x+=uWind.x*reach*(.4+.6*smoothstep(-1.,1.,p.x));
+  }
+  gl_PointSize=max(1.,uWind.y);
   vPosition = p;
   vNormal = normalize(p);
   vUv = aUv;
-  gl_Position = vec4(p.xy * uAspect * uScale, -.32*p.z, 1.);
+  gl_Position = vec4(p.xy * uAspect * uScale, -uWind.z*p.z, 1.);
 }
 `;
 
@@ -32,6 +38,7 @@ precision mediump float;
 #endif
 uniform sampler2D uMap;
 uniform float uRing;
+uniform float uFlow;
 uniform float uAtmosphere;
 uniform float uEmission;
 uniform vec3 uTint;
@@ -47,8 +54,17 @@ void main() {
   vec3 light = normalize(uLight);
 
   if (uRing > 1.5) {
-    vec3 color=mix(vec3(.24,.82,1.),vec3(1.,.58,.26),smoothstep(.28,.72,vUv.x));
-    gl_FragColor=vec4(color,.68+.17*vPosition.z);
+    float path=vUv.x;
+    float d=abs(fract(path-vUv.y-uFlow)-.5);
+    float pulse=1.-smoothstep(.001,.019,d);
+    float fade=1.-smoothstep(.68,1.,length(vPosition.xy)*.17);
+    vec3 cyan=mix(vec3(.06,.36,.98),vec3(.1,.98,1.),1.-smoothstep(1.,3.8,length(vPosition)));
+    if(uRing>2.5){
+      float glow=max(0.,1.-2.*length(gl_PointCoord-.5));
+      gl_FragColor=vec4(cyan+vec3(.45,.55,.55)*pulse,fade*glow*glow*(.038+.8*pulse));
+    }else{
+      gl_FragColor=vec4(cyan+vec3(.65)*pulse,fade*(.29+.19*vUv.y+.45*pulse));
+    }
     return;
   }
   if (uRing > .5) {
@@ -200,15 +216,15 @@ function fieldGeometry(id,tilt,offset){
     for(let i=0;i<=96;i++){
       const t=i/96;
       const [x,y,z]=point(t);
-      vertices.push(x*c+y*s,y*c-x*s+offset,z,t,0);
+      vertices.push(x*c+y*s,y*c-x*s+offset,z,t,(start/97*.618034)%1);
       if(i)triangles.push(start+i-1,start+i);
     }
   }
   if(id==='venus'){
     // Solar wind arrives from the left. Field lines drape around the ionosphere.
-    for(let j=0;j<=6;j++)for(const sign of [-1,1])trace(t=>{
-      const x=3.55*t-1.45;
-      return [x,sign*(.22+.12*j+.91*Math.exp(-1.45*x*x)),(j-3)*.08];
+    for(let j=0;j<=12;j++)for(const sign of [-1,1])trace(t=>{
+      const x=5.6*t-1.65;
+      return [x,sign*(.26+.092*j+1.04*Math.exp(-.87*x*x)),(j-6)*.08];
     });
   }else if(id==='mars'){
     for(const lon of [-2.2,-1.8,-.5,.3,1.6,2.6])for(const height of [.09,.17,.27])trace(t=>{
@@ -216,8 +232,8 @@ function fieldGeometry(id,tilt,offset){
       return [r*.78*Math.sin(b),-r*.626,r*.78*Math.cos(b)];
     });
   }else{
-    for(let j=0;j<10;j++)for(const shell of [1.22,1.57,2.03])trace(t=>{
-      const b=Math.PI*(.12+.76*t),r=shell*Math.sin(b)**2,l=j*Math.PI/5;
+    for(let j=0;j<16;j++)for(const shell of [1.24,1.58,2.05,2.68,3.38,4.05])trace(t=>{
+      const b=Math.PI*(.08+.84*t),r=shell*Math.sin(b)**2,l=j*Math.PI/8+shell*.21;
       return [r*Math.sin(b)*Math.cos(l),r*Math.cos(b),r*Math.sin(b)*Math.sin(l)];
     });
   }
@@ -231,7 +247,7 @@ function mesh(gl, geometry) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geometry.vertices), gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, triangles);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(geometry.triangles), gl.STATIC_DRAW);
-  return {vertices, triangles, length: geometry.triangles.length};
+  return {vertices, triangles, length: geometry.triangles.length, count: geometry.vertices.length/5};
 }
 
 export function createPlanetRenderer(canvas) {
@@ -242,7 +258,7 @@ export function createPlanetRenderer(canvas) {
   const sphere = mesh(gl, sphereGeometry());
   const rings = mesh(gl, ringGeometry());
   const uniforms = Object.fromEntries(
-    ['uAspect', 'uAngles', 'uScale', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uOcean', 'uCut']
+    ['uAspect', 'uAngles', 'uScale', 'uWind', 'uFlow', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uOcean', 'uCut']
       .map(name => [name, gl.getUniformLocation(program, name)])
   );
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -305,7 +321,8 @@ export function createPlanetRenderer(canvas) {
     gl.viewport(0, 0, width, height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
-    gl.uniform1f(uniforms.uScale, (view.field ? .39 : body.id === 'saturn' ? .45 : .77) * view.zoom);
+    gl.uniform3f(uniforms.uWind,0,0,view.field ? .14 : .32);
+    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='mars' ? .46 : body.id==='venus' ? .22 : .17) : body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
     gl.uniform3f(uniforms.uLight, ...(view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
@@ -330,7 +347,16 @@ export function createPlanetRenderer(canvas) {
       if(body.id==='venus')gl.uniform3f(uniforms.uAngles,0,0,0);
       else gl.uniform3f(uniforms.uAngles,view.yaw,view.pitch,planet.roll);
       gl.depthMask(false);
-      drawMesh(fields.get(body.id),gl.LINES);
+      const bend=body.id==='venus'||body.id==='mars'?0:.7;
+      const field=fields.get(body.id);
+      gl.uniform1f(uniforms.uFlow,view.flow||0);
+      gl.uniform3f(uniforms.uWind,bend,1,.14);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      drawMesh(field,gl.LINES);
+      gl.uniform1f(uniforms.uRing,3);
+      gl.uniform3f(uniforms.uWind,bend,Math.min(20,fit*.022),.14);
+      gl.drawArrays(gl.POINTS,0,field.count);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(true);
     }
   }

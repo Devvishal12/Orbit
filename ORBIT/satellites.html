@@ -9,15 +9,65 @@
 <link rel="stylesheet" href="navigation.css">
 <script type="module" src="navigation.js"></script>
 <script type="module" src="topic.js"></script>
-</head>
+<script defer src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
+<script type="module" src="sat-track.js"></script>
+<style>
+#tracking{margin:36px var(--pad);line-height:1.55;scroll-margin-top:90px}
+#tracking h2{font-size:clamp(28px,4vw,60px);margin:10px 0}
+#tracking a,#tracking small{color:var(--accent)}
+#tracking a{text-decoration:underline}
+#tracking .satRow,#tracking .legends{display:flex;gap:15px;flex-wrap:wrap;align-items:center;margin:18px 0}
+#tracking label{flex:1 1 160px;min-width:0;font-size:14px}
+#tracking :is(select,button,input){font:inherit;font-size:16px;min-height:44px;display:block;box-sizing:border-box;padding:8px 14px;background:var(--surface);color:var(--ink);border:1px solid var(--edge);border-radius:var(--site-button-radius,24px)}
+#tracking :is(select,input){width:100%;margin-top:6px;accent-color:var(--accent)}
+#tracking button{background:var(--site-button);color:var(--site-button-text)}
+#tracking #ground{display:block;position:static;inset:auto;width:100%;height:auto;transform:none;stroke:none}
+#tracking .satPanel{overflow:hidden;color:white;background:#0a1324;border-radius:var(--site-radius,20px)}
+#tracking .legends{justify-content:center;font:13px monospace;padding:0 12px}
+#tracking #readouts{display:grid;grid-template-columns:repeat(4,1fr);padding:22px;gap:18px;font-size:14px}
+#readouts strong{display:block;font:clamp(18px,2vw,30px) monospace;color:#ffcb89}
+#tracking .passBox{background:var(--surface);padding:clamp(16px,3vw,36px);border:1px solid var(--edge);border-radius:var(--site-radius)}
+#passList div{padding:14px 0;border-top:1px solid var(--edge);font-variant-numeric:tabular-nums}
+@media(max-width:740px){#tracking #readouts{grid-template-columns:repeat(2,1fr);padding:14px}#tracking .satRow>*{width:100%;flex-basis:100%}}
+</style></head>
 <body data-topic="satellites">
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
 <main>
 <section class="topic-cover">
 <div><small><a href="index.html#atlas">Atlas</a> / 07</small>
-<h1>Live Satellites<span>.</span></h1><p>Track the International Space Station above Earth.</p>
-<a class="launch" href="https://wheretheiss.at/">Open ISS tracker ↗</a></div>
+<h1>Live Satellites<span>.</span></h1><p>Follow six spacecraft around Earth and find their next passes over your city.</p>
+<a class="launch" href="https://wheretheiss.at/">Open ISS tracker ↗</a><div class="atlas-jumps"><a href="#tracking">Satellite map ↓</a><a href="missions.html#travellers">ISS crew ↗</a></div></div>
 <img src="assets/earth.webp" alt="">
+</section>
+<section id="tracking">
+<small>01 / ORBIT TRACKER</small>
+<h2>Above Earth</h2>
+<div class="satRow"><label>Spacecraft<select id="satPick"></select></label>
+<div><strong id="clockSat"></strong><p id="purpose"></p></div></div>
+<div class="satPanel">
+<svg id="ground" viewBox="0 0 1000 500" role="img" aria-label="Satellite ground track and observing location">
+<image href="assets/planet-textures/earth.webp" width="1000" height="500"/>
+<rect width="1000" height="500" fill="#031330" opacity=".2"/>
+<path d="M0 250H1000M500 0V500" stroke="white" opacity=".4"/>
+<path id="past" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="7 5"/>
+<path id="future" fill="none" stroke="#ffbb59" stroke-width="3"/>
+<g id="observerDot" transform="translate(-50 -50)"><circle r="7" stroke="#061427" stroke-width="3" fill="#5affef"/></g>
+<g id="orbiter" transform="translate(-50 -50)"><circle r="16" fill="#ffae34" opacity=".45"/><circle r="8" fill="#fff" stroke="#ff9d25" stroke-width="4"/></g>
+</svg>
+<div class="legends"><span>┄ Previous 30 min</span><span style="color:#ffbe61">━ Next 90 min</span><span style="color:#5affef">● Observer</span></div>
+<div id="readouts"><div>Latitude<strong>—</strong></div><div>Longitude<strong>—</strong></div><div>Altitude<strong>—</strong></div><div>Orbital speed<strong>—</strong></div></div>
+</div>
+<div class="satRow"><label>Preview time · <output id="delta">Now</output><input id="previewSat" type="range" min="-60" max="180" value="0"></label><button id="returnNow">Return to now</button>
+<a id="below">Ground point ↗</a></div>
+<p id="satStatus" role="status">Loading orbital elements…</p>
+<div class="passBox"><small>02 / PASS PREDICTOR</small><h2>When will it pass overhead?</h2>
+<div class="satRow"><label>Observer<select id="citySat"></select></label>
+<label>Latitude<input type="number" id="northSat" min="-90" max="90" step="any" required></label>
+<label>Longitude<input type="number" id="eastSat" min="-180" max="180" step="any" required></label>
+<button id="predictSat">Calculate passes</button></div>
+<p id="sight"></p><div id="passList"></div>
+<p>Next 24 hours from now · IST. Times are sampled every 30 seconds for elevations above 10°. Daylight, cloud and Earth’s shadow affect visibility. Coordinates stay on this device.</p></div>
+<p>Calculated with <a href="https://github.com/shashwatak/satellite-js">satellite.js / SGP4</a> using <a href="https://celestrak.org/">CelesTrak</a> or <a href="https://tle.ivanstanojevic.me/">TLE API</a>. Forecasts can drift after maneuvers.</p>
 </section>
 <section class="block"><h2>ISS observation</h2><div class="grid" id="entries"></div></section>
 </main>

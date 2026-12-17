@@ -1,3 +1,4 @@
+import {landmarks} from './landmarks.js';
 import {bodies} from './data.js';
 import {planetDetails,planetFactSource} from './planets.js';
 import {createPlanetRenderer,surfaceViews} from './planet-renderer.js';
@@ -10,11 +11,14 @@ const touches=new Map();
 try{renderer=createPlanetRenderer(canvas)}catch{}
 function paint(t){
   if(!texture||!visible||document.hidden)return;
-  if(spin&&!touches.size){
+  if(flight)advance(t);
+  else if(spin&&!touches.size){
     const reverse=['venus','uranus'].includes(body.id);
-    view.yaw+=(reverse?-1:1)*Math.min(60,t-last)*.00017;
-    frame=requestAnimationFrame(paint);
+    view.yaw+=(reverse?-1:1)*Math.min(60,t-last)*(previousView ? .000036:.00017);
+
   }
+  if(flight||(spin&&!touches.size))frame=requestAnimationFrame(paint);
+  if(previousView)projectFeature();
   last=t;
   renderer.draw(body,texture,view);
   fallback.hidden=true;
@@ -24,14 +28,17 @@ function refresh(){
   paint(performance.now());
 }
 function reset(){
+  clearPlace();
   view={...surfaceViews[body.id],zoom:1.08,light:[-.32,.78,.65]};
   refresh();
 }
 function zoom(factor){
+  flight=null;
   view.zoom=Math.min(3,Math.max(.65,view.zoom*factor));
   refresh();
 }
 function rotate(x,y){
+  flight=null;
   view.yaw+=x;
   view.pitch=Math.max(-1.5,Math.min(1.5,view.pitch+y));
   refresh();
@@ -45,6 +52,80 @@ function node(tag,text){
   const el=document.createElement(tag);el.textContent=text;return el;
 }
 const hero=$('.picture'),model=$('.model');
+const placeButton=node('button','');
+placeButton.className='place-button';
+const pin=node('button','');
+pin.className='feature-pin';
+pin.hidden=true;
+const card=document.createElement('aside');
+card.className='place-card';
+card.hidden=true;
+card.innerHTML='<button class="dismiss" aria-label="Close location">×</button><small></small><h2></h2><p></p><strong>Atmosphere</strong><p class="composition"></p><button class="recenter">Recenter</button> <a target="_blank" rel="noopener">NASA ↗</a>';
+model.append(pin);
+hero.append(placeButton,card);
+const rad=Math.PI/180;
+let flight,previousView,tap;
+function clearPlace(){
+  flight=null;previousView=null;
+  hero.classList.remove('located');
+  card.hidden=pin.hidden=true;
+}
+function animateView(target){
+  const delta=target.yaw-view.yaw;
+  flight={start:performance.now(),from:{...view},to:{...target,yaw:view.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))}};
+  refresh();
+}
+function advance(t){
+  const {start,from,to}=flight;
+  const f=motion.matches?1:Math.min(1,Math.max(0,(t-start)/1250));
+  const k=f*f*(3-2*f);
+  for(const key of ['yaw','pitch','zoom'])view[key]=from[key]+(to[key]-from[key])*k;
+  if(f===1)flight=null;
+}
+function locate(){
+  if(!texture)return;
+  const [name,,lat,lon,description]=landmarks[body.id];
+  previousView??={...view};
+  hero.classList.add('located');
+  card.querySelector('small').textContent=body.name+' / '+(body.id==='neptune'?'Historical storm':worlds.indexOf(body)>3?'Cloud features':'Surface');
+  card.querySelector('h2').textContent=name;
+  card.querySelector('p').textContent=description;
+  card.querySelector('.composition').textContent=planetDetails[body.id].atmosphere;
+  card.querySelector('a').href=$('#source').href;
+  card.hidden=false;
+  pin.setAttribute('aria-label','Recenter '+name);
+  animateView({...view,yaw:-(lon+180)*rad,pitch:lat*rad,zoom:body.id==='saturn'?2.95:2.16});
+}
+function dismiss(){
+  const target=previousView;
+  clearPlace();
+  if(target)animateView(target);
+}
+function projectFeature(){
+  const [,,lat,lon]=landmarks[body.id],a=lat*rad,b=(lon+180)*rad+view.yaw;
+  const x=Math.sin(b)*Math.cos(a),z=Math.cos(b)*Math.cos(a);
+  const y=Math.cos(view.pitch)*Math.sin(a)-Math.sin(view.pitch)*z;
+  const depth=Math.sin(view.pitch)*Math.sin(a)+Math.cos(view.pitch)*z;
+  const scale=(body.id==='saturn' ? .45 : .77)*view.zoom/2;
+  const u=.5+scale*(Math.cos(view.roll)*x-Math.sin(view.roll)*y);
+  const v=.5-scale*(Math.sin(view.roll)*x+Math.cos(view.roll)*y);
+  pin.hidden=depth<.06||Math.max(Math.abs(u-.5),Math.abs(v-.5))>.47;
+  pin.style.transform='translate('+u*canvas.clientWidth+'px,'+v*canvas.clientHeight+'px) translate(-50%,-50%)';
+}
+card.querySelector('.dismiss').onclick=dismiss;
+placeButton.onclick=pin.onclick=card.querySelector('.recenter').onclick=locate;
+canvas.addEventListener('pointerdown',e=>{tap=e.isPrimary?e:null});
+canvas.addEventListener('pointermove',e=>{
+  if(tap&&Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)>5)tap=null;
+});
+canvas.addEventListener('pointerup',e=>{
+  if(tap&&tap.pointerId===e.pointerId&&hero.classList.contains('inspect')){
+    const r=canvas.getBoundingClientRect();
+    const distance=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+    if(distance<=r.width*view.zoom*(body.id==='saturn' ? .45 : .77)/2)locate();
+  }
+  tap=null;
+});
 for(let i=0;i<210;i++){
   const star=document.createElement('span');
   star.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;opacity:'+(Math.random()*.64+.13)+';scale:'+(Math.random()*.8+.25);
@@ -84,7 +165,7 @@ hero.addEventListener('touchend',e=>{
 },{passive:true});
 document.addEventListener('keydown',e=>{
   if(hero.classList.contains('inspect')){
-    if(e.key==='Escape')inspect(false);
+    if(e.key==='Escape'){if(previousView)dismiss();else inspect(false)}
   }else if(hero.getBoundingClientRect().bottom>0&&!e.altKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
     change(e.key==='ArrowRight'?1:-1);
   }
@@ -96,6 +177,10 @@ async function select(){
   const inspecting=hero.classList.contains('inspect');
   canvas.tabIndex=inspecting?0:-1;
   hero.classList.toggle('rings',id==='saturn');
+  placeButton.textContent='Locate · '+landmarks[id][0];
+  placeButton.disabled=true;
+  hero.style.setProperty('--sky-color',({mercury:'transparent',venus:'#ffd994',earth:'#50baff',mars:'#ed9564',jupiter:'#f9d4ad',saturn:'#eedbad',uranus:'#99faff',neptune:'#698cff'})[id]);
+  hero.style.setProperty('--air-width',id==='saturn'?'48.6%':'83.16%');
   $('#line').textContent=body.line;
   $('#name').textContent=name;
   for(const [selector,delta] of [['.back',-1],['.forward',1]]){
@@ -135,7 +220,7 @@ async function select(){
   try{
     const loaded=await renderer.load(id);
     if(body.id!==id)return;
-    texture=loaded;refresh();
+    texture=loaded;placeButton.disabled=false;refresh();
     canvas.style.opacity=1;
     $('.tools').hidden=!hero.classList.contains('inspect');
     $('#hint').textContent='Drag to rotate · Pinch to zoom · Illustrative spin';

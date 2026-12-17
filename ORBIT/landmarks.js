@@ -1,6 +1,6 @@
 import {tr} from './lab-language.js';
 
-const landmarks = {
+export const landmarks = {
   mercury: ['Caloris Basin','कैलोरिस बेसिन',30.5,162.7,'A giant impact basin about 1,550 km wide.','लगभग 1,550 किमी चौड़ा विशाल टक्कर बेसिन।'],
   venus: ['Maxwell Montes','मैक्सवेल पर्वत',65,3,'Venus’s tallest mountains rise about 11 km above its mean surface.','शुक्र के सबसे ऊँचे पर्वत औसत सतह से लगभग 11 किमी ऊपर हैं।'],
   earth: ['Himalayas','हिमालय',28,86.9,'Mount Everest rises 8,849 m above sea level.','माउंट एवरेस्ट समुद्र तल से 8,849 मीटर ऊँचा है।'],

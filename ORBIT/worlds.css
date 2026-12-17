@@ -74,3 +74,30 @@
 .picture:not(.inspect) .model{pointer-events:none}
 .picture .headline{max-width:100%}
 @media(prefers-reduced-motion:reduce){.neighbor img,.model canvas{transition:none}}
+.picture .place-button,.picture .place-card{position:absolute;z-index:3;background:#0c1526ed;color:#f4f8ff;border:1px solid #ffffff36}
+.picture .place-button{display:none;top:16px;left:50%;translate:-50% 0;white-space:nowrap;max-width:95%;padding:11px 19px}
+.picture.inspect:not(.located) .place-button:enabled{display:block}
+.picture.inspect .model{transition:left .55s ease,top .55s ease}
+.model:before{content:"";position:absolute;width:var(--air-width);aspect-ratio:1;top:50%;left:50%;translate:-50% -50%;border-radius:50%;box-shadow:0 0 22px color-mix(in srgb,var(--sky-color) 38%,transparent),0 0 80px color-mix(in srgb,var(--sky-color) 18%,transparent);pointer-events:none}
+.picture.inspect .model:before{display:none}
+.picture.inspect:not(.located) canvas{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--sky-color) 38%,transparent))}
+.picture.located .model{left:33%}
+.picture.located canvas{mask-image:radial-gradient(closest-side,black 86%,transparent 100%)}
+.picture .feature-pin{position:absolute;top:0;left:0;z-index:2;padding:0;width:18px;height:18px;background:#ffc66d;border:3px solid #fff;box-shadow:0 0 0 6px #ffbc5944,0 0 16px #081322}
+.picture .feature-pin[hidden],.place-card[hidden]{display:none}
+.place-card{top:50%;right:4%;width:min(32%,380px);translate:0 -50%;max-height:72%;overflow:auto;border-radius:22px;padding:24px;text-align:left;overscroll-behavior:contain;animation:open-directory .22s ease-out}
+.place-card small,.place-card a{color:#ffcf96}
+.place-card h2{font-size:clamp(24px,2.2vw,34px);line-height:1.1;margin:14px 0}
+.picture .place-card p{color:#d4e0f0;font:15px/1.5 DM,sans-serif;max-width:none}
+.place-card .dismiss{float:right;font-size:20px;color:white;padding:2px 10px}
+.place-card button{color:white;border-color:#ffffff44}
+.place-card a{margin-left:12px;font-size:14px}
+@media(max-width:800px){
+ .picture.located .model{top:23%;left:50%;width:min(80vw,41svh)}
+ .picture .place-card{width:94%;right:3%;top:46%;translate:none;max-height:39%;padding:14px}
+ .picture .place-card p{font-size:14px}
+ .place-card h2{margin:8px 0}
+ .picture.located .tools{bottom:4%}
+ .picture.located #hint{display:none}
+}
+@media(prefers-reduced-motion:reduce){.picture.inspect .model{transition:none}.place-card{animation:none}}

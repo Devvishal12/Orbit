@@ -1,3 +1,4 @@
+import {mountVisits} from "./planet-visits.js";
 import {preparePlanet,lightMarker,setupSky} from "./solar-visuals.js";
 import {tr} from './lab-language.js';
 import { bodies } from './data.js';
@@ -231,6 +232,7 @@ export function initOrbitMap(normalizeMoon) {
   let page = 0;
   let tracks = [];
   let scaleTracks = sunTracks;
+  let pathsVisible=true,visits;
   let width = 0;
   let height = 0;
   let projectedGuides = [];
@@ -256,6 +258,7 @@ export function initOrbitMap(normalizeMoon) {
     if(projectBelt && beltScale && centerId==='sun' && [filters[0],'Asteroids','Planets'].includes(filter)){
       drawBelt(ctx,projectBelt,beltScale,mode==='demo'?elapsed*.22:0);
     }
+    if(!pathsVisible)return;
     ctx.strokeStyle = '#cfacd4';
     ctx.globalAlpha = 0.16;
     ctx.lineWidth = 0.8;
@@ -317,6 +320,7 @@ export function initOrbitMap(normalizeMoon) {
       marker.style.setProperty('--map-depth', String(Math.round(100 + depth * 70)));
       marker.style.setProperty('--map-marker-scale', String(3.4 / (3.4 - depth)));
     }
+    visits?.update();
   }
 
   function layoutTracks() {
@@ -686,6 +690,7 @@ export function initOrbitMap(normalizeMoon) {
   }
 
   function nearestTrack(event) {
+    if(!pathsVisible)return null;
     const box = canvas.getBoundingClientRect();
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
@@ -925,6 +930,18 @@ export function initOrbitMap(normalizeMoon) {
     if (mode === 'live' && inView && !document.hidden) refreshPositions();
   }, 5000);
 
+  visits=mountVisits(mapFrame,map,legend,{
+    paths(value){pathsVisible=value;drawPaths()},
+    epoch(){return mode==='timeline'?timelineInstant():mode==='date'?selectedTime:new Date()},
+    demo(){return mode==='demo'},
+    reveal(id){
+      const old=filter;
+      if(!markers.querySelector('[data-track="'+id+'"]')){
+        filter='Planets';render();
+      }
+      return ()=>{if(old!==filter){filter=old;render()}};
+    }
+  });
   render();
   setZoom(camera.zoom);
   updateMotion();

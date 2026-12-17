@@ -5,8 +5,6 @@
 #choices img{width:24px;height:24px;object-fit:contain}
 #choices [aria-pressed=true]{border-color:var(--gold);background:#ffae761a}
 .spread{display:grid;grid-template-columns:1.18fr 1fr;align-items:center;gap:5%;border-block:1px solid var(--edge);padding:28px 0}
-.picture{position:relative;text-align:center;overflow:hidden;border-radius:24px;background:radial-gradient(ellipse at 45% 35%,var(--glow),transparent 70%),#05060c}
-.model{position:relative;margin:auto;width:min(100%,61vh);aspect-ratio:1}
 .model img,.model canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .model img{scale:.84}
 .model canvas{touch-action:none;cursor:grab}
@@ -14,7 +12,7 @@
 .tools button{color:white;border-color:#ffffff44}
 .tools button:hover{border-color:#ffb47e}
 #hint{display:block;font-size:10px;color:#cdcbd0;margin:14px 0 20px}
-.worlds h1{font-size:clamp(50px,6vw,96px);margin:14px 0}
+.worlds #name{font:400 clamp(42px,5vw,84px) Georgia,serif;margin:12px 0}
 .worlds p{max-width:60ch}
 .worlds dl{display:grid;grid-template-columns:auto 1fr;margin:22px 0}
 .worlds :is(dt,dd){border-top:1px solid var(--edge);margin:0;padding:10px 0;font-size:14px}
@@ -33,3 +31,46 @@
 .worlds summary small{display:block;margin:6px 0}
 .tools button{padding:9px 12px}
 }
+.picture{position:relative;isolation:isolate;overflow:hidden;height:max(590px,calc(100svh - 67px));text-align:center;background:linear-gradient(165deg,#121f39,#040916 58%,#02040a);color:#f6fbff;touch-action:pan-y}
+.stardust,.picture:before{position:absolute;inset:0;pointer-events:none;z-index:-1}
+.picture:before{content:'';background:radial-gradient(ellipse at 50% 99%,var(--glow),transparent 58%)}
+.stardust span{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff}
+.headline{position:relative;z-index:1;top:9%;width:min(68%,610px);margin:auto}
+.headline small{font:600 14px Space,sans-serif;letter-spacing:.38em}
+.picture h1{font:400 clamp(52px,min(10vw,14vh),158px)/1 Georgia,'Times New Roman',serif;letter-spacing:.025em;text-transform:uppercase;margin:1.6vh 0}
+.picture h1:after{content:'';display:block;margin:2.2vh auto;width:56px;height:1px;background:#c7e8ff}
+.picture .headline p{font:16px/1.55 DM,sans-serif;color:#d8e3f5;margin:auto;max-width:46ch;min-height:3.1em}
+.picture #inspect{background:#e2f3ff;color:#071122;padding:14px 28px;text-transform:uppercase;font:600 12px Space,sans-serif;letter-spacing:.12em;margin-top:3vh;box-shadow:0 0 32px #8ec7ff33}
+.picture .neighbor{display:flex;align-items:center;gap:18px;position:absolute;top:44%;translate:0 -50%;border:none;background:none;color:#fff;font:400 16px Georgia,serif;letter-spacing:.17em;text-transform:uppercase;padding:8px 0;z-index:2}
+.neighbor img{width:clamp(80px,10vw,175px);transition:transform .25s}
+.neighbor:hover img{transform:scale(1.1)}
+.back{left:-4vw}
+.forward{right:-4vw;flex-direction:row-reverse}
+.model{position:absolute;left:50%;top:56%;width:min(111vw,165svh);aspect-ratio:1;translate:-50% -8.42%}
+.model canvas{z-index:0;transition:opacity .22s}
+.picture:not(.inspect) .model canvas{pointer-events:none}
+.picture.rings:not(.inspect) .model{translate:-50% -24%;width:min(138vw,190svh)}
+.picture #down{position:absolute;bottom:4%;left:50%;translate:-50%;background:#070d1dcc;border-color:#ffffff55;color:#fff;width:48px;height:48px;padding:0;border-radius:50%;font-size:24px}
+.picture.inspect .model{top:45%;translate:-50% -50%;width:min(96vw,74svh)}
+.picture.inspect .headline,.picture.inspect #down,.picture.inspect .neighbor{display:none}
+.tools,#hint{position:absolute;left:50%;translate:-50%;width:100%;bottom:8%}
+#hint{bottom:2%}
+.picture:not(.inspect) #hint{display:none}
+.tools button{background:#0b1122cc}
+@media(max-width:720px){
+ .headline{width:94%;top:10%}
+ .picture h1{font-size:clamp(39px,13vw,80px);letter-spacing:0}
+ .picture .headline p{font-size:14px;max-width:32ch}
+ .picture .neighbor{top:48%;font-size:11px;letter-spacing:.07em;gap:5px}
+ .neighbor img{width:56px}
+ .back{left:-24px}.forward{right:-24px}
+ .model{width:140vw;top:58%}
+ .picture.rings:not(.inspect) .model{width:180vw}
+ .picture #inspect{margin-top:2vh;padding:12px 20px}
+}
+@media(max-height:690px){.headline{top:5%}.picture h1{font-size:min(13vw,76px)}.picture .neighbor{top:48%}}
+.picture .tools[hidden]{display:none}
+.picture.inspect #hint{pointer-events:none}
+.picture:not(.inspect) .model{pointer-events:none}
+.picture .headline{max-width:100%}
+@media(prefers-reduced-motion:reduce){.neighbor img,.model canvas{transition:none}}

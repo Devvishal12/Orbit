@@ -14,26 +14,37 @@
 <body data-topic="planets">
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
 <main>
-<section class="worlds">
-<div class="row"><small><a href="index.html#atlas">Atlas</a> / Planets</small><a href="solar-system.html#planet-explorer">Planet explorer ↗</a></div>
-<div id="choices" role="group" aria-label="Choose a planet"></div>
-<div class="spread">
-<div class="picture">
+<section class="picture" aria-label="Planet carousel">
+<div class="stardust" aria-hidden="true"></div>
+<div class="headline">
+<small>Planet</small>
+<h1 aria-live="polite">Earth</h1>
+<p id="line"></p>
+<button id="inspect">Explore in 3D</button>
+</div>
+<button class="neighbor back"><img alt=""><span></span></button>
+<button class="neighbor forward"><img alt=""><span></span></button>
 <div class="model">
 <img src="assets/earth.webp" alt="Earth">
 <canvas tabindex="0" aria-label="Rotate using drag or arrow keys. Use plus and minus to zoom."></canvas>
 </div>
-<div class="tools">
+<div class="tools" hidden><button id="exit">Back</button>
 <button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button>
 <button id="spin">Pause spin</button><button id="home">Reset</button>
 </div>
-<small id="hint">Drag to rotate · Pinch to zoom</small>
-</div>
+<small id="hint"></small>
+<button id="down" aria-label="Scroll to planet facts">↓</button>
+</section>
+<section class="worlds">
+<div class="row"><small><a href="index.html#atlas">Atlas</a> / Planets</small><a href="solar-system.html#planet-explorer">Planet explorer ↗</a></div>
+<div id="choices" role="group" aria-label="Choose a planet"></div>
+<div class="spread">
 <article>
-<small id="type"></small><h1 aria-live="polite">Earth</h1>
-<p id="intro"></p><dl></dl>
+<small id="type"></small><h2 id="name">Earth</h2>
+<p id="intro"></p>
 <a class="launch" id="profile" href="solar-system.html?body=earth#explore">Full profile ↗</a>
 </article>
+<dl></dl>
 </div>
 <div class="tiles"><article><h3>Atmosphere</h3><p id="air"></p><a id="source">NASA facts ↗</a></article>
 <article><h3>Climate</h3><p id="climate"></p><a id="data">Planetary fact sheet ↗</a></article></div>

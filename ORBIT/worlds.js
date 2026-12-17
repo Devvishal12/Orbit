@@ -24,7 +24,7 @@ function refresh(){
   paint(performance.now());
 }
 function reset(){
-  view={...surfaceViews[body.id],zoom:1.08};
+  view={...surfaceViews[body.id],zoom:1.08,light:[-.32,.78,.65]};
   refresh();
 }
 function zoom(factor){
@@ -44,9 +44,72 @@ function playback(value){
 function node(tag,text){
   const el=document.createElement(tag);el.textContent=text;return el;
 }
+const hero=$('.picture'),model=$('.model');
+for(let i=0;i<210;i++){
+  const star=document.createElement('span');
+  star.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;opacity:'+(Math.random()*.64+.13)+';scale:'+(Math.random()*.8+.25);
+  $('.stardust').append(star);
+}
+function inspect(on){
+  const old=model.getBoundingClientRect();
+  hero.classList.toggle('inspect',on);
+  $('.tools').hidden=!on;
+  canvas.tabIndex=on?0:-1;
+  reset();
+  const target=model.getBoundingClientRect();
+  if(!motion.matches){
+    const x=old.x-target.x+(old.width-target.width)/2,y=old.y-target.y+(old.height-target.height)/2;
+    model.animate([{transform:'translate('+x+'px,'+y+'px) scale('+old.width/target.width+')'},{transform:'none'}],{duration:650,easing:'cubic-bezier(.22,.7,.2,1)'});
+  }
+  (on?$('#exit'):$('#inspect')).focus({preventScroll:true});
+}
+$('#inspect').onclick=()=>inspect(true);
+$('#exit').onclick=()=>inspect(false);
+$('#down').onclick=()=>$('.worlds').scrollIntoView({behavior:motion.matches?'instant':'smooth'});
+function adjacent(delta){
+  return worlds[(worlds.indexOf(body)+delta+worlds.length)%worlds.length];
+}
+function change(delta){location.hash=adjacent(delta).id}
+$('.back').onclick=()=>change(-1);
+$('.forward').onclick=()=>change(1);
+let swipe;
+hero.addEventListener('touchstart',e=>{
+  swipe=!hero.classList.contains('inspect')&&e.touches.length===1?e.touches[0]:null;
+},{passive:true});
+hero.addEventListener('touchend',e=>{
+  if(!swipe)return;
+  const dx=e.changedTouches[0].clientX-swipe.clientX,dy=e.changedTouches[0].clientY-swipe.clientY;
+  swipe=null;
+  if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)change(dx<0?1:-1);
+},{passive:true});
+document.addEventListener('keydown',e=>{
+  if(hero.classList.contains('inspect')){
+    if(e.key==='Escape')inspect(false);
+  }else if(hero.getBoundingClientRect().bottom>0&&!e.altKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
+    change(e.key==='ArrowRight'?1:-1);
+  }
+});
 async function select(){
+  const old=body;
   body=worlds.find(b=>b.id===location.hash.slice(1))||worlds[2];
   const {id,name,description,type,facts}=body,info=planetDetails[id];
+  const inspecting=hero.classList.contains('inspect');
+  canvas.tabIndex=inspecting?0:-1;
+  hero.classList.toggle('rings',id==='saturn');
+  $('#line').textContent=body.line;
+  $('#name').textContent=name;
+  for(const [selector,delta] of [['.back',-1],['.forward',1]]){
+    const preview=adjacent(delta),button=$(selector);
+    button.querySelector('img').src='assets/'+preview.id+'.webp';
+    button.querySelector('span').textContent=preview.name;
+    button.setAttribute('aria-label',(delta<0?'Previous · ':'Next · ')+preview.name);
+  }
+  if(old&&old!==body&&!motion.matches){
+    const direction=old===adjacent(1)?-1:1;
+    for(const el of [model,$('.headline')]){
+      el.animate([{opacity:0,transform:'translateX('+direction*80+'px)'},{opacity:1,transform:'none'}],{duration:580,easing:'cubic-bezier(.18,.72,.26,1)'});
+    }
+  }
   document.title=name+' · Planets — ORBIT';
   for(const item of $('#choices').children)item.setAttribute('aria-pressed',item.value===id);
   $('#type').textContent='0'+(worlds.indexOf(body)+1)+' / '+type;
@@ -67,14 +130,14 @@ async function select(){
   $('.picture').style.setProperty('--glow',body.color+'35');
   fallback.src='assets/'+id+'.webp';fallback.alt=name;fallback.hidden=false;
   canvas.style.opacity=0;
-  $('.tools').hidden=true;
+  $('.tools').hidden=!inspecting;
   $('#hint').textContent='Loading 3D model…';
   try{
     const loaded=await renderer.load(id);
     if(body.id!==id)return;
     texture=loaded;refresh();
     canvas.style.opacity=1;
-    $('.tools').hidden=false;
+    $('.tools').hidden=!hero.classList.contains('inspect');
     $('#hint').textContent='Drag to rotate · Pinch to zoom · Illustrative spin';
   }catch{
     if(body.id===id)$('#hint').textContent='3D unavailable · Still image';
@@ -84,7 +147,10 @@ for(const planet of worlds){
   const button=node('button',planet.name),img=new Image();
   img.src='assets/'+planet.id+'.webp';img.alt='';
   button.prepend(img);button.value=planet.id;
-  button.onclick=()=>{location.hash=planet.id};
+  button.onclick=()=>{
+    location.hash=planet.id;
+    window.scrollTo({top:0,behavior:motion.matches?'instant':'smooth'});
+  };
   $('#choices').append(button);
 }
 $('#spin').onclick=()=>playback(!spin);

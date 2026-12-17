@@ -20,7 +20,7 @@ async function reports(name,url){
    if(!title||!path||!Number.isFinite(Date.parse(date)))continue;
    const href=new URL(path,url);
    if(href.origin!==new URL(url).origin)continue;
-   if(name!=='ISRO'&&!/launch|telescope|mission|satellite|spacecraft|artemis|mars|rover|orbit|moon|astronaut|station|hubble|voyager|perseverance|osiris|rocket|webb|probe|ariane|sentinel/i.test(title+' '+field('description').slice(0,180)))continue;
+   if(!/launch|telescope|mission|satellite|spacecraft|artemis|mars|rover|orbit|moon|astronaut|station|hubble|voyager|perseverance|osiris|rocket|webb|probe|ariane|sentinel|hera |dimorphos|lvm3|pslv|gaganyaan|chandrayaan|aditya|gslv|sslv/i.test(title))continue;
    items.push({name,title,date:Date.parse(date),href:href.href});
    if(items.length===4)break;
  }
@@ -49,6 +49,8 @@ module.exports=async(req,res)=>{
    }else if(feed==='fx'){
      const fx=await get('https://open.er-api.com/v6/latest/USD');
      data={rate:fx.rates.INR,date:fx.time_last_update_unix*1000};
+   }else if(['-96','-159','-49','-98','-64'].includes(feed)){
+     data=await range(Number(feed));
    }else if(feed==='voyager'){
      data=[];
      for(const id of [-31,-32])try{data.push(await range(id))}catch{}

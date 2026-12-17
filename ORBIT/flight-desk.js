@@ -103,14 +103,38 @@ async function update(){
 }
 update();setInterval(update,60000);document.addEventListener('visibilitychange',update);
 setInterval(()=>{if(!document.hidden)clock()},1000);
-for(const [name,target,url] of [
- ['Perseverance','Jezero crater, Mars · rock samples','mars-2020-perseverance'],
- ['Parker Solar Probe','Solar orbit · coronal plasma','parker-solar-probe'],
- ['Europa Clipper','Cruise toward Jupiter · Europa investigation','europa-clipper'],
- ['Voyager 1 & 2','Interstellar space · fields and particles','voyager']
-]){
- const p=node($('activeGuide'),'p');link(p,name,'https://science.nasa.gov/mission/'+url+'/');p.append(' · '+target);
+const fleet=[
+ ['Parker Solar Probe','Solar orbit · coronal plasma','parker-solar-probe',-96],
+ ['Europa Clipper','Cruise toward Jupiter · Europa investigation','europa-clipper',-159],
+ ['Lucy','Asteroid encounters · Trojan populations','lucy',-49],
+ ['New Horizons','Outer solar system · Kuiper Belt','new-horizons',-98],
+ ['OSIRIS-APEX','Cruise toward asteroid Apophis','osiris-apex',-64]
+];
+const guide=$('activeGuide'),targetPick=node(guide,'select');
+targetPick.setAttribute('aria-label','Spacecraft distance from Earth');
+fleet.forEach(([name],i)=>targetPick.add(new Option(name,i)));
+const targetText=node(guide,'p'),rangeText=node(guide,'output'),targetLink=node(guide,'a');
+let request=0;
+async function locate(){
+ const token=++request;
+ const [name,target,path,id]=fleet[targetPick.selectedIndex];
+ targetText.textContent=target;targetLink.href='https://science.nasa.gov/mission/'+path+'/';
+ targetLink.textContent=name+' · NASA ↗';
+ rangeText.textContent='Checking JPL…';
+ try{
+   const response=await fetch('/api/flight-desk?feed='+id,{signal:AbortSignal.timeout(12000)});
+   const {data}=await response.json();
+   if(token!==request)return;
+   const fraction=(Date.now()-Date.parse(data.day))/86400000;
+   if(!(fraction>=0&&fraction<=1))throw Error();
+   const km=(data.au[0]+fraction*(data.au[1]-data.au[0]))*149597870.7;
+   rangeText.textContent='≈ '+Math.round(km).toLocaleString('en-IN')+' km from Earth · '+ist(Date.now());
+ }catch{if(token===request)rangeText.textContent='Range unavailable. See the mission page.'}
 }
+targetPick.onchange=locate;
+new IntersectionObserver(([entry],observer)=>{
+ if(entry.isIntersecting){observer.disconnect();locate();setInterval(()=>{if(!document.hidden)locate()},3600000)}
+}).observe(guide);
 
 const portraits=[
  ['Kalpana Chawla',373,'NASA','Aerospace engineering · University of Colorado Boulder, PhD','Born in Karnal, she flew on STS-87 and STS-107. Her work included microgravity research. She died with the Columbia crew during reentry in 2003.'],

@@ -168,7 +168,7 @@ export function mountVisits(frame,map,legend,api){
       const dt=document.createElement('dt'),dd=document.createElement('dd');
       dt.textContent=label;dd.textContent=value;get('dl').append(dt,dd);
     }
-    get('.profile-link').dataset.object=body.id;
+    get('.profile-link').dataset.planet=body.id;
     arrival=setTimeout(()=>{
       if(token!==serial)return;
       panel.hidden=false;
@@ -195,7 +195,10 @@ export function mountVisits(frame,map,legend,api){
   get('.leave').onclick=leave;
   prev.onclick=()=>step(-1);next.onclick=()=>step(1);
   play.onclick=()=>{if(playing)stop();else{playing=true;play.textContent='Pause tour';schedule()}};
-  get('.profile-link').addEventListener('click',stop);
+  get('.profile-link').addEventListener('click',event=>{
+    stop();
+    location.assign('planets.html#'+event.currentTarget.dataset.planet);
+  });
   tools.querySelector('.guide').onclick=()=>{playing=true;visit(planets[0])};
   search.oninput=()=>search.setCustomValidity('');
   tools.querySelector('form').onsubmit=e=>{

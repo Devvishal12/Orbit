@@ -107,3 +107,14 @@ dialog a{color:#ffbd85}
 @view-transition{navigation:auto}
 @media(prefers-reduced-motion:reduce){.hero:before{animation:none}::view-transition-group(*){animation:none}}
 @media(max-width:760px){#quick button{padding:7px 10px;font-size:13px}#theme{padding:7px 10px}}
+.block{margin:0 var(--pad) 56px}
+.block>small{color:var(--gold);display:block;margin-bottom:10px}
+.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px;margin-top:20px}
+.tiles article{padding:24px;border-radius:18px;border:1px solid var(--edge);background:linear-gradient(125deg,#a4baff0e,#ffbc880a);backdrop-filter:blur(8px)}
+.tiles p,.tiles small,.reading{font-variant-numeric:tabular-nums;line-height:1.5;max-width:100%;font-size:14px}
+.tiles h3{margin:0 0 10px;font:600 23px Space}
+.tiles a{color:var(--gold)}
+.reading{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--edge);padding:10px 0}
+.reading span{text-align:right}
+#sky,#dist{margin-top:14px}
+@media(max-width:850px){.tiles{grid-auto-flow:row;grid-template-columns:100%}.tiles article{padding:17px}}

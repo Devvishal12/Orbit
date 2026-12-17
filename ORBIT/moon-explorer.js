@@ -1,3 +1,4 @@
+import {moonsByPlanet,moonCatalogSource} from './moons.js';
 import {sunlight,switcher,phaseAngle} from './lunar-views.js';
 import {bodies} from './data.js';
 const el=id=>document.getElementById(id);
@@ -368,3 +369,18 @@ function compare(){
  elapsed=0;setRace(false);
 }
 selectors.forEach(menu=>menu.onchange=compare);compare();
+
+const featuredNames=new Set(moons.map(m=>m.name));
+const catalog={...moonsByPlanet,pluto:[['Styx'],['Nix'],['Kerberos'],['Hydra']]};
+for(const [host,rows] of Object.entries(catalog)){
+ const names=rows.map(([name,code])=>name||code).filter(name=>name&&!featuredNames.has(name));
+ if(!names.length)continue;
+ const group=document.createElement('details'),label=document.createElement('summary'),list=document.createElement('ul');
+ label.textContent=host[0].toUpperCase()+host.slice(1)+' · '+names.length;
+ for(const name of names.sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))){
+   const item=document.createElement('li');
+   item.textContent=name;list.append(item);
+ }
+ group.append(label,list);el('moon-groups').append(group);
+}
+el('catalog-source').href=moonCatalogSource;

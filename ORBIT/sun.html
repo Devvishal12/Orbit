@@ -70,6 +70,15 @@
  #sunlight .beam{animation:sunbeam 4s ease-in-out 2}
  @keyframes sunbeam{0%{transform:translateX(0);opacity:0}10%,85%{opacity:1}100%{transform:translateX(229px);opacity:0}}
 }
+#solar-news{scroll-margin-top:90px}
+#news-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:20px 0}
+#news-list article{display:flex;flex-direction:column;padding:22px;overflow-wrap:anywhere}
+#news-list article:first-child{background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 12%,transparent),transparent 75%),var(--surface)}
+#news-list small{line-height:1.6;letter-spacing:.04em}
+#news-list h3{font-size:clamp(20px,1.6vw,26px);line-height:1.24}
+#news-list p{font-size:16px;margin:0 0 20px}
+#news-list a{margin-top:auto;align-self:flex-start;font-weight:600}
+#news-status{font:14px/1.6 monospace}
 </style>
 </head>
 <body data-topic="sun">
@@ -154,6 +163,14 @@
 <article class="solar-panel"><small>06 / NASA · SOHO</small><h3>Listen to the Sun</h3><p>Pressure waves make the solar surface oscillate. Scientists translate measurements of this motion into audible frequencies. The low hum reveals overlapping modes inside the star.</p><audio controls preload="none" src="https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a013000/a013011/SunFinalAudiogram.mp4"></audio><a href="https://svs.gsfc.nasa.gov/13011/">NASA · Sounds of the Sun ↗</a></article>
 </div></section>
 <section class="block"><h2>Solar guide</h2><div class="grid" id="entries"></div></section>
+<section class="solar" id="solar-news" aria-labelledby="news-heading">
+<small>05 / NEWSROOM</small><h2 id="news-heading">Latest from the Sun</h2>
+<p id="news-status" role="status">Checking for new stories…</p>
+<div id="news-list"></div>
+<button hidden id="more-news" aria-controls="news-list" aria-expanded="false">More stories ↓</button>
+<p><a href="https://science.nasa.gov/blogs/solar-cycle-25/">Solar Cycle 25 ↗</a> · <a href="https://science.nasa.gov/blogs/parker-solar-probe/">Parker Solar Probe ↗</a> · <a href="https://www.sciencedaily.com/news/space_time/sun/">ScienceDaily ↗</a></p>
+</section>
 </main>
+<script type="module" src="sun-news.js"></script>
 <footer><a href="index.html">← Dashboard</a><a href="asteroids-comets.html">Asteroids &amp; Comets →</a></footer>
 </body></html>

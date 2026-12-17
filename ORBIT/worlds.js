@@ -1,3 +1,4 @@
+import {openLab} from './planet-lab.js';
 import {sites} from './surface-atlas.js';
 import {landmarks} from './landmarks.js';
 import {bodies} from './data.js';
@@ -121,6 +122,7 @@ selector.onchange=()=>{
   const entry=sites[body.id][selector.selectedIndex-1];
   site=entry?[entry[0],null,...entry.slice(1)]:landmarks[body.id];
   pin.title=site[0];
+  placeButton.textContent='Locate · '+site[0];
   locate();
 };
 model.append(pin);
@@ -394,15 +396,11 @@ function locate(){
   const extra=selector.selectedIndex>0;
   const gas=worlds.indexOf(body)>3;
   coordinates.textContent=Math.abs(lat)+'° '+(lat<0?'S':'N')+' · '+Math.abs(lon)+'° '+(lon<0?'W':'E')+(gas?' · Illustrative longitude. Clouds drift.':' · Approximate center');
-  photo.hidden=extra;
-  photo.style.display=extra?'none':'';
   if(extra){
     card.querySelector('small').textContent=body.name+(gas?' / Atmosphere':' / Surface');
     photo.href='https://images.nasa.gov/search?q='+encodeURIComponent(body.name+' '+name);
     photo.textContent='Search NASA imagery ↗';
     delete photo.dataset.asset;
-    photo.hidden=false;
-    photo.style.display='block';
   }
   const [id,caption]=nasaViews[body.id];
   if(!extra&&photo.dataset.asset!==id){
@@ -501,6 +499,7 @@ hero.addEventListener('touchend',e=>{
   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)change(dx<0?1:-1);
 },{passive:true});
 document.addEventListener('keydown',e=>{
+  if(e.target.closest?.('#planet-lab'))return;
   if(hero.classList.contains('inspect')){
     if(e.key==='Escape'){if(view.field)closeField();else if(focusMoon)focusSatellite(null);else if(moons.length)moonToggle.click();else if(cutting)closeLayers();else if(previousView)dismiss();else inspect(false)}
   }else if(hero.getBoundingClientRect().bottom>0&&!e.altKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
@@ -552,6 +551,7 @@ async function select(){
   }
   slide?.cancel();
   body=next;
+  openLab(body.id);
   const {id,name,description,type,facts}=body,info=planetDetails[id];
   const inspecting=hero.classList.contains('inspect');
   const arrival={duration:1120,fill:'backwards',easing:'cubic-bezier(.36,0,.32,1)'};

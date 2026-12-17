@@ -15,6 +15,10 @@
 .luna .split,.luna .pair{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(18px,3vw,48px);align-items:center}
 .luna .pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
 .luna .space{background:radial-gradient(ellipse at 50% 48%,#192435,#060910 72%);border-radius:22px;color:#fff;overflow:hidden;text-align:center;position:relative}
+.luna .space>svg{position:static;inset:auto;stroke:none;overflow:hidden;margin-inline:auto}
+#timeline .space>svg{aspect-ratio:480/350;max-height:75svh}
+#cutaway{aspect-ratio:500/340}
+#dual{aspect-ratio:2}
 .luna canvas,.luna svg{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain}
 #lunar-globe{position:relative;inset:auto;z-index:auto;touch-action:none;cursor:grab;aspect-ratio:1;max-width:65vh;margin:auto;background:center/72% no-repeat url(assets/moon.webp)}
 .luna .panel{padding:clamp(14px,2vw,28px);border:1px solid var(--edge);border-radius:20px;overflow-wrap:anywhere}
@@ -71,11 +75,11 @@
 <section class="luna" id="timeline" aria-label="Moon laboratory">
 <small>01 / EARTH &amp; MOON</small><h2>One orbit, two clocks</h2>
 <div class="split">
-<div class="space"><svg viewBox="0 0 560 350" role="img" aria-label="Orbit as viewed from the north. Sunlight enters from the right.">
+<div class="space"><svg viewBox="40 0 480 350" role="img" aria-label="Orbit as viewed from the north. Sunlight enters from the right.">
 <circle cx="280" cy="175" r="134" fill="none" stroke="#7d90ac" stroke-dasharray="3 5"/>
-<image href="assets/earth.webp" x="235" y="130" width="90" height="90"/>
-<g id="sat"><circle r="22" fill="#414856"/><path d="M0 -22 A22 22 0 0 1 0 22Z" fill="#f8e9d5"/><circle id="face" r="4" fill="#ff9356"/></g>
-<g fill="#ffe5bf" font-size="14"><text x="435" y="138">← Sunlight</text><text x="18" y="332">Schematic · sizes exaggerated</text></g></svg>
+<image href="assets/earth.webp" x="217" y="112" width="126" height="126"/>
+<g id="sat"><circle r="30" fill="#414856"/><path d="M0 -30 A30 30 0 0 1 0 30Z" fill="#f8e9d5"/><circle id="face" r="4" fill="#ff9356"/></g>
+<g fill="#ffe5bf" font-size="14"><text x="430" y="82">← Sunlight</text><text x="52" y="337">Schematic · sizes exaggerated</text></g></svg>
 <div class="rowbox"><button id="run">Play orbit</button><button id="restart">New moon</button></div></div>
 <div><output id="phase"></output><h3 id="phase-name"></h3>
 <label>Earth days since new moon<input id="day" type="range" min="0" max="29.53" step=".01" value="0"></label>

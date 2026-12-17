@@ -428,6 +428,7 @@ async function select(){
   body=next;
   const {id,name,description,type,facts}=body,info=planetDetails[id];
   const inspecting=hero.classList.contains('inspect');
+  const arrival={delay:400,duration:500,fill:'backwards',easing:'cubic-bezier(.22,.65,.25,1)'};
   canvas.tabIndex=inspecting?0:-1;
   hero.classList.toggle('rings',id==='saturn');
   pin.title=landmarks[id][0];
@@ -441,6 +442,10 @@ async function select(){
   $('#name').textContent=name;
   for(const [selector,delta] of [['.back',-1],['.forward',1]]){
     const preview=adjacent(delta),button=$(selector);
+    button.getAnimations().forEach(a=>a.cancel());
+    if(old&&!motion.matches&&!inspecting){
+      button.animate([{opacity:0,transform:'translateX('+delta*18+'px)'},{opacity:1,transform:'none'}],{...arrival,duration:240});
+    }
     button.onpointerenter=()=>renderer?.load(preview.id).catch(()=>{});
     button.querySelector('img').src='assets/'+preview.id+'.webp';
     button.querySelector('span').textContent=preview.name;
@@ -484,7 +489,7 @@ async function select(){
       top:from.top-stage.top+(from.height-size)/2+'px'});
     model.before(ghost);
     const offset=stage.height*.46-(from.top-stage.top+from.height/2);
-    const timing={duration:960,easing:'cubic-bezier(.44,0,.16,1)'};
+    const timing={duration:400,easing:'cubic-bezier(.42,0,.65,1)',fill:'forwards'};
     const departure=ghost.animate([
       {transform:'none',opacity:1},
       {offset:.48,transform:'translate('+(-side*.63)+'px,'+(offset*.35)+'px) scale(.56)',opacity:.84},
@@ -495,11 +500,12 @@ async function select(){
     const rise=stage.height*.46-(to.top-stage.top+to.height/2);
     model.getAnimations().forEach(animation=>animation.cancel());
     model.animate([
-      {transform:'translate('+side+'px,'+rise+'px) scale(.14)',opacity:.35},
+      {transform:'translate('+side+'px,'+rise+'px) scale(.14)',opacity:0},
       {offset:.52,transform:'translate('+(side*.37)+'px,'+(rise*.35)+'px) scale(.56)',opacity:.97},
       {transform:'none',opacity:1}
-    ],timing);
-    $('.headline').animate([{opacity:0,transform:'translateX('+direction*40+'px)'},{opacity:1,transform:'none'}],timing);
+    ],arrival);
+    $('.headline').getAnimations().forEach(a=>a.cancel());
+    $('.headline').animate([{opacity:0,transform:'translateX('+direction*40+'px)'},{opacity:1,transform:'none'}],{...arrival,duration:320});
   }
   try{
     const loaded=await ready;

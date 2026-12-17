@@ -381,6 +381,13 @@ function adjacent(delta){
   return worlds[(worlds.indexOf(body)+delta+worlds.length)%worlds.length];
 }
 function change(delta){location.hash=adjacent(delta).id}
+for(const delta of [-1,1]){
+  const arrow=node('button',delta<0?'‹':'›');
+  arrow.className='planet-arrow '+(delta<0?'prev-planet':'next-planet');
+  arrow.setAttribute('aria-label',delta<0?'Previous planet':'Next planet');
+  arrow.onclick=()=>change(delta);
+  hero.append(arrow);
+}
 $('.back').onclick=()=>change(-1);
 $('.forward').onclick=()=>change(1);
 let swipe;
@@ -402,6 +409,8 @@ document.addEventListener('keydown',e=>{
 });
 async function select(){
   const old=body;
+  const from=model.getBoundingClientRect();
+  const stage=hero.getBoundingClientRect();
   body=worlds.find(b=>b.id===location.hash.slice(1))||worlds[2];
   const {id,name,description,type,facts}=body,info=planetDetails[id];
   const inspecting=hero.classList.contains('inspect');
@@ -421,12 +430,6 @@ async function select(){
     button.querySelector('img').src='assets/'+preview.id+'.webp';
     button.querySelector('span').textContent=preview.name;
     button.setAttribute('aria-label',(delta<0?'Previous · ':'Next · ')+preview.name);
-  }
-  if(old&&old!==body&&!motion.matches){
-    const direction=old===adjacent(1)?-1:1;
-    for(const el of [model,$('.headline')]){
-      el.animate([{opacity:0,transform:'translateX('+direction*80+'px)'},{opacity:1,transform:'none'}],{duration:580,easing:'cubic-bezier(.18,.72,.26,1)'});
-    }
   }
   document.title=name+' · Planets — ORBIT';
   for(const item of $('#choices').children)item.setAttribute('aria-pressed',item.value===id);
@@ -450,6 +453,36 @@ async function select(){
   canvas.style.opacity=0;
   $('.tools').hidden=!inspecting;
   $('#hint').textContent='Loading 3D model…';
+  if(old&&old!==body&&!motion.matches){
+    const distance=(worlds.indexOf(body)-worlds.indexOf(old)+worlds.length)%worlds.length;
+    const direction=distance<=worlds.length/2?1:-1;
+    const side=direction*stage.width*.45;
+    hero.querySelector('.departing-planet')?.remove();
+    const ghost=new Image();
+    ghost.className='departing-planet';
+    ghost.alt='';
+    ghost.src='assets/'+old.id+'.webp';
+    const size=from.width*(old.id==='saturn'?1:.83);
+    Object.assign(ghost.style,{width:size+'px',height:size+'px',
+      left:from.left-stage.left+(from.width-size)/2+'px',
+      top:from.top-stage.top+(from.height-size)/2+'px'});
+    model.before(ghost);
+    const offset=stage.height*.46-(from.top-stage.top+from.height/2);
+    const timing={duration:680,easing:'cubic-bezier(.32,.05,.16,1)'};
+    const departure=ghost.animate([
+      {transform:'none',opacity:1},
+      {transform:'translate('+(-side)+'px,'+offset+'px) scale(.13)',opacity:0}
+    ],timing);
+    departure.onfinish=departure.oncancel=()=>ghost.remove();
+    const to=model.getBoundingClientRect();
+    const rise=stage.height*.46-(to.top-stage.top+to.height/2);
+    model.getAnimations().forEach(animation=>animation.cancel());
+    model.animate([
+      {transform:'translate('+side+'px,'+rise+'px) scale(.14)',opacity:.45},
+      {transform:'none',opacity:1}
+    ],timing);
+    $('.headline').animate([{opacity:0,transform:'translateX('+direction*40+'px)'},{opacity:1,transform:'none'}],timing);
+  }
   try{
     const loaded=await renderer.load(id);
     if(body.id!==id)return;

@@ -139,3 +139,12 @@
  .picture.inspect:not(.located):has(.moon-toggle:not([hidden])) .place-button{top:66px;left:50%;right:auto;translate:-50% 0}
  .moon-menu small,.moons.located .moon-menu:not([hidden]){display:none}
 }
+
+.picture .planet-arrow{position:absolute;top:57%;translate:0 -50%;z-index:4;display:grid;place-items:center;width:46px;height:46px;padding:0 0 4px;border:1px solid #ffffff66;border-radius:50%;background:#091223cc;color:white;font:32px/1 system-ui;cursor:pointer}
+.picture .prev-planet{left:clamp(8px,3vw,48px)}
+.picture .next-planet{right:clamp(8px,3vw,48px)}
+.picture.inspect .planet-arrow{top:45%}
+.picture.located .planet-arrow{display:none}
+.picture .planet-arrow:is(:hover,:focus-visible){color:#ffcf96;border-color:currentColor}
+.picture .departing-planet{position:absolute;object-fit:contain;pointer-events:none}
+@media(max-width:760px){.picture:not(.inspect) .planet-arrow{top:60%}}

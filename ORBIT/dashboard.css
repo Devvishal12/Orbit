@@ -71,3 +71,39 @@ strong{font-size:20px}
 .row a{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#world{z-index:2;cursor:grab;touch-action:none;transition:opacity .2s}
+.scene .moon,.scene .io{inset:50% auto auto 50%;animation:none;pointer-events:none}
+.scene .io{width:7%}
+.scene .planet{z-index:2;pointer-events:none}
+.hero:before{content:'';position:absolute;top:4%;right:12%;width:115px;height:1px;background:linear-gradient(90deg,#fff,transparent);animation:meteor 12s linear infinite;opacity:0}
+@keyframes meteor{1%{opacity:.9}7%,100%{transform:translate(-45vw,21vw) rotate(-25deg);opacity:0}0%{transform:rotate(-25deg)}}
+button{cursor:pointer}
+main button,#theme,select{display:inline-block;background:#ffffff09;border:1px solid var(--edge);border-radius:22px;color:inherit;font:500 14px DM;padding:9px 15px}
+main button:hover,#theme:hover{border-color:var(--gold)}
+.scene .tag{z-index:5;color:white;background:#17171de8;font:12px monospace}
+#quick,#lookup{display:flex;gap:8px;flex-wrap:wrap}
+#quick{margin-top:22px}
+#lookup{margin:28px var(--pad) 0;position:relative;z-index:2}
+#lookup input{flex:1;min-width:170px;padding:14px 22px;border-radius:30px;background:#8881;border:1px solid var(--edge);font:16px DM;color:inherit}
+#lookup input::placeholder{color:inherit;opacity:.72}
+#hits,dialog{background:#191a20;color:#fff;padding:16px;border:1px solid #8885;border-radius:18px}
+#hits{position:absolute;top:105%;width:100%;max-height:45vh;overflow:auto}
+#hits button{display:block;text-align:left;width:100%;margin:4px 0}
+dialog{width:min(480px,92vw);padding:28px}
+dialog button{float:right}
+dialog p{max-width:none}
+dialog::backdrop{background:#000a}
+dialog a{color:#ffbd85}
+.light{background:#f8f6f2;color:#191821;--gold:#963c14;--edge:#24203130}
+.light .hero{background:radial-gradient(circle at 75% 50%,#d5baa3,#faf5ef 58%)}
+.light p,.light nav{color:#4b4551}
+.light nav.open{background:#faf5ef}
+.light .launch,.light .grid a{color:white}
+.light dialog p{color:#eee}
+.light ellipse{stroke:#89523555}
+.light i:after{border-top-color:white}
+.grid a{transition:transform .22s}
+.grid a:hover{transform:translateY(-4px)}
+@view-transition{navigation:auto}
+@media(prefers-reduced-motion:reduce){.hero:before{animation:none}::view-transition-group(*){animation:none}}
+@media(max-width:760px){#quick button{padding:7px 10px;font-size:13px}#theme{padding:7px 10px}}

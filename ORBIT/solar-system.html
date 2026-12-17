@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
   <script type="module" src="space-lab.js"></script>
+  <style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){::view-transition-group(*){animation:none}}</style>
 </head>
 <body>
   <header class="site-header">
@@ -214,5 +215,19 @@
     <div id="search-results" class="search-results"></div>
   </dialog>
   <script>window.addEventListener("load",()=>{if(location.hash==="#moon-directory"){document.querySelector("[data-filter=Moons]")?.click();document.querySelector("#moon-directory").scrollIntoView()}})</script>
+  <script type="module">
+    const id=new URLSearchParams(location.search).get("body");
+    if(id){
+      const {bodies}=await import("./data.js");
+      const b=bodies.find(x=>x.id===id);
+      if(b){
+        document.querySelector(`[data-filter="${b.category}"]`)?.click();
+        const card=()=>document.querySelector(`[data-object="${b.id}"]`);
+        const more=document.querySelector("#show-more");
+        for(let i=0;i<bodies.length&&!card()&&!more.hidden;i++)more.click();
+        card()?.click();
+      }
+    }
+  </script>
 </body>
 </html>

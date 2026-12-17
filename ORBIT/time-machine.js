@@ -1,3 +1,5 @@
+import {mountLab} from './time-lab.js';
+let lab;
 import {EclipticLongitude,HelioDistance,MoonPhase} from './vendor/astronomy.js';
 
 const $=id=>document.getElementById(id);
@@ -35,6 +37,7 @@ function select(i){
 }
 function draw(){
  const date=new Date(time);
+ lab?.update(time);
  const label=format.format(date);
  $('moment').textContent=label;
  seek.value=Math.round(10000*(time-start)/(end-start));
@@ -69,8 +72,8 @@ function range(){
 }
 function jump(t,note=''){
  $('eventInfo').textContent=note;
- first.value=dateString(t-182*day);
- last.value=dateString(t+182*day);
+ first.value=dateString(Math.max(Date.UTC(1900,0,1),t-182*day));
+ last.value=dateString(Math.min(Date.UTC(2100,11,31),t+182*day));
  range();
  time=t;
  draw();
@@ -124,3 +127,6 @@ for(const [label,instant,index,note] of [
 }
 jump(Date.now());
 select(2);
+
+lab=mountLab({worlds,jump,pause,format,dateString,day,offset,getTime:()=>time});
+lab.update(time);

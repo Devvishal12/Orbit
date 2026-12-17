@@ -407,11 +407,25 @@ document.addEventListener('keydown',e=>{
     change(e.key==='ArrowRight'?1:-1);
   }
 });
+let selection=0;
 async function select(){
+  const ticket=++selection;
+  const next=worlds.find(b=>b.id===location.hash.slice(1))||worlds[2];
+  if(next===body)return;
+  const ready=renderer?.load(next.id).catch(()=>null);
+  if(body&&ready)await ready;
+  if(ticket!==selection)return;
   const old=body;
   const from=model.getBoundingClientRect();
   const stage=hero.getBoundingClientRect();
-  body=worlds.find(b=>b.id===location.hash.slice(1))||worlds[2];
+  let snapshot;
+  if(old&&texture&&visible&&!motion.matches){
+    snapshot=document.createElement('canvas');
+    snapshot.width=snapshot.height=Math.min(canvas.width,1280);
+    renderer.draw(old,texture,view);
+    snapshot.getContext('2d').drawImage(canvas,0,0,snapshot.width,snapshot.height);
+  }
+  body=next;
   const {id,name,description,type,facts}=body,info=planetDetails[id];
   const inspecting=hero.classList.contains('inspect');
   canvas.tabIndex=inspecting?0:-1;
@@ -427,6 +441,7 @@ async function select(){
   $('#name').textContent=name;
   for(const [selector,delta] of [['.back',-1],['.forward',1]]){
     const preview=adjacent(delta),button=$(selector);
+    button.onpointerenter=()=>renderer?.load(preview.id).catch(()=>{});
     button.querySelector('img').src='assets/'+preview.id+'.webp';
     button.querySelector('span').textContent=preview.name;
     button.setAttribute('aria-label',(delta<0?'Previous · ':'Next · ')+preview.name);
@@ -450,7 +465,7 @@ async function select(){
   texture=null;reset();
   $('.picture').style.setProperty('--glow',body.color+'35');
   fallback.src='assets/'+id+'.webp';fallback.alt=name;fallback.hidden=false;
-  canvas.style.opacity=0;
+  if(!old)canvas.style.opacity=0;
   $('.tools').hidden=!inspecting;
   $('#hint').textContent='Loading 3D model…';
   if(old&&old!==body&&!motion.matches){
@@ -458,19 +473,21 @@ async function select(){
     const direction=distance<=worlds.length/2?1:-1;
     const side=direction*stage.width*.45;
     hero.querySelector('.departing-planet')?.remove();
-    const ghost=new Image();
+    const ghost=snapshot||new Image();
     ghost.className='departing-planet';
     ghost.alt='';
-    ghost.src='assets/'+old.id+'.webp';
-    const size=from.width*(old.id==='saturn'?1:.83);
+    if(!snapshot)ghost.src='assets/'+old.id+'.webp';
+    if(inspecting)ghost.style.borderRadius='50%';
+    const size=from.width*(snapshot||old.id==='saturn'?1:.83);
     Object.assign(ghost.style,{width:size+'px',height:size+'px',
       left:from.left-stage.left+(from.width-size)/2+'px',
       top:from.top-stage.top+(from.height-size)/2+'px'});
     model.before(ghost);
     const offset=stage.height*.46-(from.top-stage.top+from.height/2);
-    const timing={duration:680,easing:'cubic-bezier(.32,.05,.16,1)'};
+    const timing={duration:960,easing:'cubic-bezier(.44,0,.16,1)'};
     const departure=ghost.animate([
       {transform:'none',opacity:1},
+      {offset:.48,transform:'translate('+(-side*.63)+'px,'+(offset*.35)+'px) scale(.56)',opacity:.84},
       {transform:'translate('+(-side)+'px,'+offset+'px) scale(.13)',opacity:0}
     ],timing);
     departure.onfinish=departure.oncancel=()=>ghost.remove();
@@ -478,20 +495,22 @@ async function select(){
     const rise=stage.height*.46-(to.top-stage.top+to.height/2);
     model.getAnimations().forEach(animation=>animation.cancel());
     model.animate([
-      {transform:'translate('+side+'px,'+rise+'px) scale(.14)',opacity:.45},
+      {transform:'translate('+side+'px,'+rise+'px) scale(.14)',opacity:.35},
+      {offset:.52,transform:'translate('+(side*.37)+'px,'+(rise*.35)+'px) scale(.56)',opacity:.97},
       {transform:'none',opacity:1}
     ],timing);
     $('.headline').animate([{opacity:0,transform:'translateX('+direction*40+'px)'},{opacity:1,transform:'none'}],timing);
   }
   try{
-    const loaded=await renderer.load(id);
+    const loaded=await ready;
+    if(!loaded)throw new Error('Texture unavailable');
     if(body.id!==id)return;
     texture=loaded;moonToggle.disabled=layers.disabled=placeButton.disabled=false;refresh();
     canvas.style.opacity=1;
     $('.tools').hidden=!hero.classList.contains('inspect');
     $('#hint').textContent='Drag to rotate · Pinch to zoom · Illustrative spin';
   }catch{
-    if(body.id===id)$('#hint').textContent='3D unavailable · Still image';
+    if(body.id===id){canvas.style.opacity=0;$('#hint').textContent='3D unavailable · Still image'}
   }
 }
 for(const planet of worlds){
@@ -529,7 +548,9 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);refresh()};
 new ResizeObserver(()=>{
-  canvas.width=canvas.height=Math.min(1600,Math.round(canvas.clientWidth*Math.max(1.5,devicePixelRatio)));
+  const pixels=Math.min(2048,Math.round(canvas.clientWidth*Math.max(1.5,devicePixelRatio)));
+  if(canvas.width===pixels)return;
+  canvas.width=canvas.height=pixels;
   refresh();
 }).observe(canvas);
 new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()}).observe(canvas);

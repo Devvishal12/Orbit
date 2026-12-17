@@ -37,6 +37,7 @@ uniform float uEmission;
 uniform vec3 uTint;
 uniform vec3 uLight;
 uniform float uVisit;
+uniform float uOcean;
 uniform vec3 uCut;
 varying vec3 vNormal;
 varying vec2 vUv;
@@ -99,7 +100,14 @@ void main() {
     float diffuse = sqrt(max(0.,incidence+.025))*terminator;
     lit = albedo * mix(vec3(.065,.08,.115), vec3(1.04,1.02,1.), diffuse);
     float haze = uAtmosphere*pow(clamp(1.-normal.z,0.,1.),1.6)*terminator;
-    lit = mix(lit,uTint,haze*.45);
+    vec3 sky = mix(uTint,vec3(.22,.56,1.),uOcean);
+    lit = mix(lit,sky,haze*.66);
+    if(uOcean>.5){
+      float water = smoothstep(.025,.16,albedo.b-max(albedo.r,albedo.g));
+      float reflection = max(dot(normal,normalize(light+vec3(0.,0.,1.))),0.);
+      lit += vec3(.82,.92,1.)*water*sun*(.32*pow(reflection,32.)+.45*pow(reflection,160.));
+      lit += vec3(.12,.43,.92)*limb*smoothstep(-.12,.42,incidence)*.42;
+    }
     rim = limb*(.04+.94*smoothstep(-.14,.65,incidence));
     lit += vec3(.11,.043,.016)*uAtmosphere*(1.-smoothstep(0.,.14,abs(incidence)));
   }
@@ -197,7 +205,7 @@ export function createPlanetRenderer(canvas) {
   const sphere = mesh(gl, sphereGeometry());
   const rings = mesh(gl, ringGeometry());
   const uniforms = Object.fromEntries(
-    ['uAspect', 'uAngles', 'uScale', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uCut']
+    ['uAspect', 'uAngles', 'uScale', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uOcean', 'uCut']
       .map(name => [name, gl.getUniformLocation(program, name)])
   );
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -263,6 +271,7 @@ export function createPlanetRenderer(canvas) {
     gl.uniform3f(uniforms.uTint, ...tint);
     gl.uniform3f(uniforms.uLight, ...(view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
+    gl.uniform1f(uniforms.uOcean, body.id==='earth'?1:0);
     gl.uniform1f(uniforms.uVisit, view.light ? 1 : 0);
     gl.uniform1f(uniforms.uAtmosphere, planet.atmosphere);
     gl.uniform1f(uniforms.uEmission, planet.emission ?? 0);

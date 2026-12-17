@@ -146,8 +146,8 @@ function createProgram(gl) {
 }
 
 function sphereGeometry() {
-  const rows = 96;
-  const columns = 192;
+  const rows = 48;
+  const columns = 48;
   const vertices = [];
   const triangles = [];
   for (let row = 0; row <= rows; row++) {

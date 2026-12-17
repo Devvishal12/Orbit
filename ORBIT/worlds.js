@@ -5,11 +5,12 @@ import {createPlanetRenderer,surfaceViews} from './planet-renderer.js';
 
 const worlds=bodies.filter(b=>b.category==='Planets');
 const $=selector=>document.querySelector(selector);
-const canvas=$('canvas'),fallback=$('.model img'),motion=matchMedia('(prefers-reduced-motion: reduce)');
+const canvas=$('.model canvas'),fallback=$('.model img'),motion=matchMedia('(prefers-reduced-motion: reduce)');
 let renderer,body,texture,view,frame,last=0,visible=false,spin=!motion.matches;
 const touches=new Map();
 try{renderer=createPlanetRenderer(canvas)}catch{}
 function paint(t){
+  frame=null;
   if(!texture||!visible||document.hidden)return;
   const goal=cutting?1:0;
   const step=motion.matches?1:Math.max(1,Math.min(50,t-last))/720;
@@ -21,7 +22,7 @@ function paint(t){
 
   }
   const sliding=slide?.playState==='running'&&!hero.classList.contains('inspect');
-  if(view.cut!==goal||flight||(spin&&!touches.size&&!sliding))frame=requestAnimationFrame(paint);
+  if(view.cut!==goal||flight||(spin&&!touches.size&&!sliding))refresh();
   if(hero.classList.contains('inspect')&&!cutting&&!moons.length)projectFeature();
   if(moons.length)orbitMoons(Math.min(60,t-last));
   last=t;
@@ -29,8 +30,12 @@ function paint(t){
   fallback.hidden=true;
 }
 function refresh(){
-  cancelAnimationFrame(frame);
-  paint(performance.now());
+  if(!texture||!visible||document.hidden){
+    if(frame!=null)cancelAnimationFrame(frame);
+    frame=null;
+    return;
+  }
+  if(frame==null)frame=requestAnimationFrame(paint);
 }
 function reset(){
   clearPlace();
@@ -485,7 +490,7 @@ async function select(){
     summary.append(node('small',agency));link.href=url;
     item.append(summary,node('p',story),link);return item;
   }));
-  texture=null;reset();
+  texture=null;refresh();reset();
   $('.picture').style.setProperty('--glow',body.color+'35');
   fallback.src='assets/'+id+'.webp';fallback.alt=name;fallback.hidden=false;
   if(!old)canvas.style.opacity=0;
@@ -550,12 +555,12 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);refresh()};
 new ResizeObserver(()=>{
   const detailed=hero.classList.contains('inspect');
-  const pixels=Math.min(detailed?2048:1440,Math.round(canvas.clientWidth*Math.max(detailed?1.5:1,devicePixelRatio)));
+  const pixels=Math.min(detailed?2048:1440,Math.round(canvas.clientWidth*Math.min(window.devicePixelRatio||1,1.5)));
   if(canvas.width===pixels)return;
   canvas.width=canvas.height=pixels;
   refresh();
 }).observe(canvas);
-new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()}).observe(canvas);
+new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()}).observe(model);
 document.addEventListener('visibilitychange',refresh);
 window.addEventListener('hashchange',select);
 motion.addEventListener('change',()=>playback(!motion.matches));

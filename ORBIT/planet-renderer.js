@@ -93,6 +93,30 @@ varying vec3 vPosition;
 void main() {
   vec3 light = normalize(uLight);
 
+  if(uRing>10.5){
+    float glint=pow(.5+.5*cos(6.283185*(vUv.x-uFlow+vUv.y)),12.);
+    float night=smoothstep(.3,1.8,vPosition.x);
+    vec3 hue=mix(vec3(.9,.96,1.),vec3(.82,.39,1.),night*(1.-smoothstep(1.,2.,abs(vPosition.y))));
+    gl_FragColor=vec4(hue,.38+.5*glint);
+    return;
+  }
+  if(uRing>9.5){
+    vec2 q=vPosition.xy;
+    float t=6.283185*uFlow;
+    float x=max(q.x,0.);
+    float y=q.y-.196+.21*x+.08*sin(2.*x-t)*smoothstep(1.,4.,x);
+    float d=length(vec2(min(q.x,0.),.84*y))-.27*x-1.44;
+    float shock=d-.62-.048*sin(t);
+    float veil=smoothstep(-.15,.15,d)*(1.-smoothstep(-.08,.08,shock));
+    vec3 col=vec3(.65,.77,1.)*(.13*veil+.39*exp(-20.*abs(shock))+.23*exp(-23.*abs(d)));
+    float wave=.68+.32*cos(4.*x-3.*t);
+    float wake=smoothstep(.4,1.5,x)*exp(-4.*abs(y));
+    col+=wake*wave*mix(vec3(.31,.66,1.),vec3(.47,.58,.95),smoothstep(1.,5.,x));
+    col+=vec3(.63,.07,.94)*exp(-1.3*length(vec2(q.x-1.25,1.6*y)))*(.8+.2*sin(t));
+    float a=min(1.,1.4*max(col.r,max(col.g,col.b)));
+    gl_FragColor=vec4(col/max(a,.001),a);
+    return;
+  }
   if(uRing>8.5){
     if(vUv.y>1.5){
       gl_FragColor=vec4(vUv.y>2.5?vec3(1.,.88,.12):vec3(.1,.95,1.),.95);
@@ -448,7 +472,7 @@ function fieldGeometry(id,tilt,offset){
   return {vertices,triangles};
 }
 
-function iceGiantField(tilt, offset, neptune) {
+function dipoleMesh(tilt, offset, id) {
   const vertices=[], triangles=[];
   const angle=tilt*Math.PI/180, c=Math.cos(angle), s=Math.sin(angle);
   function curve(tag, point) {
@@ -458,7 +482,21 @@ function iceGiantField(tilt, offset, neptune) {
       if(i)triangles.push(index-1,index);
     }
   }
-  if(neptune){
+  if(id==='mercury'){
+    for(const radius of [1.15,1.42,1.8,2.35,3.2,4.1]){
+      for(let j=0;j<14;j++){
+        const phi=j*Math.PI/7;
+        curve(j/14,t=>{
+          const a=t*Math.PI, r=radius*Math.sin(a)**2;
+          const side=r*Math.sin(a), raw=side*Math.cos(phi);
+          const x=raw<0?raw/Math.sqrt(1+(raw/1.52)**2):raw;
+          return [x,offset+r*Math.cos(a)-.21*Math.max(0,x),side*Math.sin(phi)];
+        });
+      }
+    }
+    return {vertices,triangles};
+  }
+  if(id==='neptune'){
     // Tilt from local north, with the dipole displaced toward one hemisphere.
     for(const radius of [1.4,1.95,2.7,3.75,5.2,7.5,10.5]){
       for(let j=0;j<16;j++){
@@ -595,9 +633,9 @@ export function createPlanetRenderer(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
     gl.uniform3f(uniforms.uWind,0,0,view.field ? .14 : .32);
-    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='jupiter' ? .18 : body.id==='saturn' ? .15 : body.id==='uranus' ? .165 : body.id==='neptune' ? .25 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
+    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='jupiter' ? .18 : body.id==='saturn' ? .15 : body.id==='uranus' ? .165 : body.id==='neptune' ? .25 : body.id==='mercury' ? .24 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
-    gl.uniform3f(uniforms.uLight, ...(view.field ? ((body.id==='mars'||body.id==='saturn')?[-.85,.3,.88]:[1,.08,.14]) : view.light || [-.7,.5,.65]));
+    gl.uniform3f(uniforms.uLight, ...(view.field ? ((body.id==='mercury'||body.id==='mars'||body.id==='saturn')?[-.85,.3,.88]:[1,.08,.14]) : view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
     gl.uniform1f(uniforms.uOcean, body.id==='earth'?1:0);
     gl.uniform1f(uniforms.uVisit, view.light ? 1 : 0);
@@ -607,10 +645,11 @@ export function createPlanetRenderer(canvas) {
     gl.uniform1f(uniforms.uRing, 0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     drawMesh(sphere);
-    if(body.id==='saturn' && view.field){
+    const mercury=body.id==='mercury';
+    if((mercury||body.id==='saturn') && view.field){
       gl.uniform1f(uniforms.uFlow,view.flow||0);
       gl.uniform3f(uniforms.uWind,-1,1,.14);
-      gl.uniform1f(uniforms.uRing,7);
+      gl.uniform1f(uniforms.uRing,mercury?10:7);
       gl.depthMask(false);
       drawMesh(plasma);
       gl.depthMask(true);
@@ -623,13 +662,14 @@ export function createPlanetRenderer(canvas) {
       drawMesh(rings);
       gl.depthMask(true);
     }
-    if(view.field && (body.id==='uranus'||body.id==='neptune')){
+    if(view.field && (mercury||body.id==='uranus'||body.id==='neptune')){
       const neptune=body.id==='neptune';
-      if(!fields.has(body.id))fields.set(body.id,{field:mesh(gl,iceGiantField(view.field[0],view.field[1],neptune))});
+      if(!fields.has(body.id))fields.set(body.id,{field:mesh(gl,dipoleMesh(view.field[0],view.field[1],body.id))});
       gl.uniform1f(uniforms.uFlow,view.flow||0);
-      gl.uniform1f(uniforms.uRing,neptune?9:8);
-      gl.uniform3f(uniforms.uWind,neptune?4:3,0,.12);
+      gl.uniform1f(uniforms.uRing,mercury?11:neptune?9:8);
+      gl.uniform3f(uniforms.uWind,(mercury||neptune)?4:3,0,.12);
       gl.depthMask(false);
+      if(mercury)gl.uniform3f(uniforms.uAngles,0,0,0);
       drawMesh(fields.get(body.id).field,gl.LINES);
       gl.depthMask(true);
     }else if(view.field && body.id!=='saturn'){

@@ -51,7 +51,7 @@
 .picture:not(.inspect) .model canvas{pointer-events:none}
 .picture.rings:not(.inspect) .model{translate:-50% -24%;width:min(138vw,190svh)}
 .picture #down{position:absolute;bottom:4%;left:50%;translate:-50%;background:#070d1dcc;border-color:#ffffff55;color:#fff;width:48px;height:48px;padding:0;border-radius:50%;font-size:24px}
-.picture.inspect .model{top:45%;translate:-50% -50%;width:min(96vw,74svh)}
+.picture.inspect .model{top:45%;translate:-50% -50%;width:min(99vw,78svh)}
 .picture.inspect .headline,.picture.inspect #down,.picture.inspect .neighbor{display:none}
 .tools,#hint{position:absolute;left:50%;translate:-50%;width:100%;bottom:8%}
 #hint{bottom:2%}
@@ -82,7 +82,7 @@
 .picture.inspect .model:before{display:none}
 .picture.inspect:not(.located) canvas{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--sky-color) 38%,transparent))}
 .picture.located .model{left:33%}
-.picture.located canvas{mask-image:radial-gradient(closest-side,black 86%,transparent 100%)}
+.picture.inspect canvas{border-radius:50%;mask-image:radial-gradient(circle closest-side,black 96%,transparent 100%)}
 .picture .feature-pin{position:absolute;top:0;left:0;z-index:2;padding:0;width:18px;height:18px;background:#ffc66d;border:3px solid #fff;box-shadow:0 0 0 6px #ffbc5944,0 0 16px #081322}
 .picture .feature-pin[hidden],.place-card[hidden]{display:none}
 .place-card{top:50%;right:4%;width:min(32%,380px);translate:0 -50%;max-height:72%;overflow:auto;border-radius:22px;padding:24px;text-align:left;overscroll-behavior:contain;animation:open-directory .22s ease-out}

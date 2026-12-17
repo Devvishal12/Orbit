@@ -263,7 +263,7 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);refresh()};
 new ResizeObserver(()=>{
-  canvas.width=canvas.height=Math.min(1400,Math.round(canvas.clientWidth*devicePixelRatio));
+  canvas.width=canvas.height=Math.min(1600,Math.round(canvas.clientWidth*Math.max(1.5,devicePixelRatio)));
   refresh();
 }).observe(canvas);
 new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()}).observe(canvas);

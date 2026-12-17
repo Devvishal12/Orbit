@@ -66,7 +66,25 @@
 #museum .book dl{clear:both}
 #museum #humanShelf{scroll-margin-top:90px}
 #museum .book details button{margin:5px}
+#museum .desk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+#museum .sheet,#museum .cosmos{background:var(--surface);border:1px solid var(--edge);padding:clamp(16px,2.1vw,30px);border-radius:var(--site-radius,18px);min-width:0;overflow-wrap:anywhere}
+#museum .cosmos{background:radial-gradient(ellipse at 24% 70%,#183758,#090c18 70%);color:#fff}
+#sceneBox{height:clamp(260px,34vw,460px);position:relative}
+#museum #vehicle{display:block;position:static;z-index:auto;width:100%;height:100%;touch-action:none;cursor:grab}
+#sceneNote{font:13px/1.5 monospace;color:#c9defa}
+#museum .cosmos button{background:#20344c;color:#fff;border-color:#7589a1}
+#museum input[type=range]{padding:0;accent-color:var(--accent);margin:12px 0}
+#museum output{display:block;font:600 clamp(16px,1.6vw,24px)/1.5 monospace;color:var(--accent);margin:16px 0}
+#museum .portrait{display:grid;grid-template-columns:minmax(120px,205px) 1fr;gap:24px;align-items:center;margin-bottom:18px}
+#face{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 18%;border-radius:var(--site-radius)}
+#museum .portrait a{font-size:14px}
+#museum .bar{height:8px;border-radius:8px;background:var(--accent);margin:16px 0}
+#museum #yearLabel{font:600 clamp(32px,5vw,68px)/1.2 monospace}
+#museum #reports a{display:block;font-size:19px;font-weight:600;line-height:1.4;margin-top:10px}
+@media(max-width:830px){#museum .desk-grid{grid-template-columns:minmax(0,1fr)}#museum .portrait{grid-template-columns:minmax(0,1fr)}#face{max-width:180px}}
 </style>
+<script type="module" src="flight-desk.js"></script>
+<script type="module" src="flight-replay.js"></script>
 <script type="module" src="mission-museum.js"></script></head>
 <body data-topic="missions">
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
@@ -74,10 +92,37 @@
 <section class="topic-cover">
 <div><small><a href="index.html#atlas">Atlas</a> / 06</small>
 <h1>Space Missions<span>.</span></h1><p>Follow spacecraft from launch to their encounters with other worlds.</p>
-<a class="launch" href="solar-system.html#space-lab">Mission journeys ↗</a><div class="atlas-jumps"><a href="#register">Worlds ↓</a><a href="#travellers">Astronauts &amp; ISS ↓</a><a href="#pioneers">Animal flights ↓</a><a href="#flight-log">Flight timeline ↓</a><a href="#archive">Search missions ↓</a></div></div>
+<a class="launch" href="solar-system.html#space-lab">Mission journeys ↗</a><div class="atlas-jumps"><a href="#flight-studio">3D Replay ↓</a><a href="#liveDesk">Launches ↓</a><a href="#compare">Costs ↓</a><a href="#portraits">Crew stories ↓</a><a href="#chronicle">India &amp; history ↓</a><a href="#updates">News ↓</a><a href="#register">Worlds ↓</a><a href="#travellers">Astronauts &amp; ISS ↓</a><a href="#pioneers">Animal flights ↓</a><a href="#flight-log">Flight timeline ↓</a><a href="#archive">Search missions ↓</a></div></div>
 <img src="assets/lab/vikram.webp" alt="Vikram lunar lander">
 </section>
-<div id="museum">
+<div id="museum"><section id="flight-studio">
+<small>FLIGHT SIMULATOR / 3D</small><h2>From liftoff to landing</h2>
+<div class="desk-grid">
+<div class="cosmos">
+<div id="sceneBox"><canvas id="vehicle" aria-label="3D mission model. Drag to rotate."></canvas></div>
+<div class="choices"><button id="playFlight">Start launch</button><button id="restart">Reset</button><button id="zoomLess" aria-label="Zoom out">−</button><button id="zoomMore" aria-label="Zoom in">+</button></div>
+<div id="sceneNote">Drag to rotate · compressed time, distances and vehicle sizes</div>
+</div>
+<article class="sheet">
+<label>Mission<select id="vehiclePick"><option>Chandrayaan-3 · Vikram</option><option>Apollo 11 · Eagle</option><option>Voyager 2</option></select></label>
+<div class="choices"><button id="pathMode">Journey</button><button id="modelMode">Inspect craft</button></div>
+<small id="stageNo"></small><h3 id="stageName"></h3>
+<input type="range" min="0" max="1000" value="0" id="playhead" aria-label="Flight progress">
+<p id="stageText"></p><div id="stageButtons" class="choices"></div>
+<a id="missionSource">Mission notes ↗</a>
+</article></div></section>
+<section id="liveDesk"><small>FLIGHT DESK / IST</small><h2>Beyond the launch pad</h2>
+<div class="desk-grid">
+<article class="sheet"><h3>Upcoming launches</h3><output id="launchClock"></output><div id="launchList">Checking launch schedule…</div><p>Launch targets can move. Tentative dates are marked.</p><a href="https://thespacedevs.com/llapi">Launch Library 2 ↗</a></article>
+<article class="sheet"><h3>Voyager signal delay</h3><div id="signals">Checking JPL Horizons…</div><p>Earth-centered range interpolated between daily predictions. One-way light time uses 299,792.458 km/s. A reply takes roughly twice as long.</p><a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons ↗</a>
+<h3>Active mission guide</h3><div id="activeGuide"></div>
+<p>Selected mission destinations. Open the agency links for current operations.</p></article>
+</div></section>
+<section id="compare"><small>MISSION COST EXPLORER</small><h2>Two journeys, side by side</h2>
+<div class="desk-grid" id="comparison"></div><p id="exchange"></p>
+<p>Nominal project budgets have different accounting periods. Rupee figures use a reference exchange rate, without inflation adjustment. Durations run from launch to the encounter shown.</p>
+<a href="https://www.exchangerate-api.com/">Rates by ExchangeRate-API ↗</a></section>
+
 <section id="register">
 <small>01 / DESTINATION ATLAS</small><h2>Where did we go?</h2>
 <p>Explore spacecraft by world. A flyby, a landing and a failed attempt tell different stories. The same craft can visit several worlds. Select a record for its hardware, encounters and results.</p>
@@ -99,6 +144,25 @@
 <div id="humanShelf"></div>
 <p>People and flights · <a href="https://planet4589.org/space/astro/web/">Jonathan McDowell, Human Spaceflight Lists</a> · 8 Dec 2026 snapshot. Durations marked * were still accumulating at the source date. Station assignments can change before the next catalog update.</p>
 </section>
+<section id="portraits"><small>CREW STORIES</small><h2>Meet the explorers</h2>
+<div class="choices" id="portraitMenu"></div>
+<article class="sheet portrait"><div><img id="face" loading="lazy" alt=""><a id="credit">Photo credit ↗</a></div><div><small id="portraitTag"></small><h3 id="personTitle"></h3><p id="education"></p><p id="career"></p><button id="fullPerson">Open flight history ↑</button> <a id="biography">Biography ↗</a></div></article>
+<div class="desk-grid">
+<article class="sheet"><h3>Spaceflight records</h3><div id="recordHolders"></div><p>Selected human records · see the dated crew archive above for individual flights.</p></article>
+<article class="sheet"><h3>A day aboard the ISS</h3>
+<details open><summary>Meals in microgravity</summary>Crews add water to dried foods or warm sealed packs. Tortillas help avoid floating crumbs. Drinks travel through straws with clamps that keep liquid inside.</details>
+<details><summary>Exercise and maintenance</summary>Roughly two hours of daily exercise help protect bone and muscle. A harness holds the runner on a treadmill. Resistive equipment replaces free weights. Crews also service air and water systems between experiments.</details>
+<details><summary>Sleep and station time</summary>A sleeping bag attaches to the wall in a ventilated crew compartment. About 16 sunrises a day make daylight unreliable, so a UTC schedule and controlled lighting help regulate sleep.</details>
+<a href="https://www.nasa.gov/humans-in-space/living-in-space/">NASA · Living in space ↗</a></article></div>
+</section>
+<section id="remembrance"><small>IN MEMORIAM</small><h2>Remembering the crews</h2><p>These crews lost their lives during testing, launch, flight or return. Open each entry for the crew names and circumstances.</p><div id="memorialList"></div></section>
+<section id="chronicle"><small>TIME MACHINE / 1957 ONWARD</small><h2>Space history</h2>
+<div class="choices"><button id="globalEra">World milestones</button><button id="indiaEra">India in space</button></div>
+<article class="sheet"><small id="yearLabel"></small><h3 id="eventName"></h3><p id="historyText"></p>
+<input type="range" id="historyRange" min="0" value="0" aria-label="History milestone">
+<div class="choices"><button id="previousEra">← Earlier</button><button id="historyPlay">Play history</button><button id="nextEra">Later →</button></div>
+<a id="historySource">Explore source ↗</a></article></section>
+<section id="updates"><small>NEWSROOM / NASA · ISRO · ESA</small><h2>Mission updates</h2><p id="reportStamp">Checking agency reports…</p><div id="reports" class="desk-grid"></div></section>
 <section id="pioneers"><small>03 / ANIMAL FLIGHTS</small><h2>Before the first astronauts</h2>
 <p>Early flights tested whether living organisms could survive acceleration, weightlessness and recovery. Several animals died because their vehicles failed or because no return was planned. These selected histories distinguish flight losses from deaths after recovery.</p>
 <div class="choices" id="animalFilters"></div><div id="animals"></div>

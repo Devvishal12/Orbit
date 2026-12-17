@@ -1,6 +1,7 @@
 import * as A from './vendor/astronomy.js';
 const el=id=>document.getElementById(id);
-const utc=t=>new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC';
+const indianTime=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'});
+const ist=t=>indianTime.format(new Date(t))+' IST';
 function rows(id,items){
  el(id).replaceChildren(...items.map(([label,value])=>{
   const row=document.createElement('div'),detail=document.createElement('span');
@@ -45,7 +46,7 @@ function calendar(){
   }
  }
  if(pair)items.push([pair,best]);
- rows('sky',items.sort((a,b)=>a[1]-b[1]).map(([title,t])=>[title,utc(t)]));
+ rows('sky',items.sort((a,b)=>a[1]-b[1]).map(([title,t])=>[title,ist(t)]));
 }
 let launch;
 function countdown(){
@@ -68,10 +69,10 @@ poll('iss','https://api.wheretheiss.at/v1/satellites/25544',15000,d=>{
  const p=document.createElement('a');
  p.href='https://www.openstreetmap.org/?mlat='+d.latitude+'&mlon='+d.longitude+'#map=4/'+d.latitude+'/'+d.longitude;
  p.textContent=d.latitude.toFixed(2)+'°, '+d.longitude.toFixed(2)+'° ↗';
- el('iss').replaceChildren(p,' · '+Math.round(d.altitude)+' km · '+utc(d.timestamp*1000));
+ el('iss').replaceChildren(p,' · '+Math.round(d.altitude)+' km · '+ist(d.timestamp*1000));
 });
 poll('solar','https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json',120000,([d])=>{
- el('solar').textContent=d.current_class+' · '+utc(d.time_tag)+(d.max_class?' · Latest flare peak '+d.max_class+' at '+utc(d.max_time):'');
+ el('solar').textContent=d.current_class+' · '+ist(d.time_tag)+(d.max_class?' · Latest flare peak '+d.max_class+' at '+ist(d.max_time):'');
 });
 poll('launch','https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=5',900000,d=>{
  launch=d.results.find(l=>Date.parse(l.net)>Date.now());if(!launch)throw Error();countdown();

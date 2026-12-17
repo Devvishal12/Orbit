@@ -46,16 +46,16 @@ if(location.hash && !['#dashboard','#atlas'].includes(location.hash))location.re
 <a href="solar-system.html#space-lab"><img src="assets/saturn.webp" alt=""><small>04 / Simulations</small><strong>Space Lab</strong></a>
 </div>
 </section>
-<section class="block" id="now"><small>Observation deck · UTC</small><h2>Solar system right now</h2>
+<section class="block" id="now"><small>Observation deck · IST</small><h2>Solar system right now</h2>
 <div class="tiles"><article><a href="https://wheretheiss.at/">ISS location ↗</a><p id="iss">Connecting…</p></article><article><a href="https://www.swpc.noaa.gov/products/goes-x-ray-flux">Solar X-rays ↗</a><p id="solar">Connecting…</p></article><article><a href="https://thespacedevs.com/">Next launch ↗</a><p id="launch">Connecting…</p></article></div>
-<div class="tiles"><article><h3>Planet clocks</h3><small>Earth distance · Solar time at 0° longitude</small><div id="dist"></div></article><article><h3>Sky calendar</h3><small>Global events · UTC</small><div id="sky"></div></article></div></section>
+<div class="tiles"><article><h3>Planet clocks</h3><small>Earth distance · Solar time at 0° longitude</small><div id="dist"></div></article><article><h3>Sky calendar</h3><small>Global events · IST</small><div id="sky"></div></article></div></section>
 <script type="module" src="observations.js"></script>
 <section class="block"><h2>Discovery lab</h2><div class="tiles"><article><h3>Compare diameters</h3><div id="sizes"></div><p id="ratio"></p></article><article><h3>Today in space history</h3><div id="history"></div></article></div></section>
 <footer><a href="#dashboard">ORBIT ↑</a><a href="https://earth-eta-six.vercel.app/">Earth Explorer ↗</a></footer>
 </main><script type="module" src="dashboard.js"></script>
 <script>
 const clock=document.querySelector('time'),menu=document.querySelector('button');
-function tick(){clock.textContent=new Date().toISOString().slice(11,19)+' UTC'}
+function tick(){clock.textContent=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour12:false})+' IST'}
 tick();setInterval(tick,1000);
 menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('nav').classList.toggle('open'));
 document.querySelector('nav').onclick=()=>{if(menu.getAttribute('aria-expanded')==='true')menu.click()};

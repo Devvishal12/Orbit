@@ -20,7 +20,7 @@
 <img src="assets/sun.webp" alt="">
 </section>
 <section id="sw">
-<div class="strip"><a href="#solarView">Sun &amp; alerts</a><a href="#polarView">Aurora</a><a href="#forecastLab">Forecast lab</a><a href="#solarNews">News</a></div>
+<div class="strip shortcuts" role="navigation" aria-label="Space weather sections"><a href="#shieldTitle">3D shield</a><a href="#solarView">Sun &amp; alerts</a><a href="#polarView">Aurora</a><a href="#forecastLab">Forecast lab</a><a href="#solarNews">News</a></div>
 <style>
 #sw{margin:40px var(--pad);line-height:1.55;--signal:var(--accent,var(--gold))}
 #sw h2{font:600 clamp(28px,4vw,58px)/1.1 Space,sans-serif;margin:24px 0}
@@ -35,9 +35,26 @@
 #sw article{cursor:auto;margin:20px 0 48px;padding:20px}
 #sw svg{width:100%;height:150px;display:block}
 #sw input{width:100%;accent-color:var(--signal)}
-#sw canvas{display:block;width:100%;height:clamp(280px,39vw,540px);touch-action:pan-y;cursor:grab;background:radial-gradient(ellipse at 48% 50%,#0c3453,#050919 68%);border-radius:24px}
+/* Keep the model in its section despite the dashboard background canvas rule. */
+#sw [hidden]{display:none!important}
+#sw #shield{position:relative;inset:auto;z-index:auto;display:block;width:100%;height:clamp(280px,39vw,540px);touch-action:pan-y;cursor:grab;background:radial-gradient(ellipse at 48% 50%,#0c3453,#050919 68%);border-radius:24px}
 #sw #outlook{display:flex;overflow:auto;gap:12px;padding-bottom:14px}
 #sw #outlook div{flex:none;padding:10px 16px;border-left:3px solid var(--signal)}
+#sw #shieldTitle{scroll-margin-top:100px}
+#sw .shortcuts{gap:10px;margin:0 0 36px}
+#sw .shortcuts a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:9px 18px;border-radius:24px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);color:inherit;text-decoration:none}
+#sw .shortcuts a:is(:hover,:focus-visible){border-color:var(--signal);background:color-mix(in srgb,var(--signal) 12%,transparent)}
+#sw .strip>*{min-width:0;max-width:100%}
+@media(max-width:600px){
+ #sw .shortcuts,#sw #readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #sw .shortcuts a:last-child,#sw #readings button:last-child{grid-column:1/-1}
+ #sw .shortcuts a,#sw #readings button{padding:10px;font-size:14px}
+ #sw #readings strong{font-size:18px;overflow-wrap:anywhere}
+ #sw article{padding:14px}
+ #sw .strip button{min-height:44px}
+ #sw #metric{flex-basis:100%}
+ #sw #scenario{display:block;margin-top:6px}
+}
 </style>
 <small>01 / NOAA · SPACE WEATHER PREDICTION CENTER</small>
 <h2>Conditions near Earth</h2>
@@ -51,7 +68,7 @@
 <small>IST · Checks every 5 minutes while open. Gaps indicate missing samples. Kp covers three-hour intervals.</small>
 </article>
 <small>02 / SUN → EARTH</small>
-<h2>Earth’s magnetic shield</h2>
+<h2 id="shieldTitle">Earth’s magnetic shield</h2>
 <canvas id="shield" aria-label="Drag horizontally to rotate the magnetic field model"></canvas>
 <div class="strip"><button id="motion" disabled>Pause</button><button id="resetView" disabled>Reset view</button>
 <label>Storm scenario <select id="scenario"><option value="0">Quiet</option><option value="1">G1 · Minor</option><option value="2">G2 · Moderate</option><option value="3">G3 · Strong</option><option value="4">G4 · Severe</option><option value="5">G5 · Extreme</option></select></label></div>

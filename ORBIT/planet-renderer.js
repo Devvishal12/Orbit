@@ -26,7 +26,11 @@ void main() {
     gl_Position=vec4(aPosition.xy,.98,1.);
     return;
   }
-  if(uWind.x>0.){
+  if(uWind.x>1.5){
+    float tail=smoothstep(0.,4.,-p.x);
+    p.y+=tail*.15*sin(6.283185*uFlow+1.6*p.x);
+    p.x*=1.+.025*sin(12.56637*uFlow)*smoothstep(0.,3.,p.x);
+  }else if(uWind.x>0.){
     float reach=max(0.,length(p)-1.);
     float dayside=smoothstep(-.2,.95,p.x);
     float wave=sin(6.283185*uFlow+2.4*p.x);
@@ -53,6 +57,7 @@ uniform float uRing;
 uniform mediump float uFlow;
 uniform float uNose;
 uniform bool uMars;
+uniform bool uJovian;
 uniform float uAtmosphere;
 uniform float uEmission;
 uniform vec3 uTint;
@@ -67,6 +72,31 @@ varying vec3 vPosition;
 void main() {
   vec3 light = normalize(uLight);
 
+  if(uRing>5.5){
+    vec2 q=vPosition.xy;
+    float t=6.283185*uFlow;
+    float tail=smoothstep(0.,4.,-q.x);
+    q.y-=tail*.15*sin(t+1.6*q.x);
+    float nose=3.22+.08*sin(2.*t);
+    float edge=q.x+.44*q.y*q.y-nose;
+    float shock=edge-.32;
+    float sheath=exp(-3.8*abs(edge));
+    float disc=exp(-4.*abs(q.y+.09*sin(t+q.x)))*(1.-smoothstep(1.,3.,abs(q.x)));
+    vec3 color=vec3(.17,.29,.65)*(.13+.28*disc)*(1.-smoothstep(-.65,.1,edge));
+    color+=vec3(.7,.46,1.)*(.62*sheath+.54*exp(-40.*abs(edge)));
+    color+=vec3(.94,.19,.54)*.43*exp(-12.*abs(shock));
+    // Advect arrowheads along the two flanks of the bow shock.
+    float bend=max(0.,nose+.65-q.x);
+    float lane=abs(q.y)-.87*bend*bend;
+    float dy=abs(mod(lane+.39,.78)-.39);
+    float phase=fract((q.x-abs(q.y)*.36)*.84+3.*uFlow);
+    float head=(1.-smoothstep(.13,.17,phase))*(1.-smoothstep(.0,.025,dy-.62*phase));
+    float line=1.-smoothstep(.009,.03,dy);
+    float wind=max(head,line*(.24+.65*(1.-phase)));
+    color+=vec3(1.,.86,.42)*wind*smoothstep(.03,.21,edge)*smoothstep(.04,.45,lane);
+    gl_FragColor=vec4(color,1.);
+    return;
+  }
   if(uMars && uRing>3.5){
     vec2 p=vPosition.xy;
     float t=6.283185*uFlow;
@@ -126,8 +156,9 @@ void main() {
     float path=vUv.x;
     float d=abs(fract(path-vUv.y-uFlow)-.5);
     float pulse=1.-smoothstep(.001,.019,d);
-    float fade=1.-smoothstep(.68,1.,length(vPosition.xy)*.32);
+    float fade=1.-smoothstep(.68,1.,length(vPosition.xy)*(uJovian ? .19 : .32));
     vec3 cyan=mix(vec3(.06,.36,.98),vec3(.1,.98,1.),1.-smoothstep(1.,3.8,length(vPosition)));
+    if(uJovian)cyan=vec3(.58,.93,1.);
     if(uMars)cyan=vec3(1.,.34,.055);
     if(uRing>2.5){
       float glow=max(0.,1.-2.*length(gl_PointCoord-.5));
@@ -292,7 +323,17 @@ function fieldGeometry(id,tilt,offset){
       if(i)triangles.push(start+i-1,start+i);
     }
   }
-  if(id==='venus'){
+  if(id==='jupiter'){
+    // Magnetic longitude slice through the flattened Jovian magnetodisc.
+    for(const side of [-1,1])for(const shell of [1.13,1.42,1.85,2.35,2.92]){
+      trace(t=>{
+        const b=Math.PI*t,h=Math.sin(b),x=side*shell*h*h*(side<0?1+.35*(shell-1):1);
+        const y=Math.cos(b)*(.83+.57*shell*h)*(1-.18*h);
+        return [x*c-y*s,y*c+x*s,0];
+      });
+    }
+    for(const sign of [-1,1])trace(t=>[0,sign*(.86+1.87*t),0]);
+  }else if(id==='venus'){
     // Solar wind arrives from the right. Field lines drape around the ionosphere.
     for(let j=0;j<=12;j++)for(const sign of [-1,1])trace(t=>{
       const x=1.65-5.6*t;
@@ -307,14 +348,13 @@ function fieldGeometry(id,tilt,offset){
     const shells={
       mercury:[1.08,1.18,1.32,1.52],
       earth:[1.14,1.28,1.48,1.76,2.1,2.55],
-      jupiter:[1.16,1.34,1.54,1.8,2.1,2.44,2.85],
       saturn:[1.17,1.43,1.74,2.16,2.68,3.22],
       uranus:[1.14,1.33,1.59,1.96,2.35],
       neptune:[1.12,1.35,1.64,1.97,2.28]
     };
     for(let j=0;j<16;j++)for(const shell of shells[id])trace(t=>{
       const b=Math.PI*(.08+.84*t),r=shell*Math.sin(b)**2,l=j*Math.PI/8+shell*.21;
-      return [r*Math.sin(b)*Math.cos(l),r*Math.cos(b)*(id==='jupiter'?1-.26*(r-1)/r:1),r*Math.sin(b)*Math.sin(l)];
+      return [r*Math.sin(b)*Math.cos(l),r*Math.cos(b),r*Math.sin(b)*Math.sin(l)];
     });
   }
   return {vertices,triangles};
@@ -338,7 +378,7 @@ export function createPlanetRenderer(canvas) {
   const sphere = mesh(gl, sphereGeometry());
   const rings = mesh(gl, ringGeometry());
   const uniforms = Object.fromEntries(
-    ['uAspect', 'uAngles', 'uScale', 'uWind', 'uFlow', 'uNose', 'uMars', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uOcean', 'uCut']
+    ['uAspect', 'uAngles', 'uScale', 'uWind', 'uFlow', 'uNose', 'uMars', 'uJovian', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uOcean', 'uCut']
       .map(name => [name, gl.getUniformLocation(program, name)])
   );
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -403,7 +443,7 @@ export function createPlanetRenderer(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
     gl.uniform3f(uniforms.uWind,0,0,view.field ? .14 : .32);
-    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='saturn' ? .26 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
+    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='jupiter' ? .18 : body.id==='saturn' ? .26 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
     gl.uniform3f(uniforms.uLight, ...(view.field ? (body.id==='mars'?[-.85,.3,.88]:[1,.08,.14]) : view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
@@ -425,10 +465,13 @@ export function createPlanetRenderer(canvas) {
     if(view.field){
       if(!fields.has(body.id))fields.set(body.id,{field:mesh(gl,fieldGeometry(body.id,view.field[0],view.field[1]))});
       gl.uniform1f(uniforms.uRing,2);
-      if(body.id==='venus')gl.uniform3f(uniforms.uAngles,0,0,0);
+      if(body.id==='jupiter')gl.uniform3f(uniforms.uAngles,0,0,-.17*Math.cos(view.yaw));
+      else if(body.id==='venus')gl.uniform3f(uniforms.uAngles,0,0,0);
       else gl.uniform3f(uniforms.uAngles,view.yaw,view.pitch,planet.roll);
       gl.depthMask(false);
-      const bend=body.id==='venus'||body.id==='mars'?0:body.id==='jupiter' ? .55:.42;
+      const bend=body.id==='venus'||body.id==='mars'?0:body.id==='jupiter' ? 2:.42;
+      gl.uniform1f(uniforms.uNose,shockRadius[body.id]);
+      gl.uniform1i(uniforms.uJovian,body.id==='jupiter'?1:0);
       gl.uniform1i(uniforms.uMars,body.id==='mars'?1:0);
       const {field}=fields.get(body.id);
       gl.uniform1f(uniforms.uFlow,view.flow||0);
@@ -440,8 +483,7 @@ export function createPlanetRenderer(canvas) {
       gl.drawArrays(gl.POINTS,0,field.count);
       gl.uniform3f(uniforms.uAngles,0,0,0);
       gl.uniform3f(uniforms.uWind,-1,1,.14);
-      gl.uniform1f(uniforms.uNose,shockRadius[body.id]);
-      gl.uniform1f(uniforms.uRing,4);
+      gl.uniform1f(uniforms.uRing,body.id==='jupiter'?6:4);
       drawMesh(plasma);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(true);

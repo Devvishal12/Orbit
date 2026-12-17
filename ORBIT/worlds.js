@@ -301,7 +301,7 @@ function orbitMoons(dt){
 }
 const fields={
   mercury:[0,.2,'Offset dipole','Mercury’s weak field is nearly aligned with its spin axis and shifted toward the north pole.'],
-  venus:[0,0,'Induced field','Solar wind drapes magnetic field lines around the ionosphere. Venus has no known global internal dipole. The Sun is to the left.'],
+  venus:[0,0,'Induced field','Solar wind drapes magnetic field lines around the ionosphere. Venus has no known global internal dipole. The Sun is to the right.'],
   earth:[10,0,'Tilted dipole · ~10°','Moving liquid iron in Earth’s outer core sustains a magnetic field. The magnetic poles drift over time.'],
   mars:[0,0,'Crustal magnetism','Mars has no global dipole today. These small loops illustrate magnetized ancient rocks in the southern hemisphere, not exact locations.'],
   jupiter:[10,0,'Strong dipole · ~10°','Conducting metallic hydrogen drives a powerful field. Its complex polar structure is simplified here.'],
@@ -336,7 +336,7 @@ fieldButton.onclick=()=>{
   const [,,title,detail]=view.field;
   fieldCard.querySelector('small').textContent=body.name+' / Magnetic field';
   fieldCard.querySelector('h2').textContent=title;
-  fieldCard.querySelector('p').textContent=detail+' Gold streams show solar wind deflecting at the bow shock. Blue lines trace the field.';
+  fieldCard.querySelector('p').textContent=detail+' Solar wind arrives from the right. The red arc marks the bow shock. The blue wake extends away from the Sun.';
   fieldCard.querySelector('a').href='https://science.nasa.gov/'+body.id+'/facts/#magnetosphere';
   hero.classList.add('located');
   pin.hidden=true;

@@ -7,6 +7,7 @@ uniform vec2 uAspect;
 uniform vec3 uAngles;
 uniform float uScale;
 uniform vec3 uWind;
+uniform mediump float uFlow;
 varying vec3 vNormal;
 varying vec2 vUv;
 varying vec3 vPosition;
@@ -18,10 +19,19 @@ void main() {
   vec3 p = vec3(cy*aPosition.x + sy*aPosition.z, aPosition.y, cy*aPosition.z - sy*aPosition.x);
   p = vec3(p.x, cx*p.y - sx*p.z, sx*p.y + cx*p.z);
   p = vec3(cz*p.x - sz*p.y, sz*p.x + cz*p.y, p.z);
+  if(uWind.x<0.){
+    vPosition=vec3(aPosition.xy/uScale,0.);
+    vNormal=vec3(0.,0.,1.);
+    vUv=aUv;
+    gl_Position=vec4(aPosition.xy,.98,1.);
+    return;
+  }
   if(uWind.x>0.){
     float reach=max(0.,length(p)-1.);
-    float dayside=1.-smoothstep(-.9,.1,p.x);
-    p.x+=reach*mix(uWind.x,.74,dayside);
+    float dayside=smoothstep(-.2,.95,p.x);
+    float wave=sin(6.283185*uFlow+2.4*p.x);
+    p.x-=reach*mix(uWind.x+.13*wave,.74,dayside);
+    p.y+=.085*reach*wave*(1.-dayside);
     p.y*=1.-.17*dayside*smoothstep(1.,2.,length(p));
   }
   gl_PointSize=max(1.,uWind.y);
@@ -40,7 +50,8 @@ precision mediump float;
 #endif
 uniform sampler2D uMap;
 uniform float uRing;
-uniform float uFlow;
+uniform mediump float uFlow;
+uniform float uNose;
 uniform float uAtmosphere;
 uniform float uEmission;
 uniform vec3 uTint;
@@ -56,26 +67,34 @@ void main() {
   vec3 light = normalize(uLight);
 
   if(uRing>3.5){
-    float t=vUv.x;
-    float hit=exp(-110.*(t-.32)*(t-.32));
-    float phase=fract(2.*t-3.*uFlow+vUv.y);
-    float core=1.-smoothstep(.005,.065,abs(phase-.5));
-    float streak=smoothstep(.24,.5,phase)*(1.-smoothstep(.5,.54,phase));
-    float fade=1.-smoothstep(.76,1.,t);
-    vec3 tint=mix(vec3(1.,.48,.12),vec3(1.,.94,.65),core);
-    if(uRing>4.5){
-      float halo=max(0.,1.-2.*length(gl_PointCoord-.5));
-      gl_FragColor=vec4(tint,fade*halo*halo*(.19*hit+.43*core));
-    }else{
-      gl_FragColor=vec4(tint,fade*(.045+.57*streak+.15*hit));
-    }
+    // Sun at right. The shock and wake move in the solar frame.
+    vec2 q=vPosition.xy;
+    float time=6.283185*uFlow;
+    float tail=smoothstep(0.,2.7,-q.x);
+    q.y-=tail*.13*sin(time+2.4*q.x);
+    float shock=q.x+.32*q.y*q.y-uNose+.065*sin(time*2.-q.y*1.6);
+    float inside=1.-smoothstep(-.34,.02,shock);
+    float bow=exp(-19.*abs(shock));
+    float sheath=exp(-4.8*abs(shock));
+    float stream=abs(q.y)*(.35+.65*smoothstep(-.25,1.5,shock));
+    float band=fract(stream*5.+.09*sin(time+q.x*3.));
+    float wire=1.-smoothstep(.005,.047,abs(band-.5));
+    float pulse=pow(.5+.5*cos(11.*q.x+time*4.+floor(stream*5.)*2.4),5.);
+    vec3 amber=vec3(1.,.45,.12)*wire*(.18+.8*pulse)*smoothstep(-.04,.35,shock);
+    vec3 red=vec3(1.,.075,.025)*(.42*sheath+.48*bow)*(.86+.14*cos(time*2.+q.y));
+    float wake=abs(q.y)+.15*sin(q.x*2.+time)*tail;
+    float ripple=.5+.5*cos(wake*10.-q.x*1.7-time*2.);
+    float halo=exp(-2.4*abs(length(q)-1.));
+    vec3 blue=vec3(.018,.24,.61)*(.28+.52*halo+.38*tail*ripple);
+    blue+=vec3(.0,.58,.89)*(.52*halo+.28*exp(-6.*abs(shock+.32)));
+    gl_FragColor=vec4(amber+red+inside*blue,1.);
     return;
   }
   if (uRing > 1.5) {
     float path=vUv.x;
     float d=abs(fract(path-vUv.y-uFlow)-.5);
     float pulse=1.-smoothstep(.001,.019,d);
-    float fade=1.-smoothstep(.68,1.,length(vPosition.xy)*.43);
+    float fade=1.-smoothstep(.68,1.,length(vPosition.xy)*.32);
     vec3 cyan=mix(vec3(.06,.36,.98),vec3(.1,.98,1.),1.-smoothstep(1.,3.8,length(vPosition)));
     if(uRing>2.5){
       float glow=max(0.,1.-2.*length(gl_PointCoord-.5));
@@ -226,23 +245,7 @@ function ringGeometry() {
   return {vertices, triangles};
 }
 
-// Compressed distances in planet radii. Wind is fixed in the Sun-facing frame.
-function windGeometry(id){
-  const nose={mercury:1.28,venus:1.17,earth:1.5,mars:1.2,jupiter:1.68,saturn:1.62,uranus:1.46,neptune:1.42}[id];
-  const vertices=[],triangles=[];
-  for(let j=0;j<24;j++)for(const sign of [-1,1]){
-    const start=vertices.length/5,h=(j+.5)/24;
-    for(let i=0;i<=112;i++){
-      const t=i/112,x=-2.55+5.1*t;
-      const approach=Math.max(0,Math.min(1,(x+nose+.32)/(nose+.32)));
-      const curve=Math.sin(approach*Math.PI/2);
-      const y=h*1.68+(nose*.87-h*.96)*Math.sqrt(curve)+.09*Math.max(0,x);
-      vertices.push(x,sign*y,.16*Math.sin(j*2.4),t,(j*.618+sign*.17)%1);
-      if(i)triangles.push(start+i-1,start+i);
-    }
-  }
-  return {vertices,triangles};
-}
+const shockRadius={mercury:1.48,venus:1.32,earth:1.92,mars:1.38,jupiter:2.14,saturn:2.58,uranus:1.86,neptune:1.82};
 
 function fieldGeometry(id,tilt,offset){
   const vertices=[],triangles=[];
@@ -257,9 +260,9 @@ function fieldGeometry(id,tilt,offset){
     }
   }
   if(id==='venus'){
-    // Solar wind arrives from the left. Field lines drape around the ionosphere.
+    // Solar wind arrives from the right. Field lines drape around the ionosphere.
     for(let j=0;j<=12;j++)for(const sign of [-1,1])trace(t=>{
-      const x=5.6*t-1.65;
+      const x=1.65-5.6*t;
       return [x,sign*(.26+.092*j+1.04*Math.exp(-.87*x*x)),(j-6)*.08];
     });
   }else if(id==='mars'){
@@ -302,7 +305,7 @@ export function createPlanetRenderer(canvas) {
   const sphere = mesh(gl, sphereGeometry());
   const rings = mesh(gl, ringGeometry());
   const uniforms = Object.fromEntries(
-    ['uAspect', 'uAngles', 'uScale', 'uWind', 'uFlow', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uOcean', 'uCut']
+    ['uAspect', 'uAngles', 'uScale', 'uWind', 'uFlow', 'uNose', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit', 'uOcean', 'uCut']
       .map(name => [name, gl.getUniformLocation(program, name)])
   );
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -310,6 +313,7 @@ export function createPlanetRenderer(canvas) {
   const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
   const filtering = anisotropy && Math.min(4, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
   const fields = new Map();
+  const plasma=mesh(gl,{vertices:[-1,-1,0,0,0, 1,-1,0,1,0, 1,1,0,1,1, -1,1,0,0,1],triangles:[0,1,2,0,2,3]});
   const textures = new Map();
   gl.enableVertexAttribArray(position);
   gl.enableVertexAttribArray(uv);
@@ -366,9 +370,9 @@ export function createPlanetRenderer(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
     gl.uniform3f(uniforms.uWind,0,0,view.field ? .14 : .32);
-    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='saturn' ? .27 : .43) : body.id === 'saturn' ? .45 : .77) * view.zoom);
+    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='saturn' ? .26 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
-    gl.uniform3f(uniforms.uLight, ...(view.light || [-.7,.5,.65]));
+    gl.uniform3f(uniforms.uLight, ...(view.field ? [1,.08,.14] : view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
     gl.uniform1f(uniforms.uOcean, body.id==='earth'?1:0);
     gl.uniform1f(uniforms.uVisit, view.light ? 1 : 0);
@@ -386,13 +390,13 @@ export function createPlanetRenderer(canvas) {
       gl.depthMask(true);
     }
     if(view.field){
-      if(!fields.has(body.id))fields.set(body.id,{field:mesh(gl,fieldGeometry(body.id,view.field[0],view.field[1])),wind:mesh(gl,windGeometry(body.id))});
+      if(!fields.has(body.id))fields.set(body.id,{field:mesh(gl,fieldGeometry(body.id,view.field[0],view.field[1]))});
       gl.uniform1f(uniforms.uRing,2);
       if(body.id==='venus')gl.uniform3f(uniforms.uAngles,0,0,0);
       else gl.uniform3f(uniforms.uAngles,view.yaw,view.pitch,planet.roll);
       gl.depthMask(false);
       const bend=body.id==='venus'||body.id==='mars'?0:body.id==='jupiter' ? .55:.42;
-      const {field,wind}=fields.get(body.id);
+      const {field}=fields.get(body.id);
       gl.uniform1f(uniforms.uFlow,view.flow||0);
       gl.uniform3f(uniforms.uWind,bend,1,.14);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -401,11 +405,10 @@ export function createPlanetRenderer(canvas) {
       gl.uniform3f(uniforms.uWind,bend,Math.min(20,fit*.022),.14);
       gl.drawArrays(gl.POINTS,0,field.count);
       gl.uniform3f(uniforms.uAngles,0,0,0);
-      gl.uniform3f(uniforms.uWind,0,Math.min(17,fit*.019),.14);
+      gl.uniform3f(uniforms.uWind,-1,1,.14);
+      gl.uniform1f(uniforms.uNose,shockRadius[body.id]);
       gl.uniform1f(uniforms.uRing,4);
-      drawMesh(wind,gl.LINES);
-      gl.uniform1f(uniforms.uRing,5);
-      gl.drawArrays(gl.POINTS,0,wind.count);
+      drawMesh(plasma);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(true);
     }

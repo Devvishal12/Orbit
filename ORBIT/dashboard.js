@@ -60,7 +60,7 @@ async function select(b){
  if(!planets.includes(b))return;
  planet=b;texture=null;
  $('.planet').src='assets/'+b.id+'.webp';$('.planet').alt=b.name;$('.planet').hidden=false;canvas.style.opacity=0;
- $('.tag').textContent='0'+(planets.indexOf(b)+1)+' / '+b.name;
+ $('.tag').textContent=(planets[day%8]===b?'Today · ':'')+'0'+(planets.indexOf(b)+1)+' / '+b.name;
  moons.forEach((m,i)=>{const id=satellites[b.id]?.[i];m.hidden=!id;if(id){m.src='assets/'+id+'.webp';m.alt=id}});
  if(!gl)return;
  try{const tex=await gl.load(b.id);if(b!==planet)return;texture=tex;canvas.style.opacity=1;$('.planet').hidden=true;draw(performance.now())}catch{}
@@ -76,6 +76,72 @@ $('.tag').replaceWith(Object.assign(button('',()=>profile(planet)),{className:'t
 let day;
 function daily(){
  const n=Math.floor((Date.now()-1800000)/86400000);
- if(n===day)return;day=n;select(planets[n%8]);
+ if(n===day)return;const initial=day===undefined;day=n;select(planets[n%8]);if(!initial)story(n);
 }
 daily();setInterval(daily,30000);
+
+const stories=bodies.filter(b=>b.art&&b.description);
+let slide=day;
+function story(i){
+ slide=i;
+ const box=$('#story article'),index=((i%stories.length)+stories.length)%stories.length,b=stories[index];
+ box.querySelector('small').textContent=b.category+' / '+(index+1)+' of '+stories.length;
+ box.querySelector('h2').textContent=b.name;
+ box.querySelector('p').textContent=b.description;
+ box.querySelector('button').onclick=()=>profile(b);
+ const image=box.querySelector('img');
+ image.src='assets/'+b.id+'.webp';image.alt=b.name;
+ if(!motion.matches)box.animate([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:210});
+}
+story(day);
+$('#previous').onclick=()=>story(slide-1);
+$('#next').onclick=()=>story(slide+1);
+let start;
+$('#story').ontouchstart=e=>start=e.touches[0].clientX;
+$('#story').ontouchend=e=>{const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>52)story(slide-Math.sign(dx))};
+const diameter=[4879,12104,12742,6779,139820,116460,50724,49244];
+const choices=[2,4].map((index,i)=>{
+ const box=document.createElement('div'),select=document.createElement('select'),img=new Image(),size=document.createElement('span');
+ select.setAttribute('aria-label','Planet '+(i+1));
+ planets.forEach(p=>select.add(new Option(p.name)));
+ select.selectedIndex=index;select.onchange=compare;
+ box.append(select,img,size);$('#sizes').append(box);
+ return {select,img,size};
+});
+function compare(){
+ const values=choices.map(c=>diameter[c.select.selectedIndex]);
+ choices.forEach(({select,img,size},i)=>{
+   img.src='assets/planet-textures/'+planets[select.selectedIndex].id+'.webp';
+   img.alt=select.value;img.style.width=92*values[i]/Math.max(...values)+'%';
+   size.textContent=values[i].toLocaleString()+' km';
+ });
+ const larger=values[0]>=values[1]?0:1;
+ $('#ratio').textContent=choices[larger].select.value+' / '+choices[1-larger].select.value+' · '+(values[larger]/values[1-larger]).toFixed(2)+'× mean diameter';
+}
+compare();
+const archive=additionalJourneys.flatMap(t=>t.stops.map(s=>[s[0],t.name+' · '+s[2],t.href]));
+archive.push(['1969-07-20','Apollo 11 lands on the Moon','https://science.nasa.gov/mission/apollo-11/'],['1977-09-05','Voyager 1 launches','https://science.nasa.gov/mission/voyager/'],['2023-08-23','Chandrayaan-3 lands on the Moon','https://www.isro.gov.in/Chandrayaan3_Details.html']);
+let dateKey;
+async function historyToday(){
+ const date=new Date(Date.now()+19800000).toISOString().slice(5,10);
+ if(date===dateKey)return;
+ dateKey=date;
+ const box=$('#history');
+ box.replaceChildren();
+ function entry(label,text,url){
+   const p=document.createElement('p'),a=document.createElement('a');
+   a.textContent=label+' ↗';a.href=url;p.textContent=text+' ';p.append(a);box.append(p);
+ }
+ const nearest=archive.filter(([d])=>d.slice(5)===date);
+ if(nearest.length){for(const [d,title,url] of nearest)entry(d,title,url);return}
+ const line=document.createElement('p');line.textContent='Checking the archive…';box.append(line);
+ try{
+   const res=await fetch('https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/events/'+date.replace('-','/'),{signal:AbortSignal.timeout(7000)});
+   const {events}=await res.json();
+   const event=events.find(e=>/\b(spacecraft|astronaut|cosmonaut|space shuttle|space station|space probe|lunar module|NASA|ISRO|SpaceX|Soyuz|spaceflight)\b/i.test(e.text));
+   if(event){line.remove();entry(event.year+' · Wikipedia',event.text,event.pages[0].content_urls.desktop.page);return}
+ }catch{}
+ line.textContent='No verified entry available for '+date+'. From the mission archive';
+ for(const [d,title,url] of archive.filter(([d])=>d.slice(5,7)===date.slice(0,2)).slice(0,2))entry(d,title,url);
+}
+historyToday();setInterval(historyToday,60000);

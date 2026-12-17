@@ -36,6 +36,7 @@ if(location.hash && !['#dashboard','#atlas'].includes(location.hash))location.re
 </section>
 <section id="lookup"><input type="search" aria-label="Search the catalog" placeholder="Search planets, moons, asteroids, missions…"><button id="random">Surprise me ↗</button><div id="hits" hidden></div></section>
 <dialog><form method="dialog"><button aria-label="Close">×</button></form><article></article></dialog>
+<section class="block" id="story"><div class="row"><small>Daily field notes · 06:00 IST</small><div><button id="previous" aria-label="Previous story">←</button> <button id="next" aria-label="Next story">→</button></div></div><article aria-live="polite"><img alt=""><div><small></small><h2></h2><p></p><button>Open profile ↗</button></div></article></section>
 <section id="atlas">
 <div class="row"><h2>Explore the atlas</h2><a href="solar-system.html#explore">Full catalog ↗</a></div>
 <div class="grid">
@@ -49,6 +50,8 @@ if(location.hash && !['#dashboard','#atlas'].includes(location.hash))location.re
 <div class="tiles"><article><a href="https://wheretheiss.at/">ISS location ↗</a><p id="iss">Connecting…</p></article><article><a href="https://www.swpc.noaa.gov/products/goes-x-ray-flux">Solar X-rays ↗</a><p id="solar">Connecting…</p></article><article><a href="https://thespacedevs.com/">Next launch ↗</a><p id="launch">Connecting…</p></article></div>
 <div class="tiles"><article><h3>Planet clocks</h3><small>Earth distance · Solar time at 0° longitude</small><div id="dist"></div></article><article><h3>Sky calendar</h3><small>Global events · UTC</small><div id="sky"></div></article></div></section>
 <script type="module" src="observations.js"></script>
+<section class="block"><h2>Discovery lab</h2><div class="tiles"><article><h3>Compare diameters</h3><div id="sizes"></div><p id="ratio"></p></article><article><h3>Today in space history</h3><div id="history"></div></article></div></section>
+<footer><a href="#dashboard">ORBIT ↑</a><a href="https://earth-eta-six.vercel.app/">Earth Explorer ↗</a></footer>
 </main><script type="module" src="dashboard.js"></script>
 <script>
 const clock=document.querySelector('time'),menu=document.querySelector('button');

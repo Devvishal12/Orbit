@@ -19,6 +19,19 @@ void main() {
   vec3 p = vec3(cy*aPosition.x + sy*aPosition.z, aPosition.y, cy*aPosition.z - sy*aPosition.x);
   p = vec3(p.x, cx*p.y - sx*p.z, sx*p.y + cx*p.z);
   p = vec3(cz*p.x - sz*p.y, sz*p.x + cz*p.y, p.z);
+  if(uWind.x>2.5){
+    p=aPosition;
+    if(aUv.y>=0.){
+      float phase=6.283185*uFlow+.58*min(p.x,0.);
+      p.yz=mat2(cos(phase),sin(phase),-sin(phase),cos(phase))*p.yz;
+      p.x=p.x>0.?p.x*inversesqrt(1.+.047*p.x*p.x):p.x*(1.+.24*abs(p.x));
+    }
+    vPosition=p;
+    vNormal=vec3(0.,0.,1.);
+    vUv=aUv;
+    gl_Position=vec4(p.xy*uAspect*uScale,-.12*p.z,1.);
+    return;
+  }
   if(uWind.x<0.){
     vPosition=vec3(aPosition.xy/uScale,0.);
     vNormal=vec3(0.,0.,1.);
@@ -72,6 +85,16 @@ varying vec3 vPosition;
 void main() {
   vec3 light = normalize(uLight);
 
+  if(uRing>7.5){
+    if(vUv.y<0.){
+      gl_FragColor=vec4(.72,.8,.88,.095+.12*smoothstep(3.,4.8,vPosition.x));
+    }else{
+      float pulse=pow(.5+.5*cos(6.283185*(vUv.x-uFlow+vUv.y)),18.);
+      float fade=1.-smoothstep(3.,11.,length(vPosition));
+      gl_FragColor=vec4(mix(vec3(1.,.47,.13),vec3(1.,.86,.46),pulse),fade*(.42+.5*pulse));
+    }
+    return;
+  }
   if(uRing>6.5){
     // Saturn's solar-wind frame, with a tilted equatorial plasma sheet.
     float t=6.283185*uFlow;
@@ -405,6 +428,39 @@ function fieldGeometry(id,tilt,offset){
   return {vertices,triangles};
 }
 
+function uranusField(tilt, offset) {
+  const vertices=[], triangles=[];
+  const angle=tilt*Math.PI/180, c=Math.cos(angle), s=Math.sin(angle);
+  function curve(tag, point) {
+    for(let i=0;i<=112;i++){
+      const index=vertices.length/5;
+      vertices.push(...point(i/112),i/112,tag);
+      if(i)triangles.push(index-1,index);
+    }
+  }
+  for(const radius of [1.45,2,2.8,4,5.8,7.4]){
+    for(let j=0;j<12;j++){
+      const phi=j*Math.PI/6;
+      curve(j/12,t=>{
+        const a=Math.PI*t, r=radius*Math.sin(a)**2;
+        const axial=r*Math.cos(a)+offset, side=r*Math.sin(a);
+        const y=side*Math.cos(phi);
+        return [c*axial-s*y,s*axial+c*y,side*Math.sin(phi)];
+      });
+    }
+  }
+  // Bowed outer grid opens into the downstream tail.
+  const shell=(x,a)=>{
+    const r=5.6*Math.sqrt(Math.max(0,1-x/4.8));
+    return [x,r*Math.cos(a),r*Math.sin(a)];
+  };
+  for(let i=0;i<24;i++){
+    curve(-1,t=>shell(4.8-17*t*t,i*Math.PI/12));
+    curve(-1,t=>shell(4.8-17*((i+1)/24)**2,t*Math.PI*2));
+  }
+  return {vertices,triangles};
+}
+
 function mesh(gl, geometry) {
   const vertices = gl.createBuffer();
   const triangles = gl.createBuffer();
@@ -488,7 +544,7 @@ export function createPlanetRenderer(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
     gl.uniform3f(uniforms.uWind,0,0,view.field ? .14 : .32);
-    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='jupiter' ? .18 : body.id==='saturn' ? .15 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
+    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='jupiter' ? .18 : body.id==='saturn' ? .15 : body.id==='uranus' ? .165 : .39) : body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
     gl.uniform3f(uniforms.uLight, ...(view.field ? ((body.id==='mars'||body.id==='saturn')?[-.85,.3,.88]:[1,.08,.14]) : view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
@@ -516,7 +572,15 @@ export function createPlanetRenderer(canvas) {
       drawMesh(rings);
       gl.depthMask(true);
     }
-    if(view.field && body.id!=='saturn'){
+    if(view.field && body.id==='uranus'){
+      if(!fields.has(body.id))fields.set(body.id,{field:mesh(gl,uranusField(...view.field))});
+      gl.uniform1f(uniforms.uFlow,view.flow||0);
+      gl.uniform1f(uniforms.uRing,8);
+      gl.uniform3f(uniforms.uWind,3,0,.12);
+      gl.depthMask(false);
+      drawMesh(fields.get(body.id).field,gl.LINES);
+      gl.depthMask(true);
+    }else if(view.field && body.id!=='saturn'){
       if(!fields.has(body.id))fields.set(body.id,{field:mesh(gl,fieldGeometry(body.id,view.field[0],view.field[1]))});
       gl.uniform1f(uniforms.uRing,2);
       if(body.id==='jupiter')gl.uniform3f(uniforms.uAngles,0,0,-.17*Math.cos(view.yaw));

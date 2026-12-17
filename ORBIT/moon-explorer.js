@@ -26,17 +26,60 @@ const visible=new Set(),orbit=el('sat').ownerSVGElement;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),wrap=x=>((x+180)%360+360)%360-180;
 function locate(){
  const [,y,x,z,note]=sites[surface.selectedIndex];
+ el('site-title').textContent=sites[surface.selectedIndex][0];
  el('site-note').textContent=note;
  const mission=missionNotes[surface.selectedIndex],link=el('mission-note');
  link.hidden=!mission;
- if(mission){link.textContent=mission[0]+' ↗ · ';link.href=mission[1]}
+ if(mission){link.textContent=mission[0]+' ↗';link.href=mission[1]}
  spin=false;
  flight={lat,lon,zoom,y,x:lon+wrap(x-lon),z,start:performance.now()};
  refresh();
 }
 surface.onchange=locate;
+const query=el('query'),matches=el('matches'),finder=el('finder');
+function chooseSite(i){
+ surface.selectedIndex=i;
+ query.value=sites[i][0];
+ matches.hidden=true;
+ locate();
+ if(matchMedia('(max-width:850px)').matches){
+   query.blur();
+   canvas.scrollIntoView({block:'center',behavior:motion.matches?'instant':'smooth'});
+ }
+}
+function searchSites(){
+ const term=query.value.trim().toLowerCase();
+ matches.replaceChildren();
+ sites.forEach(([name,,,,description],i)=>{
+   const mission=missionNotes[i]?.[0]||'';
+   if(!(name+' '+mission+' '+description).toLowerCase().includes(term))return;
+   const result=document.createElement('button');
+   result.type='button';result.textContent=name+(mission?' · '+mission:'');
+   result.onclick=()=>chooseSite(i);
+   matches.append(result);
+ });
+ if(!matches.childElementCount){
+   const empty=document.createElement('p');empty.textContent='No matches. Try Tycho or Apollo 11.';matches.append(empty);
+ }
+ matches.hidden=false;
+}
+query.oninput=searchSites;
+query.onfocus=()=>{query.select();searchSites()};
+finder.onsubmit=e=>{e.preventDefault();searchSites();matches.querySelector('button')?.click()};
+document.addEventListener('pointerdown',e=>{if(!finder.contains(e.target))matches.hidden=true});
+finder.onfocusout=e=>{if(e.relatedTarget&&!finder.contains(e.relatedTarget))matches.hidden=true};
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){matches.hidden=true;query.blur()}
+ if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.matches('input,select,textarea')){
+   e.preventDefault();query.focus();
+ }
+});
+el('shortcuts').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ chooseSite(b.id==='random'?(surface.selectedIndex+1+Math.floor(Math.random()*(sites.length-1)))%sites.length:+b.dataset.place);
+};
 el('site-note').textContent=sites[0][4];
-el('reset').onclick=()=>{surface.selectedIndex=0;locate()};
+el('reset').onclick=()=>{query.value='';matches.hidden=true;surface.selectedIndex=0;locate()};
 el('spin').onclick=()=>{flight=null;spin=!spin;refresh()};
 function change(dx,dy,factor=1){
  flight=null;spin=false;lon=wrap(lon+dx);lat=clamp(lat+dy,-90,90);zoom=clamp(zoom*factor,1,10);refresh();
@@ -108,13 +151,31 @@ function fallback(){
  for(const id of ['minus','plus','spin','reset'])el(id).disabled=true;
 }
 const slider=el('day');
+const phaseNames=['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'];
+// Mean lunation measured from the new moon of 6 January 2000, 18:14 UTC.
+function currentAge(){
+ return ((Date.now()-Date.UTC(2000,0,6,18,14))/86400000)%29.53058885;
+}
+function showNow(){
+ const age=currentAge();
+ el('current-phase').textContent=phaseNames[Math.round(age*8/29.53058885)%8];
+ el('current-light').textContent=Math.round(50*(1-Math.cos(age*2*Math.PI/29.53058885)))+'%';
+ el('current-age').textContent=age.toFixed(1)+' days';
+}
+showNow();
+window.addEventListener('pageshow',showNow);
+document.addEventListener('visibilitychange',showNow);
+el('today').onclick=()=>{
+ showNow();playing=false;day=currentAge();refresh();
+ el('timeline').scrollIntoView({behavior:motion.matches?'instant':'smooth'});
+};
 let day=0;
 function phase(){
  const angle=day*Math.PI*2/29.53;
  el('sat').setAttribute('transform','translate('+(280+134*Math.cos(angle))+' '+(175-134*Math.sin(angle))+')');
  el('face').setAttribute('cx',-15*Math.cos(angle));el('face').setAttribute('cy',15*Math.sin(angle));
  el('phase').textContent='Day '+day.toFixed(2)+' · '+Math.round(50*(1-Math.cos(angle)))+'% illuminated from Earth';
- el('phase-name').textContent=['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'][Math.round(day*8/29.53)%8];
+ el('phase-name').textContent=phaseNames[Math.round(day*8/29.53)%8];
  slider.value=day;
 }
 slider.oninput=()=>{day=+slider.value;playing=false;refresh()};
@@ -143,7 +204,7 @@ function paint(now){
 }
 function refresh(){
  cancelAnimationFrame(frame);last=0;
- el('spin').textContent=spin?'Pause spin':'Spin';el('run').textContent=playing?'Pause orbit':'Play orbit';
+ el('spin').textContent=spin?'Auto-rotate · On':'Auto-rotate · Off';el('spin').setAttribute('aria-pressed',spin);el('run').textContent=playing?'Pause orbit':'Play orbit';
  phase();if(!document.hidden)frame=requestAnimationFrame(paint);
 }
 const observer=new IntersectionObserver(entries=>{

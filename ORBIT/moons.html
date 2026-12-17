@@ -39,24 +39,36 @@
 #lunar-view h1{font-size:clamp(40px,5vw,84px)}
 @media(max-width:780px){.luna .split{grid-template-columns:1fr}.luna .pair{gap:8px}.luna .pair .panel{padding:10px}.luna select{font-size:16px;padding:8px}.luna .pair p{font-size:14px}}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&amp;display=swap">
+<link rel="stylesheet" href="moon-dashboard.css">
 </head>
 <body data-topic="moons">
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
 <main>
-<section class="topic-cover" id="lunar-view">
-<div><small><a href="index.html#atlas">Atlas</a> / 03</small>
-<h1>Moons<span>.</span></h1><p>Explore Earth’s Moon, then compare twelve worlds.</p>
-<div class="luna" style="margin:18px 0 0;max-width:500px">
-<label>Surface explorer<select id="site"></select></label>
-<p id="site-note"></p><a id="mission-note" hidden></a><a href="https://svs.gsfc.nasa.gov/4720/">4K map · NASA / GSFC / Arizona State University ↗</a>
+<section id="lunar-view" class="luna">
+<div class="moon-copy">
+<small><a href="index.html#atlas">ORBIT</a> &nbsp; / &nbsp; LUNAR ATLAS</small>
+<h1>One Moon.<span>Two Sides.</span></h1>
+<p>Spin the Moon, explore its craters and retrace the first steps on another world.</p>
+<div class="moon-actions"><a href="solar-system.html#moon-directory">Moon directory ↗</a><a href="#compare">Compare moons ↓</a></div>
+<form id="finder" role="search" autocomplete="off">
+<label for="query">Find a lunar landmark <kbd>/</kbd></label>
+<input id="query" type="search" aria-controls="matches" placeholder="Search craters, mountains or missions…">
+<div id="matches" hidden></div>
+</form>
+<select id="site" hidden aria-label="Lunar destination"></select>
+<div id="shortcuts"><button data-place="2">Tycho</button><button data-place="1">Apollo 11</button><button data-place="9">Far side</button><button id="random">Random site ↗</button></div>
 </div>
-<a class="launch" href="solar-system.html#moon-directory">Moon directory ↗</a></div>
-<div class="luna" style="margin:0">
-<div class="space"><canvas width="760" height="760" id="lunar-globe" tabindex="0" aria-label="Moon globe. Drag or use arrow keys to rotate. Use plus or minus to zoom."></canvas>
-<output id="center"></output>
-<div class="rowbox"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="spin">Spin</button><button id="reset">Reset</button></div></div></div>
+<div class="moon-stage">
+<canvas width="760" height="760" id="lunar-globe" tabindex="0" aria-label="Moon globe. Drag or use arrow keys to rotate. Use plus or minus to zoom."></canvas>
+<div class="moon-caption"><a href="https://svs.gsfc.nasa.gov/4720/" title="NASA / GSFC / Arizona State University">4K lunar map · NASA ↗</a><output id="center"></output></div>
+<div class="rowbox"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="spin">Auto-rotate</button><button id="reset">Reset view</button></div>
+</div>
+<aside id="site-details" aria-live="polite"><strong id="site-title">Near side</strong><p id="site-note"></p><a id="mission-note" hidden></a></aside>
 </section>
-<section class="luna" aria-label="Moon laboratory">
+<section class="luna" id="moon-now"><small>OBSERVING GUIDE / APPROXIMATE</small><h2>Moon Right Now</h2>
+<div class="now-grid"><div>Phase<strong id="current-phase"></strong></div><div>Illumination<strong id="current-light"></strong></div><div>Age since new moon<strong id="current-age"></strong></div><button id="today">View on timeline ↓</button></div></section>
+<section class="luna" id="timeline" aria-label="Moon laboratory">
 <small>01 / EARTH &amp; MOON</small><h2>One orbit, two clocks</h2>
 <div class="split">
 <div class="space"><svg viewBox="0 0 560 350" role="img" aria-label="Orbit as viewed from the north. Sunlight enters from the right.">
@@ -74,7 +86,7 @@
 <div class="split"><div class="space"><svg id="cutaway" viewBox="0 0 500 340" aria-label="Illustrative cross section of the Moon"></svg></div>
 <div><label>Layer<select id="layer"></select></label><h3 id="layer-name"></h3><p id="layer-note"></p>
 <a href="https://science.nasa.gov/moon/facts/">NASA · Composition &amp; temperature ↗</a></div></div></section>
-<section class="luna"><small>03 / FIELD NOTES</small><h2>Compare moons</h2>
+<section class="luna" id="compare"><small>03 / FIELD NOTES</small><h2>Compare moons</h2>
 <div class="pair"><article class="panel" id="first"></article><article class="panel" id="second"></article></div>
 <div class="space" style="margin-top:18px">
 <svg id="dual" viewBox="0 0 600 300" role="img" aria-label="Two orbits on a shared time scale"></svg>

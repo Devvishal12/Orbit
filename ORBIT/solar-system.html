@@ -14,8 +14,8 @@
 <link rel="stylesheet" href="navigation.css">
 <style>
 main > section:not(#system):not(:target):not(:has(:target)),
-body:not(:has(main > section:not(#system):is(:target,:has(:target)))) > footer,
-main:has(> section:not(#system):is(:target,:has(:target))) > #system{display:none}
+body:not(:has(main > section:not(#system):target,main > section:not(#system) :target)) > footer,
+main:has(> section:not(#system):target,> section:not(#system) :target) > #system{display:none}
 .visit-tools{padding:14px;border-bottom:1px solid #ffffff26}
 .visit-tools form,.tour-row{display:flex;gap:7px;flex-wrap:wrap}
 .visit-tools :is(input[type=search],button,select),.visit button{background:#202a3b;color:#fff;border:1px solid #ffffff32;padding:9px 13px;border-radius:18px;font:500 14px var(--body)}

@@ -67,7 +67,7 @@ html[data-atlas] .orbit-bar :is(a:hover,a[aria-current=page]){color:var(--accent
 html[data-atlas] #directory{background:var(--surface);border-radius:var(--site-radius);max-height:75svh;overflow:auto}
 html[data-atlas] body :is(h1,h2,h3,h4,.grid strong){font-family:var(--display)!important;overflow-wrap:anywhere}
 html[data-atlas] :is(.hero,.topic-cover,#lunar-view){
- background-color:var(--hero-base,var(--paper));color:var(--hero-title,var(--ink));
+ background-color:var(--hero-base,transparent);color:var(--hero-title,var(--ink));
  background-image:radial-gradient(ellipse at 76% 48%,color-mix(in srgb,var(--hero-glow,var(--accent)) 17%,transparent),transparent 54%);
  background-size:cover;border-bottom:1px solid var(--edge)
 }

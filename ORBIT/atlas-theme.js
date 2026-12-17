@@ -25,23 +25,30 @@ function apply(source){
  window.dispatchEvent(new Event('atlas-theme'));
 }
 async function sync(){
- if(document.hidden||pending||Date.now()-last<60000)return;
+ if(document.hidden||pending||Date.now()-last<2000)return;
  pending=true;
  try{
-   const res=await fetch(endpoint,{credentials:'omit',cache:'no-cache',referrerPolicy:'no-referrer'});
+   const res=await fetch(endpoint,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(10000),referrerPolicy:'no-referrer'});
    if(!res.ok)return;
    const css=await res.text();
    const source=[css.match(/:root\s*\{[^}]*\}/)?.[0],css.match(/:root\[data-theme="dark"\]\s*\{[^}]*\}/)?.[0]].join('\n');
    apply(source);
-   last=Date.now();
-   if(source===active)localStorage.setItem(cacheKey,source);
+   if(source && source===active){
+     last=Date.now();
+     if(localStorage.getItem(cacheKey)!==source)localStorage.setItem(cacheKey,source);
+   }
  }catch{}finally{pending=false}
 }
 try{apply(localStorage.getItem(cacheKey))}catch{}
 sync();
 document.addEventListener('visibilitychange',sync);
 window.addEventListener('pageshow',sync);
-setInterval(sync,90000);
+window.addEventListener('focus',sync);
+window.addEventListener('online',sync);
+window.addEventListener('storage',event=>{
+ if(event.key===cacheKey)apply(event.newValue);
+});
+setInterval(sync,30000);
 
 // Earth Explorer pattern geometry, rendered locally without loading remote scripts.
 (() => {
@@ -101,6 +108,7 @@ setInterval(sync,90000);
       if(!active)return;
       const separate=dark && get('dark') && get('dark')!=='auto';
       const name=separate?get('dark'):get('kind');
+      root.dataset.atlasPattern=name;
       const speed=reduced.matches?0:Number(get('speed')||1);
       const alpha=Number(get(dark?'night-opacity':'opacity') || (dark?21:16))/100;
       motion?.cancel();

@@ -71,7 +71,11 @@ export function mountVisits(frame,map,legend,api){
     const i=planets.indexOf(current);
     visit(planets[(i+by+planets.length)%planets.length]);
   }
-  let onScreen=true;
+  let onScreen=true,selectedMarker,spinStart,light;
+  function releaseMarker(){
+    if(selectedMarker)selectedMarker.style.visibility='';
+    selectedMarker=null;
+  }
   new IntersectionObserver(([entry])=>{
     onScreen=entry.isIntersecting;
     if(!onScreen && current)stop();
@@ -79,8 +83,8 @@ export function mountVisits(frame,map,legend,api){
   }).observe(frame);
   function draw(t){
     if(!current||!texture||document.hidden||!onScreen)return;
-    renderer.draw(current,texture,{yaw:reduced.matches?0:t*.00009,pitch:current.id==='saturn'?-.4:.07,zoom:1.12});
-    canvas.hidden=false;image.hidden=true;
+    renderer.draw(current,texture,{light,yaw:Math.PI+(reduced.matches?0:(t-spinStart)*.000075),pitch:current.id==='saturn'?-.4:.07,zoom:1.12});
+    canvas.style.opacity='1';image.style.opacity='0';
     if(!reduced.matches)raf=requestAnimationFrame(draw);
   }
   function resume(){
@@ -92,7 +96,23 @@ export function mountVisits(frame,map,legend,api){
   document.addEventListener('visibilitychange',resume);
   function preview(body){
     cancelAnimationFrame(raf);texture=null;
-    image.hidden=false;image.src='assets/'+body.id+'.webp';image.alt=body.name;canvas.hidden=true;
+    spinStart=performance.now();
+    const [x,y,z]=selectedMarker?.firstElementChild.direction||[-.7,-.5,.65];
+    const norm=Math.hypot(x,y,z)||1;
+    light=[x/norm,-y/norm,z/norm];
+    const transition=reduced.matches?'none':'opacity 180ms ease';
+    canvas.style.transition=image.style.transition='none';
+    canvas.style.opacity='0';image.style.opacity='1';
+    image.alt=body.name;
+    const sprite=selectedMarker?.querySelector('canvas');
+    if(sprite){
+      const still=document.createElement('canvas');
+      still.width=still.height=192;
+      const size=192*(body.id==='saturn' ? .45 : .77)*1.12*2;
+      still.getContext('2d').drawImage(sprite,(192-size)/2,(192-size)/2,size,size);
+      image.src=still.toDataURL();
+    }else image.src='assets/'+body.id+'.webp';
+    requestAnimationFrame(()=>{canvas.style.transition=image.style.transition=transition});
     try{
       renderer??=createPlanetRenderer(canvas);
       renderer?.load(body.id).then(tex=>{
@@ -115,7 +135,9 @@ export function mountVisits(frame,map,legend,api){
   function transform(marker){
     const a=frame.getBoundingClientRect(),b=globe.getBoundingClientRect();
     const x=marker?.offsetLeft||a.width/2,y=marker?.offsetTop||a.height/2;
-    return 'translate('+(x+a.left-b.left-b.width/2)+'px,'+(y+a.top-b.top-b.height/2)+'px) scale('+Math.min(.3,(marker?.firstElementChild.offsetWidth||20)/b.width)+')';
+    const diameter=(marker?.firstElementChild.offsetWidth||20)*Number(marker?.style.getPropertyValue('--map-marker-scale')||1);
+    const fit=marker?.dataset.track==='saturn' ? .504 : .8624;
+    return 'translate('+(x+a.left-b.left-b.width/2)+'px,'+(y+a.top-b.top-b.height/2)+'px) scale('+Math.min(.8,diameter/(fit*b.width))+')';
   }
   function visit(body){
     if(!overlay.hidden&&!current)return;
@@ -130,12 +152,15 @@ export function mountVisits(frame,map,legend,api){
     overlay.hidden=false;frame.classList.add('visiting');
     panel.hidden=true;
     get('.leave').focus({preventScroll:true});
+    releaseMarker();
+    selectedMarker=marker;
+    if(marker)marker.style.visibility='hidden';
     preview(body);
-    const duration=reduced.matches?0:850;
+    const duration=reduced.matches?0:1050;
     const start=transform(marker);
     map.style.transformOrigin=(marker?.offsetLeft||map.clientWidth/2)+'px '+(marker?.offsetTop||map.clientHeight/2)+'px';
     map.style.transform='scale(2.6)';
-    flight=globe.animate([{transform:start,opacity:.35},{transform:'none',opacity:1}],{duration,easing:'cubic-bezier(.28,.7,.18,1)'});
+    flight=globe.animate([{transform:start,opacity:1},{transform:'none',opacity:1}],{duration,easing:'cubic-bezier(.28,.7,.18,1)'});
     get('small').textContent=(planets.indexOf(body)+1)+' / 8 · '+body.type;
     get('h2').textContent=body.name;get('p').textContent=body.description;
     get('dl').replaceChildren();
@@ -156,12 +181,12 @@ export function mountVisits(frame,map,legend,api){
     const token=++serial,end=transform(find(current.id));
     stop();clearTimeout(arrival);cancelAnimationFrame(raf);flight?.cancel();
     panel.hidden=true;current=null;map.style.transform='';
-    const duration=reduced.matches?0:600;
-    flight=globe.animate([{transform:'none'},{transform:end,opacity:.1}],{duration,easing:'ease-in-out',fill:'forwards'});
+    const duration=reduced.matches?0:850;
+    flight=globe.animate([{transform:'none'},{transform:end,opacity:1}],{duration,easing:'ease-in-out',fill:'forwards'});
     overlay.classList.add('returning');
     setTimeout(()=>{
       if(serial!==token)return;
-      overlay.hidden=true;overlay.classList.remove('returning');frame.classList.remove('visiting');
+      releaseMarker();overlay.hidden=true;overlay.classList.remove('returning');frame.classList.remove('visiting');
       map.style.transformOrigin='';
       restore.reverse().forEach(fn=>fn());restore=[];
       (origin?.getClientRects().length?origin:controls.querySelector('summary')).focus({preventScroll:true});

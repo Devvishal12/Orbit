@@ -318,7 +318,7 @@ export function initOrbitMap(normalizeMoon) {
       marker.style.left = `${x}px`;
       marker.style.top = `${y}px`;
       marker.style.setProperty('--map-depth', String(Math.round(100 + depth * 70)));
-      marker.style.setProperty('--map-marker-scale', String(3.4 / (3.4 - depth)));
+      marker.style.setProperty('--map-marker-scale', String(3.4 / (3.4 - depth) * (planetOrbits[body.id] ? camera.zoom ** .54 : 1)));
     }
     visits?.update();
   }

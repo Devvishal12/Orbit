@@ -31,12 +31,14 @@ uniform float uRing;
 uniform float uAtmosphere;
 uniform float uEmission;
 uniform vec3 uTint;
+uniform vec3 uLight;
+uniform float uVisit;
 varying vec3 vNormal;
 varying vec2 vUv;
 varying vec3 vPosition;
 
 void main() {
-  vec3 light = normalize(vec3(-.70, .50, .65));
+  vec3 light = normalize(uLight);
 
   if (uRing > .5) {
     float r = vUv.x;
@@ -44,6 +46,11 @@ void main() {
     float division = 1. - .85*smoothstep(.615,.625,r) * (1. - smoothstep(.68,.69,r));
     float edges = smoothstep(0.,.10,r) * (1. - smoothstep(.92,1.,r));
     float shadow = 1. - .64*smoothstep(.12,.58,vPosition.x) * (1. - smoothstep(.45,1.38,abs(vPosition.z)));
+    if (uVisit > .5) {
+      float along = dot(vPosition, light);
+      float impact = length(vPosition - light * along);
+      shadow = along < 0. ? mix(.24, 1., smoothstep(.94,1.06,impact)) : 1.;
+    }
     vec3 dust = mix(vec3(.59,.44,.30), vec3(.94,.83,.68), bands);
     gl_FragColor = vec4(dust * shadow, bands * division * edges * .88);
     return;
@@ -59,6 +66,14 @@ void main() {
   }
   vec3 lit = albedo * (.14 + .98 * pow(sun,.78));
   float rim = pow(1. - max(normal.z, 0.), 4.) * (.22 + .78*sun);
+  if (uVisit > .5) {
+    float incidence = dot(normal,light);
+    float terminator = smoothstep(-.09,.09,incidence);
+    float limb = pow(clamp(1.-normal.z,0.,1.),3.);
+    lit = albedo*(.16 + 1.035*sqrt(max(0.,incidence+.018))*terminator);
+    rim = limb*(.05+1.7*smoothstep(-.14,.65,incidence));
+    lit += vec3(.11,.043,.016)*uAtmosphere*(1.-smoothstep(0.,.14,abs(incidence)));
+  }
   gl_FragColor = vec4(lit + uTint * rim * uAtmosphere, 1.);
 }
 `;
@@ -153,7 +168,7 @@ export function createPlanetRenderer(canvas) {
   const sphere = mesh(gl, sphereGeometry());
   const rings = mesh(gl, ringGeometry());
   const uniforms = Object.fromEntries(
-    ['uAspect', 'uAngles', 'uScale', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint']
+    ['uAspect', 'uAngles', 'uScale', 'uMap', 'uRing', 'uAtmosphere', 'uEmission', 'uTint', 'uLight', 'uVisit']
       .map(name => [name, gl.getUniformLocation(program, name)])
   );
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -214,6 +229,8 @@ export function createPlanetRenderer(canvas) {
     gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
     gl.uniform1f(uniforms.uScale, (body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
+    gl.uniform3f(uniforms.uLight, ...(view.light || [-.7,.5,.65]));
+    gl.uniform1f(uniforms.uVisit, view.light ? 1 : 0);
     gl.uniform1f(uniforms.uAtmosphere, planet.atmosphere);
     gl.uniform1f(uniforms.uEmission, planet.emission ?? 0);
     gl.uniform3f(uniforms.uAngles, view.yaw, view.pitch, planet.roll);

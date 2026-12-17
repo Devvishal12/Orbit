@@ -1,3 +1,4 @@
+import {preparePlanet,lightMarker,setupSky} from "./solar-visuals.js";
 import {tr} from './lab-language.js';
 import { bodies } from './data.js';
 import { moonFacts } from './moon-facts.js';
@@ -89,6 +90,7 @@ function objectButton(body, marker, center = false) {
       dot.append(img);
       dot.classList.add('with-art');
     }
+    preparePlanet(dot,body.id);
     button.append(dot);
   } else {
     const dot = document.createElement('span');
@@ -166,6 +168,8 @@ function distanceToSegmentSquared(x, y, [x1, y1], [x2, y2]) {
 
 export function initOrbitMap(normalizeMoon) {
   const map = document.querySelector('#orbit-map');
+  const drawBelt=setupSky(map);
+  let beltScale,projectBelt;
   const mapFrame = map.closest('.map-frame');
   const canvas = document.querySelector('#orbit-paths');
   const ctx = canvas.getContext('2d');
@@ -249,6 +253,9 @@ export function initOrbitMap(normalizeMoon) {
   function drawPaths() {
     if (!width || !height) return;
     ctx.clearRect(0, 0, width, height);
+    if(projectBelt && beltScale && centerId==='sun' && [filters[0],'Asteroids','Planets'].includes(filter)){
+      drawBelt(ctx,projectBelt,beltScale,mode==='demo'?elapsed*.22:0);
+    }
     ctx.strokeStyle = '#cfacd4';
     ctx.globalAlpha = 0.16;
     ctx.lineWidth = 0.8;
@@ -304,6 +311,7 @@ export function initOrbitMap(normalizeMoon) {
       }
       const [x, y, depth] = position;
       marker.hidden = x < 5 || x > width - 5 || y < 5 || y > height - 5;
+      if(centerId==="sun"&&!marker.hidden)lightMarker(marker,x,y,depth,width,height,camera.zoom);
       marker.style.left = `${x}px`;
       marker.style.top = `${y}px`;
       marker.style.setProperty('--map-depth', String(Math.round(100 + depth * 70)));
@@ -316,6 +324,7 @@ export function initOrbitMap(normalizeMoon) {
     const maxDistance = Math.max(...scaleTracks.map(body => body.axis * (1 + body.eccentricity)));
     const pivot = filter === 'Moons' ? Math.min(...scaleTracks.map(body => body.axis)) / 2 : 0.075;
     const scaleDistance = distance => Math.log1p(distance / pivot) / Math.log1p(maxDistance / pivot);
+    beltScale=scaleDistance;
     const unit = filter === 'Moons' ? 1 : kmPerAu;
     const compress = vector => {
       const radius = Math.hypot(...vector);
@@ -337,6 +346,7 @@ export function initOrbitMap(normalizeMoon) {
   function projectScene() {
     if (!width || !height) return;
     const project = cameraProjection(camera, width, height);
+    projectBelt=project;
     projectedGuides = guideRings.map(points => points.map(project));
     for (const track of tracks) {
       track.points = track.spacePoints.map(project);
@@ -409,7 +419,9 @@ export function initOrbitMap(normalizeMoon) {
       const delta = Math.min(time - lastFrame, 100) * speed.valueAsNumber;
       if (mode === 'timeline') advanceTimeline(delta, time);
       else {
+        const previousStep=Math.floor(elapsed*15);
         elapsed += delta / 1000;
+        if(previousStep!==Math.floor(elapsed*15))drawPaths();
         moveMarkers();
       }
     }

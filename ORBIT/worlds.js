@@ -433,7 +433,7 @@ async function select(){
     slide?.cancel();
     for(const button of hero.querySelectorAll('.neighbor')){
       button.getAnimations().forEach(a=>a.cancel());
-      button.animate([{opacity:1},{opacity:.24}],{delay:100,duration:480,fill:'forwards'});
+      button.animate([{opacity:1},{opacity:.24}],{delay:50,duration:480,fill:'forwards'});
     }
     slide=model.animate([start,
       {transform:'translate3d('+(-side)+'px,'+offset+'px,0) scale(.16)',opacity:.92}
@@ -462,7 +462,7 @@ async function select(){
     const preview=adjacent(delta),button=$(selector);
     button.getAnimations().forEach(a=>a.cancel());
     if(old&&!motion.matches&&!inspecting){
-      button.animate([{opacity:0,transform:'translateX('+delta*18+'px)'},{opacity:1,transform:'none'}],{...arrival,delay:100,duration:560});
+      button.animate([{opacity:0,transform:'translateX('+delta*18+'px)'},{opacity:1,transform:'none'}],{...arrival,delay:50,duration:560});
     }
     button.onpointerenter=()=>renderer?.load(preview.id).catch(()=>{});
     button.querySelector('img').src='assets/'+preview.id+'.webp';

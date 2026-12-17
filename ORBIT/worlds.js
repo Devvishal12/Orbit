@@ -8,10 +8,24 @@ const $=selector=>document.querySelector(selector);
 const canvas=$('.model canvas'),fallback=$('.model img'),motion=matchMedia('(prefers-reduced-motion: reduce)');
 let renderer,body,texture,view,frame,last=0,visible=false,spin=!motion.matches;
 const touches=new Map();
+let dragX=0,dragY=0,pinch=1,canvasSize=0,inspectMode=false;
+function stopFrame(){
+  if(frame!=null)cancelAnimationFrame(frame);
+  frame=null;
+}
 try{renderer=createPlanetRenderer(canvas)}catch{}
 function paint(t){
   frame=null;
   if(!texture||!visible||document.hidden)return;
+  if(dragX||dragY){
+    view.yaw+=dragX;
+    view.pitch=Math.max(-1.5,Math.min(1.5,view.pitch+dragY));
+    dragX=dragY=0;
+  }
+  if(pinch!==1){
+    applyZoom(pinch);
+    pinch=1;
+  }
   const goal=cutting?1:0;
   const step=motion.matches?1:Math.max(1,Math.min(50,t-last))/720;
   view.cut=Math.max(0,Math.min(1,(view.cut||0)+(cutting?step:-step)));
@@ -21,36 +35,40 @@ function paint(t){
     view.yaw+=(reverse?-1:1)*Math.min(60,t-last)*(previousView ? .000036:.00017);
 
   }
-  const sliding=slide?.playState==='running'&&!hero.classList.contains('inspect');
+  const sliding=slide?.playState==='running'&&!inspectMode;
   if(view.cut!==goal||flight||(spin&&!touches.size&&!sliding))refresh();
-  if(hero.classList.contains('inspect')&&!cutting&&!moons.length)projectFeature();
+  if(inspectMode&&!cutting&&!moons.length)projectFeature();
   if(moons.length)orbitMoons(Math.min(60,t-last));
   last=t;
   renderer.draw(body,texture,view);
-  fallback.hidden=true;
+  if(!fallback.hidden)fallback.hidden=true;
 }
 function refresh(){
   if(!texture||!visible||document.hidden){
-    if(frame!=null)cancelAnimationFrame(frame);
-    frame=null;
+    stopFrame();
     return;
   }
   if(frame==null)frame=requestAnimationFrame(paint);
 }
 function reset(){
+  stopFrame();
+  dragX=dragY=0;
+  pinch=1;
   clearPlace();
   view={...surfaceViews[body.id],zoom:1.08,light:[-.32,.78,.65]};
   refresh();
 }
 function zoom(factor){
+  applyZoom(factor);
+  refresh();
+}
+function applyZoom(factor){
   if(focusMoon){
     focusMoon.scale=Math.max(3,Math.min(9,focusMoon.scale*factor));
-    refresh();
     return;
   }
   flight=null;
   view.zoom=Math.min(3,Math.max(.65,view.zoom*factor));
-  refresh();
 }
 function rotate(x,y){
   flight=null;
@@ -339,15 +357,13 @@ function projectFeature(){
   const scale=(body.id==='saturn' ? .45 : .77)*view.zoom/2;
   const u=.5+scale*(Math.cos(view.roll)*x-Math.sin(view.roll)*y);
   const v=.5-scale*(Math.sin(view.roll)*x+Math.cos(view.roll)*y);
-  pin.hidden=depth<.06||Math.hypot(u-.5,v-.5)>.47;
-  pin.style.transform='translate('+u*canvas.clientWidth+'px,'+v*canvas.clientHeight+'px) translate(-50%,-50%)';
+  const hidden=depth<.06||Math.hypot(u-.5,v-.5)>.47;
+  if(pin.hidden!==hidden)pin.hidden=hidden;
+  if(hidden)return;
+  pin.style.transform='translate('+u*canvasSize+'px,'+v*canvasSize+'px) translate(-50%,-50%)';
 }
 card.querySelector('.dismiss').onclick=dismiss;
 placeButton.onclick=pin.onclick=card.querySelector('.recenter').onclick=locate;
-canvas.addEventListener('pointerdown',e=>{tap=e.isPrimary?e:null});
-canvas.addEventListener('pointermove',e=>{
-  if(tap&&Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)>5)tap=null;
-});
 canvas.addEventListener('pointerup',e=>{
   if(tap&&tap.pointerId===e.pointerId&&hero.classList.contains('inspect')){
     const r=canvas.getBoundingClientRect();
@@ -362,13 +378,16 @@ canvas.addEventListener('pointerup',e=>{
   }
   tap=null;
 });
+const stars=document.createDocumentFragment();
 for(let i=0;i<210;i++){
   const star=document.createElement('span');
   star.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;opacity:'+(Math.random()*.64+.13)+';scale:'+(Math.random()*.8+.25);
-  $('.stardust').append(star);
+  stars.append(star);
 }
+$('.stardust').append(stars);
 function inspect(on){
   const old=model.getBoundingClientRect();
+  inspectMode=on;
   hero.classList.toggle('inspect',on);
   $('.tools').hidden=!on;
   canvas.tabIndex=on?0:-1;
@@ -414,6 +433,16 @@ document.addEventListener('keydown',e=>{
   }
 });
 let selection=0,slide;
+function animateSlide(keyframes,options){
+  model.style.willChange='transform';
+  const animation=model.animate(keyframes,options);
+  animation.onfinish=animation.oncancel=()=>{
+    if(slide!==animation)return;
+    model.style.willChange='';
+    refresh();
+  };
+  return animation;
+}
 async function select(){
   const ticket=++selection;
   const next=worlds.find(b=>b.id===location.hash.slice(1))||worlds[2];
@@ -440,10 +469,9 @@ async function select(){
       button.getAnimations().forEach(a=>a.cancel());
       button.animate([{opacity:1},{opacity:.24}],{delay:10,duration:480,fill:'forwards'});
     }
-    slide=model.animate([start,
+    slide=animateSlide([start,
       {transform:'translate3d('+(-side)+'px,'+offset+'px,0) scale(.16)',opacity:.92}
     ],{duration:880,easing:'cubic-bezier(.38,0,.4,1)',fill:'forwards'});
-    slide.oncancel=refresh;
     await slide.finished.catch(()=>{});
     if(ticket!==selection)return;
   }
@@ -490,7 +518,7 @@ async function select(){
     summary.append(node('small',agency));link.href=url;
     item.append(summary,node('p',story),link);return item;
   }));
-  texture=null;refresh();reset();
+  texture=null;reset();
   $('.picture').style.setProperty('--glow',body.color+'35');
   fallback.src='assets/'+id+'.webp';fallback.alt=name;fallback.hidden=false;
   if(!old)canvas.style.opacity=0;
@@ -499,11 +527,10 @@ async function select(){
   if(old&&old!==body&&!motion.matches){
     const to=model.getBoundingClientRect();
     const rise=stage.height*.46-(to.top-stage.top+to.height/2);
-    slide=model.animate([
+    slide=animateSlide([
       {transform:'translate3d('+side+'px,'+rise+'px,0) scale(.16)',opacity:.92},
       {transform:'translate3d(0,0,0) scale(1)',opacity:1}
     ],arrival);
-    slide.onfinish=slide.oncancel=refresh;
     $('.headline').getAnimations().forEach(a=>a.cancel());
     $('.headline').animate([{opacity:.6,transform:'translateX('+direction*16+'px)'},{opacity:1,transform:'none'}],{...arrival,duration:700});
   }
@@ -538,6 +565,7 @@ canvas.onkeydown=e=>{
   if(Object.hasOwn(keys,e.key)){e.preventDefault();keys[e.key]()}
 };
 canvas.onpointerdown=e=>{
+  tap=e.isPrimary?e:null;
   canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,e);
 };
 function distance(){
@@ -547,15 +575,22 @@ function distance(){
 canvas.onpointermove=e=>{
   const last=touches.get(e.pointerId);
   if(!last)return;
+  if(tap&&Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)>5)tap=null;
   const before=touches.size===2?distance():0;
   touches.set(e.pointerId,e);
-  if(before>1)zoom(distance()/before);
-  else if(touches.size===1)rotate((e.clientX-last.clientX)*.012,(e.clientY-last.clientY)*.012);
+  if(before>1)pinch*=distance()/before;
+  else if(touches.size===1){
+    dragX+=(e.clientX-last.clientX)*.012;
+    dragY+=(e.clientY-last.clientY)*.012;
+  }
+  if(!focusMoon)flight=null;
+  refresh();
 };
 canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);refresh()};
-new ResizeObserver(()=>{
+new ResizeObserver(([entry])=>{
+  canvasSize=entry.contentRect.width;
   const detailed=hero.classList.contains('inspect');
-  const pixels=Math.min(detailed?2048:1440,Math.round(canvas.clientWidth*Math.min(window.devicePixelRatio||1,1.5)));
+  const pixels=Math.min(detailed?2048:1440,Math.round(canvasSize*Math.min(window.devicePixelRatio||1,1.5)));
   if(canvas.width===pixels)return;
   canvas.width=canvas.height=pixels;
   refresh();

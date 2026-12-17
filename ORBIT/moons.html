@@ -17,7 +17,14 @@
 .luna .space{background:radial-gradient(ellipse at 50% 48%,#192435,#060910 72%);border-radius:22px;color:#fff;overflow:hidden;text-align:center;position:relative}
 .luna .space>svg{position:static;inset:auto;stroke:none;overflow:hidden;margin-inline:auto}
 #timeline .space>svg{aspect-ratio:480/350;max-height:75svh}
-#cutaway{aspect-ratio:500/340}
+#cutaway{position:static;inset:auto;z-index:auto;aspect-ratio:1;width:min(100%,60vh);margin:auto;cursor:pointer}
+#moon-picker{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin:0 auto 12px;max-width:480px}
+#moon-picker select{margin:0}
+#portrait{width:min(100%,68vh);margin:auto;display:block;aspect-ratio:1;object-fit:contain;padding:7%}
+#portrait[hidden],#lunar-view [hidden]{display:none}
+#live-readout{display:block;text-align:center;font:13px/1.6 monospace}
+#cut-controls{padding:0 20px 16px;color:white}
+#lunar-view #realtime[aria-pressed=true]{outline:2px solid var(--accent)}
 #dual{aspect-ratio:2}
 .luna canvas,.luna svg{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain}
 #lunar-globe{position:relative;inset:auto;z-index:auto;touch-action:none;cursor:grab;aspect-ratio:1;max-width:65vh;margin:auto;background:center/72% no-repeat url(assets/moon.webp)}
@@ -64,13 +71,17 @@
 <div id="shortcuts"><button data-place="2">Tycho</button><button data-place="1">Apollo 11</button><button data-place="9">Far side</button><button id="random">Random site ↗</button></div>
 </div>
 <div class="moon-stage">
+<div id="moon-picker"><button id="prev-moon" aria-label="Previous moon">←</button><select id="moon-select" aria-label="Explore a moon"></select><button id="next-moon" aria-label="Next moon">→</button></div>
+<img hidden id="portrait" alt="">
+<div id="earth-globe">
 <canvas width="760" height="760" id="lunar-globe" tabindex="0" aria-label="Moon globe. Drag or use arrow keys to rotate. Use plus or minus to zoom."></canvas>
 <div class="moon-caption"><a href="https://svs.gsfc.nasa.gov/4720/" title="NASA / GSFC / Arizona State University">4K lunar map · NASA ↗</a><output id="center"></output></div>
-<div class="rowbox"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="spin">Auto-rotate</button><button id="reset">Reset view</button></div>
+<div class="rowbox"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="spin">Auto-rotate</button><button id="reset">Reset view</button><button id="realtime" aria-pressed="false">Live sunlight</button></div>
+<output id="live-readout" hidden></output></div>
 </div>
 <aside id="site-details" aria-live="polite"><strong id="site-title">Near side</strong><p id="site-note"></p><a id="mission-note" hidden></a></aside>
 </section>
-<section class="luna" id="moon-now"><small>OBSERVING GUIDE / APPROXIMATE</small><h2>Moon Right Now</h2>
+<section class="luna" id="moon-now"><small>EARTH’S MOON / ASTRONOMY ENGINE</small><h2>Moon Right Now</h2>
 <div class="now-grid"><div>Phase<strong id="current-phase"></strong></div><div>Illumination<strong id="current-light"></strong></div><div>Age since new moon<strong id="current-age"></strong></div><button id="today">View on timeline ↓</button></div></section>
 <section class="luna" id="timeline" aria-label="Moon laboratory">
 <small>01 / EARTH &amp; MOON</small><h2>One orbit, two clocks</h2>
@@ -87,7 +98,9 @@
 <a href="https://science.nasa.gov/moon/moon-phases/">NASA · Lunar phases ↗</a></div></div>
 </section>
 <section class="luna"><small>02 / BELOW THE SURFACE</small><h2>Inside the Moon</h2>
-<div class="split"><div class="space"><svg id="cutaway" viewBox="0 0 500 340" aria-label="Illustrative cross section of the Moon"></svg></div>
+<div class="split"><div class="space"><canvas hidden id="cutaway" width="680" height="680" aria-label="3D lunar cross section. Select a layer using the menu."></canvas>
+<svg id="flat-cut" viewBox="0 0 500 340" aria-label="Lunar cross section"></svg>
+<div id="cut-controls" hidden><button id="open-cut">Close layers</button><label>Cut depth<input id="depth" type="range" min="0" max="100" value="100"></label></div></div>
 <div><label>Layer<select id="layer"></select></label><h3 id="layer-name"></h3><p id="layer-note"></p>
 <a href="https://science.nasa.gov/moon/facts/">NASA · Composition &amp; temperature ↗</a></div></div></section>
 <section class="luna" id="compare"><small>03 / FIELD NOTES</small><h2>Compare moons</h2>

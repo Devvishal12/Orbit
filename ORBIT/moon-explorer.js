@@ -1,3 +1,4 @@
+import {sunlight,switcher,phaseAngle} from './lunar-views.js';
 import {bodies} from './data.js';
 const el=id=>document.getElementById(id);
 const sites=[
@@ -19,18 +20,24 @@ const missionNotes={
 };
 const surface=el('site'),canvas=el('lunar-globe'),motion=matchMedia('(prefers-reduced-motion: reduce)');
 sites.forEach(([name],i)=>surface.add(new Option(name,i)));
+const cut=el('cutaway'),cutContext=cut.getContext('2d'),depth=el('depth');
+let live=false,solar,drawCut,cutFlight,cutDirty=true,cutDepth=1;
 let lat=0,lon=0,zoom=1,spin=!motion.matches,flight,playing=false,frame,last=0,draw,ready=false;
 const dual=el('dual'),clock=el('clock');
 let racing=false,elapsed=0;
 const visible=new Set(),orbit=el('sat').ownerSVGElement;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),wrap=x=>((x+180)%360+360)%360-180;
-function locate(){
- const [,y,x,z,note]=sites[surface.selectedIndex];
+function updateNote(){
+ const note=sites[surface.selectedIndex][4];
  el('site-title').textContent=sites[surface.selectedIndex][0];
  el('site-note').textContent=note;
  const mission=missionNotes[surface.selectedIndex],link=el('mission-note');
  link.hidden=!mission;
  if(mission){link.textContent=mission[0]+' ↗';link.href=mission[1]}
+}
+function locate(){
+ updateNote();
+ const [,y,x,z]=sites[surface.selectedIndex];
  spin=false;
  flight={lat,lon,zoom,y,x:lon+wrap(x-lon),z,start:performance.now()};
  refresh();
@@ -115,17 +122,39 @@ function init(){
  varying vec2 uv;
  uniform sampler2D atlas;
  uniform vec3 view;
+ uniform vec3 sun;
+ uniform float section;
+ uniform float selected;
  void main(){
    vec2 p=uv/(.83*view.z);
    float r=dot(p,p);
    if(r>1.) discard;
    float z=sqrt(max(0.,1.-r));
+   if(section>=0.){
+     // Slice a sphere with an oblique plane. Each ring is a spherical shell intersection.
+     float plane=(1.-section-.55*p.x)/.83516465;
+     if(z>plane){
+       if(plane < -z)discard;
+       float radius=length(vec3(p,plane));
+       float band=radius>.92?0.:radius>.43333?1.:radius>.33333?2.:radius>.23333?3.:4.;
+       vec3 rock=band<.5?vec3(.79,.75,.68):band<1.5?vec3(.68,.31,.16):band<2.5?vec3(.94,.45,.13):band<3.5?vec3(1.,.69,.21):vec3(1.,.89,.58);
+       float grain=.95+.035*sin(radius*115.+sin(p.y*33.))+.015*sin(p.x*300.);
+       float glow=band==selected?1.16:.78;
+       gl_FragColor=vec4(rock*grain*glow*(.93+.12*p.y),1.);
+       return;
+     }
+   }
    float c=cos(view.x),s=sin(view.x);
    float latitude=asin(clamp(c*p.y+s*z,-1.,1.));
    float longitude=atan(p.x,c*z-s*p.y)+view.y;
    vec2 coord=vec2(.5+longitude/6.2831853,.5-latitude/3.14159265);
    vec3 color=texture2D(atlas,coord).rgb;
    float light=.42+.75*max(0.,dot(vec3(p,z),normalize(vec3(-.58,.37,.8))));
+   if(section<0.&&length(sun)>.01){
+     vec3 n=vec3(cos(latitude)*cos(longitude),cos(latitude)*sin(longitude),sin(latitude));
+     float altitude=dot(n,normalize(sun));
+     light=.055+1.16*sqrt(max(altitude,0.))*smoothstep(-.005,.005,altitude);
+   }
    gl_FragColor=vec4(color*light,1.);
  }`);
  gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Link failed');
@@ -134,13 +163,23 @@ function init(){
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  const pos=gl.getAttribLocation(program,'pos'),view=gl.getUniformLocation(program,'view');
  gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+ const sun=gl.getUniformLocation(program,'sun'),section=gl.getUniformLocation(program,'section'),selected=gl.getUniformLocation(program,'selected');
  const map=new Image();
  map.onload=()=>{
    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
    gl.generateMipmap(gl.TEXTURE_2D);
-   draw=()=>{gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform3f(view,lat*Math.PI/180,lon*Math.PI/180,zoom);gl.drawArrays(gl.TRIANGLES,0,3)};
+   drawCut=()=>{
+     gl.clear(gl.COLOR_BUFFER_BIT);
+     gl.uniform3f(view,0,-.5+cutDepth*.5,1.1);
+     gl.uniform1f(section,cutDepth);gl.uniform1f(selected,layer.selectedIndex);
+     gl.drawArrays(gl.TRIANGLES,0,3);
+     cutContext.clearRect(0,0,cut.width,cut.height);
+     cutContext.drawImage(canvas,0,0,cut.width,cut.height);
+   };
+   el('flat-cut').hidden=true;el('flat-cut').style.display='none';cut.hidden=false;el('cut-controls').hidden=false;
+   draw=()=>{gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform1f(section,-1);gl.uniform3fv(sun,live?solar.direction:[0,0,0]);gl.uniform3f(view,lat*Math.PI/180,lon*Math.PI/180,zoom);gl.drawArrays(gl.TRIANGLES,0,3)};
    ready=true;canvas.style.background='none';refresh();
  };
  map.onerror=fallback;map.src='lunar-map.webp';
@@ -148,34 +187,42 @@ function init(){
 function fallback(){
  ready=false;canvas.style.background='';
  el('center').textContent='Static Moon • 3D unavailable';
- for(const id of ['minus','plus','spin','reset'])el(id).disabled=true;
+ for(const id of ['minus','plus','spin','reset','realtime'])el(id).disabled=true;
 }
 const slider=el('day');
 const phaseNames=['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'];
-// Mean lunation measured from the new moon of 6 January 2000, 18:14 UTC.
-function currentAge(){
- return ((Date.now()-Date.UTC(2000,0,6,18,14))/86400000)%29.53058885;
-}
 function showNow(){
- const age=currentAge();
- el('current-phase').textContent=phaseNames[Math.round(age*8/29.53058885)%8];
- el('current-light').textContent=Math.round(50*(1-Math.cos(age*2*Math.PI/29.53058885)))+'%';
- el('current-age').textContent=age.toFixed(1)+' days';
+ const now=new Date();
+ solar=sunlight(now);slider.max=solar.duration.toFixed(4);
+ const phaseName=phaseNames[Math.round(solar.angle/45)%8];
+ el('current-phase').textContent=phaseName;
+ el('current-light').textContent=(100*solar.fraction).toFixed(1)+'%';
+ el('current-age').textContent=solar.age.toFixed(1)+' days';
+ el('live-readout').textContent=now.toISOString().slice(11,16)+' UTC · '+phaseName+' · '+el('current-light').textContent+' lit from Earth';
 }
+function syncNow(){if(!document.hidden){showNow();refresh()}}
+el('realtime').onclick=()=>{
+ live=!live;el('realtime').setAttribute('aria-pressed',live);
+ el('realtime').textContent=live?'Live sunlight · On':'Live sunlight';
+ el('live-readout').hidden=!live;
+ if(live){spin=false;flight=null;lat=lon=0;zoom=1;surface.selectedIndex=0;query.value='';updateNote()}
+ syncNow();
+};
 showNow();
-window.addEventListener('pageshow',showNow);
-document.addEventListener('visibilitychange',showNow);
+setInterval(syncNow,60000);
+window.addEventListener('pageshow',syncNow);
+document.addEventListener('visibilitychange',syncNow);
 el('today').onclick=()=>{
- showNow();playing=false;day=currentAge();refresh();
+ showNow();playing=false;day=solar.age;refresh();
  el('timeline').scrollIntoView({behavior:motion.matches?'instant':'smooth'});
 };
 let day=0;
 function phase(){
- const angle=day*Math.PI*2/29.53;
+ const angle=phaseAngle(day,solar.duration)*Math.PI/180;
  el('sat').setAttribute('transform','translate('+(280+134*Math.cos(angle))+' '+(175-134*Math.sin(angle))+')');
  el('face').setAttribute('cx',-15*Math.cos(angle));el('face').setAttribute('cy',15*Math.sin(angle));
  el('phase').textContent='Day '+day.toFixed(2)+' · '+Math.round(50*(1-Math.cos(angle)))+'% illuminated from Earth';
- el('phase-name').textContent=phaseNames[Math.round(day*8/29.53)%8];
+ el('phase-name').textContent=phaseNames[Math.round(angle*4/Math.PI)%8];
  slider.value=day;
 }
 slider.oninput=()=>{day=+slider.value;playing=false;refresh()};
@@ -184,6 +231,14 @@ el('restart').onclick=()=>{day=0;playing=false;refresh()};
 function paint(now){
  const dt=last?clamp(now-last,0,60):0;last=now;
  const globeActive=visible.has(canvas)&&ready,orbitActive=visible.has(orbit)&&playing;
+ const cutActive=ready&&visible.has(cut);
+ if(cutActive&&cutFlight){
+   const f=cutFlight,u=motion.matches?1:clamp((now-f.start)/1000,0,1);
+   cutDepth=f.from+(f.to-f.from)*u*u*(3-2*u);
+   depth.value=100*cutDepth;cutDirty=true;
+   if(u===1)cutFlight=null;
+ }
+ if(cutActive&&cutDirty){drawCut();cutDirty=false}
  if(globeActive){
    if(flight){
      const f=flight,u=motion.matches?1:clamp((now-f.start)/850,0,1),t=u*u*(3-2*u);
@@ -193,14 +248,14 @@ function paint(now){
    draw();
    el('center').textContent=Math.abs(lat).toFixed(2)+'° '+(lat<0?'S':'N')+' · '+Math.abs(lon).toFixed(2)+'° '+(lon<0?'W':'E')+' · '+zoom.toFixed(1)+'×';
  }
- if(orbitActive){day=(day+dt*.0015)%29.53;phase()}
+ if(orbitActive){day=(day+dt*.0015)%solar.duration;phase()}
  const raceActive=racing&&visible.has(dual);
  if(raceActive){
    elapsed=Math.min(30,elapsed+dt*.00055);
    if(elapsed===30){racing=false;el('race').textContent='Play comparison'}
    positionMoons();
  }
- if(raceActive||orbitActive||(globeActive&&(spin||flight)))frame=requestAnimationFrame(paint);
+ if((cutActive&&cutFlight)||raceActive||orbitActive||(globeActive&&(spin||flight)))frame=requestAnimationFrame(paint);
 }
 function refresh(){
  cancelAnimationFrame(frame);last=0;
@@ -211,7 +266,7 @@ const observer=new IntersectionObserver(entries=>{
  for(const e of entries)if(e.isIntersecting)visible.add(e.target);else visible.delete(e.target);
  refresh();
 });
-observer.observe(dual);observer.observe(canvas);observer.observe(orbit);
+observer.observe(cut);observer.observe(dual);observer.observe(canvas);observer.observe(orbit);
 document.addEventListener('visibilitychange',refresh);
 motion.onchange=()=>{spin=playing=racing=false;el('race').textContent='Play comparison';refresh()};
 try{init()}catch{fallback()}
@@ -228,9 +283,29 @@ const layer=el('layer');
 layers.forEach(([name],i)=>layer.add(new Option(name,i)));
 layer.onchange=()=>{
  const i=layer.selectedIndex;
- el('cutaway').innerHTML=layers.map(([name,,,r,color],j)=>'<circle cx="250" cy="170" r="'+r+'" fill="'+color+'" stroke="'+(i===j?'white':'none')+'" stroke-width="4"><title>'+name+'</title></circle>').join('');
- Array.from(el('cutaway').children).forEach((circle,j)=>circle.onclick=()=>{layer.selectedIndex=j;layer.onchange()});
+ cutDirty=true;
+ if(cutDepth<1||cutFlight)openCut(1);
+ refresh();
+ el('flat-cut').innerHTML=layers.map(([name,,,r,color],j)=>'<circle cx="250" cy="170" r="'+r+'" fill="'+color+'" stroke="'+(i===j?'white':'none')+'" stroke-width="4"><title>'+name+'</title></circle>').join('');
+ Array.from(el('flat-cut').children).forEach((circle,j)=>circle.onclick=()=>{layer.selectedIndex=j;layer.onchange()});
  el('layer-name').textContent=layers[i][1];el('layer-note').textContent=layers[i][2]+' Layer widths are exaggerated.';
+};
+function openCut(to){
+ cutFlight={from:cutDepth,to,start:performance.now()};
+ el('open-cut').textContent=to?'Close layers':'Open layers';refresh();
+}
+el('open-cut').onclick=()=>openCut((cutFlight?.to??cutDepth)>.5?0:1);
+depth.oninput=()=>{
+ cutFlight=null;cutDepth=depth.value/100;cutDirty=true;
+ el('open-cut').textContent=cutDepth>.5?'Close layers':'Open layers';refresh();
+};
+cut.onclick=e=>{
+ const rect=cut.getBoundingClientRect();
+ const x=(2*(e.clientX-rect.left)/rect.width-1)/.913,y=(1-2*(e.clientY-rect.top)/rect.height)/.913;
+ const z=(1-cutDepth-.55*x)/.83516465,r=Math.hypot(x,y,z);
+ if(r>1){if(x*x+y*y<=1)openCut(1);return}
+ layer.selectedIndex=layers.findLastIndex(row=>row[3]>=r*150);
+ layer.onchange();
 };
 layer.onchange();
 const facts={
@@ -248,6 +323,7 @@ const facts={
  charon:[.288,'~−220 °C','New Horizons','https://science.nasa.gov/mission/new-horizons/']
 };
 const moons=bodies.filter(b=>b.category==='Moons'&&facts[b.id]);
+switcher(moons,()=>{updateNote();refresh()});
 const selectors=['first','second'].map((key,i)=>{
  const menu=document.createElement('select');
  menu.setAttribute('aria-label',key+' moon');

@@ -317,6 +317,7 @@ fieldCard.innerHTML='<button class="dismiss" aria-label="Close magnetic field">Ã
 hero.append(fieldButton,fieldCard);
 let fieldZoom;
 function closeField(){
+  hero.classList.remove('magnetic');
   view.field=null;
   view.zoom=fieldZoom;
   fieldCard.hidden=true;
@@ -329,12 +330,13 @@ fieldButton.onclick=()=>{
   if(!texture)return;
   flight=null;
   fieldZoom=view.zoom;
-  view.zoom=1;
+  view.zoom=Math.max(.94,Math.min(1.12,fieldZoom));
   view.field=fields[body.id];
+  hero.classList.add('magnetic');
   const [,,title,detail]=view.field;
   fieldCard.querySelector('small').textContent=body.name+' / Magnetic field';
   fieldCard.querySelector('h2').textContent=title;
-  fieldCard.querySelector('p').textContent=detail+(body.id==='mars'||body.id==='venus'?'':' Solar wind from the left stretches the field into a tail on the right.');
+  fieldCard.querySelector('p').textContent=detail+' Gold streams show solar wind deflecting at the bow shock. Blue lines trace the field.';
   fieldCard.querySelector('a').href='https://science.nasa.gov/'+body.id+'/facts/#magnetosphere';
   hero.classList.add('located');
   pin.hidden=true;
@@ -344,6 +346,7 @@ fieldButton.onclick=()=>{
   refresh();
 };
 function clearPlace(){
+  hero.classList.remove('magnetic');
   fieldCard.hidden=true;
   exitMoons();
   cutting=false;

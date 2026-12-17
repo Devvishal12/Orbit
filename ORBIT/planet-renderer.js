@@ -20,7 +20,9 @@ void main() {
   p = vec3(cz*p.x - sz*p.y, sz*p.x + cz*p.y, p.z);
   if(uWind.x>0.){
     float reach=max(0.,length(p)-1.);
-    p.x+=uWind.x*reach*(.4+.6*smoothstep(-1.,1.,p.x));
+    float dayside=1.-smoothstep(-.9,.1,p.x);
+    p.x+=reach*mix(uWind.x,.74,dayside);
+    p.y*=1.-.17*dayside*smoothstep(1.,2.,length(p));
   }
   gl_PointSize=max(1.,uWind.y);
   vPosition = p;
@@ -53,17 +55,33 @@ varying vec3 vPosition;
 void main() {
   vec3 light = normalize(uLight);
 
+  if(uRing>3.5){
+    float t=vUv.x;
+    float hit=exp(-110.*(t-.32)*(t-.32));
+    float phase=fract(2.*t-3.*uFlow+vUv.y);
+    float core=1.-smoothstep(.005,.065,abs(phase-.5));
+    float streak=smoothstep(.24,.5,phase)*(1.-smoothstep(.5,.54,phase));
+    float fade=1.-smoothstep(.76,1.,t);
+    vec3 tint=mix(vec3(1.,.48,.12),vec3(1.,.94,.65),core);
+    if(uRing>4.5){
+      float halo=max(0.,1.-2.*length(gl_PointCoord-.5));
+      gl_FragColor=vec4(tint,fade*halo*halo*(.19*hit+.43*core));
+    }else{
+      gl_FragColor=vec4(tint,fade*(.045+.57*streak+.15*hit));
+    }
+    return;
+  }
   if (uRing > 1.5) {
     float path=vUv.x;
     float d=abs(fract(path-vUv.y-uFlow)-.5);
     float pulse=1.-smoothstep(.001,.019,d);
-    float fade=1.-smoothstep(.68,1.,length(vPosition.xy)*.17);
+    float fade=1.-smoothstep(.68,1.,length(vPosition.xy)*.43);
     vec3 cyan=mix(vec3(.06,.36,.98),vec3(.1,.98,1.),1.-smoothstep(1.,3.8,length(vPosition)));
     if(uRing>2.5){
       float glow=max(0.,1.-2.*length(gl_PointCoord-.5));
       gl_FragColor=vec4(cyan+vec3(.45,.55,.55)*pulse,fade*glow*glow*(.038+.8*pulse));
     }else{
-      gl_FragColor=vec4(cyan+vec3(.65)*pulse,fade*(.29+.19*vUv.y+.45*pulse));
+      gl_FragColor=vec4(cyan+vec3(.65)*pulse,fade*(.20+.15*vUv.y+.45*pulse));
     }
     return;
   }
@@ -208,6 +226,24 @@ function ringGeometry() {
   return {vertices, triangles};
 }
 
+// Compressed distances in planet radii. Wind is fixed in the Sun-facing frame.
+function windGeometry(id){
+  const nose={mercury:1.28,venus:1.17,earth:1.5,mars:1.2,jupiter:1.68,saturn:1.62,uranus:1.46,neptune:1.42}[id];
+  const vertices=[],triangles=[];
+  for(let j=0;j<24;j++)for(const sign of [-1,1]){
+    const start=vertices.length/5,h=(j+.5)/24;
+    for(let i=0;i<=112;i++){
+      const t=i/112,x=-2.55+5.1*t;
+      const approach=Math.max(0,Math.min(1,(x+nose+.32)/(nose+.32)));
+      const curve=Math.sin(approach*Math.PI/2);
+      const y=h*1.68+(nose*.87-h*.96)*Math.sqrt(curve)+.09*Math.max(0,x);
+      vertices.push(x,sign*y,.16*Math.sin(j*2.4),t,(j*.618+sign*.17)%1);
+      if(i)triangles.push(start+i-1,start+i);
+    }
+  }
+  return {vertices,triangles};
+}
+
 function fieldGeometry(id,tilt,offset){
   const vertices=[],triangles=[];
   const a=tilt*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
@@ -232,9 +268,17 @@ function fieldGeometry(id,tilt,offset){
       return [r*.78*Math.sin(b),-r*.626,r*.78*Math.cos(b)];
     });
   }else{
-    for(let j=0;j<16;j++)for(const shell of [1.24,1.58,2.05,2.68,3.38,4.05])trace(t=>{
+    const shells={
+      mercury:[1.08,1.18,1.32,1.52],
+      earth:[1.14,1.28,1.48,1.76,2.1,2.55],
+      jupiter:[1.16,1.34,1.54,1.8,2.1,2.44,2.85],
+      saturn:[1.17,1.43,1.74,2.16,2.68,3.22],
+      uranus:[1.14,1.33,1.59,1.96,2.35],
+      neptune:[1.12,1.35,1.64,1.97,2.28]
+    };
+    for(let j=0;j<16;j++)for(const shell of shells[id])trace(t=>{
       const b=Math.PI*(.08+.84*t),r=shell*Math.sin(b)**2,l=j*Math.PI/8+shell*.21;
-      return [r*Math.sin(b)*Math.cos(l),r*Math.cos(b),r*Math.sin(b)*Math.sin(l)];
+      return [r*Math.sin(b)*Math.cos(l),r*Math.cos(b)*(id==='jupiter'?1-.26*(r-1)/r:1),r*Math.sin(b)*Math.sin(l)];
     });
   }
   return {vertices,triangles};
@@ -322,7 +366,7 @@ export function createPlanetRenderer(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
     gl.uniform3f(uniforms.uWind,0,0,view.field ? .14 : .32);
-    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='mars' ? .46 : body.id==='venus' ? .22 : .17) : body.id === 'saturn' ? .45 : .77) * view.zoom);
+    gl.uniform1f(uniforms.uScale, (view.field ? (body.id==='saturn' ? .27 : .43) : body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
     gl.uniform3f(uniforms.uLight, ...(view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
@@ -342,13 +386,13 @@ export function createPlanetRenderer(canvas) {
       gl.depthMask(true);
     }
     if(view.field){
-      if(!fields.has(body.id))fields.set(body.id,mesh(gl,fieldGeometry(body.id,view.field[0],view.field[1])));
+      if(!fields.has(body.id))fields.set(body.id,{field:mesh(gl,fieldGeometry(body.id,view.field[0],view.field[1])),wind:mesh(gl,windGeometry(body.id))});
       gl.uniform1f(uniforms.uRing,2);
       if(body.id==='venus')gl.uniform3f(uniforms.uAngles,0,0,0);
       else gl.uniform3f(uniforms.uAngles,view.yaw,view.pitch,planet.roll);
       gl.depthMask(false);
-      const bend=body.id==='venus'||body.id==='mars'?0:.7;
-      const field=fields.get(body.id);
+      const bend=body.id==='venus'||body.id==='mars'?0:body.id==='jupiter' ? .55:.42;
+      const {field,wind}=fields.get(body.id);
       gl.uniform1f(uniforms.uFlow,view.flow||0);
       gl.uniform3f(uniforms.uWind,bend,1,.14);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -356,6 +400,12 @@ export function createPlanetRenderer(canvas) {
       gl.uniform1f(uniforms.uRing,3);
       gl.uniform3f(uniforms.uWind,bend,Math.min(20,fit*.022),.14);
       gl.drawArrays(gl.POINTS,0,field.count);
+      gl.uniform3f(uniforms.uAngles,0,0,0);
+      gl.uniform3f(uniforms.uWind,0,Math.min(17,fit*.019),.14);
+      gl.uniform1f(uniforms.uRing,4);
+      drawMesh(wind,gl.LINES);
+      gl.uniform1f(uniforms.uRing,5);
+      gl.drawArrays(gl.POINTS,0,wind.count);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(true);
     }

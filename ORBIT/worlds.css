@@ -155,3 +155,7 @@
  .picture .field-toggle{top:16px;left:50%;translate:-50% 0;padding:11px 8px;font-size:12px}
  .picture.inspect:not(.located) .place-button:enabled{top:68px;left:50%;right:auto;translate:-50% 0}
 }
+
+.picture.inspect.magnetic .model canvas{transform:scale(1.5);mask-image:radial-gradient(circle closest-side,#000 78%,transparent 100%)}
+.picture.magnetic .place-card{z-index:5}
+.picture.magnetic .tools{z-index:4}

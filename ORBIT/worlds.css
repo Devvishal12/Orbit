@@ -116,3 +116,26 @@
  .picture.inspect:not(.located) .place-button{left:auto;right:3%;translate:none;max-width:70%;padding-inline:8px;white-space:normal}
  .picture .layer-toggle{padding-inline:9px}
 }
+
+.picture .moon-toggle{display:none;position:absolute;z-index:4;right:3%;top:16px;background:#0c1526ed;color:white;border:1px solid #ffffff45;padding:11px 16px}
+.picture.inspect:not(.located) .moon-toggle:not([hidden]):enabled{display:block}
+.picture.inspect.moons:not(.located) .place-button:enabled,.picture.inspect.moons:not(.located) .layer-toggle:enabled{display:none}
+.picture.inspect.moons .model{isolation:isolate}
+.picture.inspect.moons canvas{transform:scale(.54)}
+.picture.inspect.moons.located canvas,.moons.located .moon-track{opacity:0;pointer-events:none}
+.moon-track,.picture .moon-dot{position:absolute;top:50%;left:50%;aspect-ratio:1;border-radius:50%}
+.moon-track{transform:translate(-50%,-50%) scaleY(.38);border:1px solid #ffffff55;pointer-events:none;z-index:-2}
+.picture .moon-dot{width:10%;height:10%;padding:0;border:none;background:#848895 center/cover no-repeat;box-shadow:0 0 0 1px #ffffff50;cursor:pointer}
+.picture .moon-dot:disabled{pointer-events:none}
+.moon-menu:not([hidden]){display:flex;align-items:center;gap:6px;position:absolute;left:3%;top:16px;z-index:4}
+.moon-menu button{padding:10px;background:#101c30;color:white}
+.moon-menu button[aria-pressed=true],.picture .moon-toggle[aria-pressed=true]{color:#101827;background:#ffcf96}
+.moon-card p{white-space:pre-line}
+@media(prefers-reduced-motion:no-preference){
+ .picture.inspect.moons canvas,.picture .moon-dot{transition:opacity .25s,transform .55s ease}
+ .picture.moons:not(.located) .moon-dot{transition:opacity .2s}
+}
+@media(max-width:760px){
+ .picture.inspect:not(.located):has(.moon-toggle:not([hidden])) .place-button{top:66px;left:50%;right:auto;translate:-50% 0}
+ .moon-menu small,.moons.located .moon-menu:not([hidden]){display:none}
+}

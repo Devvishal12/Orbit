@@ -21,7 +21,8 @@ function paint(t){
 
   }
   if(view.cut!==goal||flight||(spin&&!touches.size))frame=requestAnimationFrame(paint);
-  if(hero.classList.contains('inspect')&&!cutting)projectFeature();
+  if(hero.classList.contains('inspect')&&!cutting&&!moons.length)projectFeature();
+  if(moons.length)orbitMoons(Math.min(60,t-last));
   last=t;
   renderer.draw(body,texture,view);
   fallback.hidden=true;
@@ -36,6 +37,11 @@ function reset(){
   refresh();
 }
 function zoom(factor){
+  if(focusMoon){
+    focusMoon.scale=Math.max(3,Math.min(9,focusMoon.scale*factor));
+    refresh();
+    return;
+  }
   flight=null;
   view.zoom=Math.min(3,Math.max(.65,view.zoom*factor));
   refresh();
@@ -174,7 +180,102 @@ function pickLayer(x,y){
   const r=Math.hypot(1.25*x,y);
   if(r<=1)chooseLayer(r>.88?0:r>.56?1:r>.26?2:3);
 }
+const satellites={
+  earth:[['Moon','PIA00302',3475,1.62,'−173 to 127','Known since antiquity',27.32]],
+  mars:[
+    ['Phobos','PIA10368',22.2,.0057,'−112 to −4','Asaph Hall · 1877',.319],
+    ['Deimos','PIA11826',12.4,.003,'~−40','Asaph Hall · 1877',1.263]
+  ],
+  jupiter:[
+    ['Io','PIA02308',3643,1.796,'~−143','Galileo Galilei · 1610',1.769],
+    ['Europa','PIA19048',3122,1.315,'~−160','Galileo Galilei · 1610',3.551]
+  ],
+  saturn:[
+    ['Enceladus','PIA17182',504,.113,'~−201','William Herschel · 1789',1.37],
+    ['Titan','PIA06230',5150,1.352,'~−179','Christiaan Huygens · 1655',15.945]
+  ],
+  uranus:[['Titania','PIA00036',1578,.379,'~−203','William Herschel · 1787',8.706]],
+  neptune:[['Triton','PIA00317',2707,.779,'~−235','William Lassell · 1846',-5.877]]
+};
+const moonToggle=node('button','Moons'),moonMenu=node('div',''),moonCard=node('aside','');
+moonToggle.className='moon-toggle';
+moonMenu.className='moon-menu';
+moonCard.className='place-card moon-card';
+moonMenu.hidden=moonCard.hidden=true;
+moonCard.innerHTML='<button class="dismiss" aria-label="Close moon details">×</button><small></small><h2></h2><p></p><p></p><a target="_blank" rel="noopener">NASA photo ↗</a>';
+hero.append(moonToggle,moonMenu,moonCard);
+let moons=[],focusMoon=null;
+function exitMoons(){
+  for(const m of moons){m.pin.remove();m.track.remove()}
+  moons=[];
+  focusMoon=null;
+  moonCard.hidden=moonMenu.hidden=true;
+  hero.classList.remove('moons','located');
+  moonToggle.setAttribute('aria-pressed','false');
+}
+function focusSatellite(m){
+  focusMoon=m;
+  if(m)m.scale=6.5;
+  hero.classList.toggle('located',!!m);
+  moonCard.hidden=!m;
+  for(const item of moons){
+    item.button.setAttribute('aria-pressed',String(item===m));
+    item.pin.disabled=!!m&&item!==m;
+  }
+  if(m){
+    const [name,id,size,g,temp,discovery,days]=m.data;
+    moonCard.querySelector('small').textContent=body.name+' / '+(days<0?'Retrograde':'Prograde')+' orbit';
+    moonCard.querySelector('h2').textContent=name;
+    moonCard.querySelector('p').textContent='Mean diameter · '+size+' km\nGravity · '+g+' m/s²\nSurface · '+temp+' °C\nOrbit · '+Math.abs(days)+' Earth days';
+    moonCard.querySelectorAll('p')[1].textContent=discovery;
+    moonCard.querySelector('a').href='https://images.nasa.gov/details/'+id;
+    moonCard.scrollTop=0;
+    moonCard.querySelector('button').focus({preventScroll:true});
+  }else moonToggle.focus({preventScroll:true});
+  refresh();
+}
+moonCard.querySelector('button').onclick=()=>focusSatellite(null);
+moonToggle.onclick=()=>{
+  if(moons.length){exitMoons();refresh();return}
+  if(!texture)return;
+  flight=null;
+  pin.hidden=true;
+  hero.classList.add('moons');
+  moonToggle.setAttribute('aria-pressed','true');
+  moonMenu.hidden=false;
+  moonMenu.replaceChildren(node('small','Illustrative orbits'));
+  moons=satellites[body.id].map((data,i)=>{
+    const track=node('span',''),button=node('button',data[0]),dot=node('button','');
+    const radius=.35+i*.095;
+    track.className='moon-track';
+    track.style.width=radius*200+'%';
+    dot.className='moon-dot';
+    dot.setAttribute('aria-label',data[0]);
+    dot.style.backgroundImage='url(https://images-assets.nasa.gov/image/'+data[1]+'/'+data[1]+'~small.jpg)';
+    const item={data,track,button,pin:dot,radius,angle:.32+i*Math.PI};
+    button.onclick=dot.onclick=()=>focusSatellite(item===focusMoon?null:item);
+    model.append(track,dot);
+    moonMenu.append(button);
+    return item;
+  });
+  refresh();
+};
+function orbitMoons(dt){
+  for(const m of moons){
+    const period=m.data[6];
+    if(spin&&!motion.matches&&!focusMoon&&!touches.size)
+      m.angle+=Math.sign(period)*dt*.00042/Math.pow(Math.abs(period),.25);
+    const z=-Math.sin(m.angle);
+    const x=Math.cos(m.angle)*m.radius,y=z*m.radius*.38;
+    const active=focusMoon===m;
+    m.pin.style.zIndex=active||z>0?2:-1;
+    m.pin.style.transform=active?'translate(-50%,-50%) scale('+m.scale+')':
+      'translate(-50%,-50%) translate('+x*1000+'%,'+y*1000+'%) scale('+(1+z*.15)+')';
+    m.pin.style.opacity=focusMoon&&!active?'0':'1';
+  }
+}
 function clearPlace(){
+  exitMoons();
   cutting=false;
   panel.hidden=true;
   if(view)view.cut=0;
@@ -244,6 +345,7 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{
   if(tap&&tap.pointerId===e.pointerId&&hero.classList.contains('inspect')){
     const r=canvas.getBoundingClientRect();
+    if(moons.length){tap=null;return}
     if(cutting){
       const radius=r.width*view.zoom*(body.id==='saturn' ? .45 : .77)/2;
       tap=null;
@@ -293,7 +395,7 @@ hero.addEventListener('touchend',e=>{
 },{passive:true});
 document.addEventListener('keydown',e=>{
   if(hero.classList.contains('inspect')){
-    if(e.key==='Escape'){if(cutting)closeLayers();else if(previousView)dismiss();else inspect(false)}
+    if(e.key==='Escape'){if(focusMoon)focusSatellite(null);else if(moons.length)moonToggle.click();else if(cutting)closeLayers();else if(previousView)dismiss();else inspect(false)}
   }else if(hero.getBoundingClientRect().bottom>0&&!e.altKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
     change(e.key==='ArrowRight'?1:-1);
   }
@@ -308,7 +410,8 @@ async function select(){
   pin.title=landmarks[id][0];
   pin.setAttribute('aria-label','Locate '+pin.title);
   placeButton.textContent='Locate · '+landmarks[id][0];
-  layers.disabled=placeButton.disabled=true;
+  moonToggle.hidden=!satellites[id];
+  moonToggle.disabled=layers.disabled=placeButton.disabled=true;
   hero.style.setProperty('--sky-color',({mercury:'transparent',venus:'#ffd994',earth:'#50baff',mars:'#ed9564',jupiter:'#f9d4ad',saturn:'#eedbad',uranus:'#99faff',neptune:'#698cff'})[id]);
   hero.style.setProperty('--air-width',id==='saturn'?'48.6%':'83.16%');
   $('#line').textContent=body.line;
@@ -350,7 +453,7 @@ async function select(){
   try{
     const loaded=await renderer.load(id);
     if(body.id!==id)return;
-    texture=loaded;layers.disabled=placeButton.disabled=false;refresh();
+    texture=loaded;moonToggle.disabled=layers.disabled=placeButton.disabled=false;refresh();
     canvas.style.opacity=1;
     $('.tools').hidden=!hero.classList.contains('inspect');
     $('#hint').textContent='Drag to rotate · Pinch to zoom · Illustrative spin';

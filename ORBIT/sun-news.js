@@ -3,7 +3,7 @@ const statusLine=document.getElementById('news-status');
 const more=document.getElementById('more-news');
 const format=new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
 const interval=10*60*1000;
-let stories=[],expanded=false,busy=false,lastCheck=0;
+let stories=[],expanded=false,busy=false,nextCheck=0,timer;
 
 function card(story){
   const article=document.createElement('article');
@@ -32,7 +32,14 @@ function render(){
 }
 more.onclick=()=>{expanded=!expanded;render()};
 async function refreshNews(){
-  if(document.hidden||busy||Date.now()-lastCheck<interval)return;
+  clearTimeout(timer);
+  if(document.hidden||busy)return;
+  const delay=nextCheck-Date.now();
+  if(delay>0){
+    timer=setTimeout(refreshNews,delay);
+    return;
+  }
+  nextCheck=Date.now()+interval;
   busy=true;
   try{
     const response=await fetch('/api/sun-news',{signal:AbortSignal.timeout(12000)});
@@ -43,12 +50,16 @@ async function refreshNews(){
       stories=articles;
       render();
     }
-    lastCheck=Date.now();
+
     statusLine.textContent='Checked '+format.format(checked)+' IST · Updates every 10 minutes'+(partial?' · Some sources unavailable':'');
   }catch{
+    nextCheck=Date.now()+60000;
     statusLine.textContent=stories.length?'Update delayed · Showing previous stories':'News temporarily unavailable. Visit the sources below.';
-  }finally{busy=false}
+  }finally{
+    busy=false;
+    if(!document.hidden)timer=setTimeout(refreshNews,Math.max(0,nextCheck-Date.now()));
+  }
 }
 refreshNews();
 document.addEventListener('visibilitychange',refreshNews);
-setInterval(refreshNews,interval);
+

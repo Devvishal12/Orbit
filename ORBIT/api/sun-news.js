@@ -24,7 +24,7 @@ async function readFeed([source,url]){
     const title=field('title'),link=field('link'),published=Date.parse(field('pubDate'));
     if(!title||!link.startsWith(new URL(url).origin+'/')||!Number.isFinite(published)||published>Date.now())continue;
     const text=field('description');
-    if(source==='ScienceDaily'&&!solar.test(title+' '+text.slice(0,180)))continue;
+    if(source==='ScienceDaily'&&!solar.test(title))continue;
     const summary=text.length>165?text.slice(0,165).replace(/\s+\S*$/,'')+'…':text;
     articles.push({source,title,link,published,summary});
   }

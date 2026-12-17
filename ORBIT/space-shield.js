@@ -12,7 +12,23 @@ sun.position.set(-5,2,2);
 root.add(sun,new T.AmbientLight(0x97beff,.55));
 const earth=new T.Mesh(new T.SphereGeometry(1,48,48),new T.MeshPhongMaterial({color:0x346eaf,shininess:9}));
 root.add(earth);
-earth.rotation.z=.409;
+// Orient the Earth texture with the subsolar longitude facing the incoming wind.
+let solarMinute=-1;
+function solarOrientation(){
+ const minute=Math.floor(Date.now()/60000);
+ if(minute===solarMinute)return;
+ solarMinute=minute;
+ const days=minute/1440-10957.5;
+ const rad=Math.PI/180;
+ const anomaly=(357.529+.98560028*days)*rad;
+ const longitude=(280.459+.98564736*days+1.915*Math.sin(anomaly)+.020*Math.sin(2*anomaly))*rad;
+ const tilt=(23.439-.00000036*days)*rad;
+ const declination=Math.asin(Math.sin(tilt)*Math.sin(longitude));
+ const ascension=Math.atan2(Math.cos(tilt)*Math.sin(longitude),Math.cos(longitude));
+ const sidereal=(280.46061837+360.98564736629*days)*rad;
+ earth.rotation.y=Math.PI-ascension+sidereal;
+ sun.position.set(-Math.cos(declination),Math.sin(declination),0);
+}
 const line=new T.LineBasicMaterial({color:0x63ecff,transparent:true,opacity:.33,depthWrite:false,blending:T.AdditiveBlending});
 // Dipole loops stretched downstream for a schematic magnetotail.
 for(let j=0;j<12;j++){
@@ -40,7 +56,7 @@ function draw(){
  field.scale.x=1-level*.075;
  field.scale.y=1-level*.04;
  line.color.setHSL(.52-level*.046,.95,.69);
- earth.rotation.y=time*.045;
+ solarOrientation();
  for(let i=0;i<count;i++){
   const [phase,a,d]=seeds[i];
   const x=(phase+time*(1.55+level*.38))%20-10;

@@ -148,3 +148,10 @@
 .picture .planet-arrow:is(:hover,:focus-visible){color:#ffcf96;border-color:currentColor}
 .picture .departing-planet{position:absolute;object-fit:contain;pointer-events:none}
 @media(max-width:760px){.picture:not(.inspect) .planet-arrow{top:60%}}
+
+.picture .field-toggle{display:none;position:absolute;top:68px;left:3%;z-index:4;background:#0c1526ed;color:white;border:1px solid #ffffff45;padding:10px 14px}
+.picture.inspect:not(.located):not(.moons) .field-toggle:enabled{display:block}
+@media(max-width:760px){
+ .picture .field-toggle{top:16px;left:50%;translate:-50% 0;padding:11px 8px;font-size:12px}
+ .picture.inspect:not(.located) .place-button:enabled{top:68px;left:50%;right:auto;translate:-50% 0}
+}

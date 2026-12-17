@@ -37,7 +37,7 @@ function paint(t){
   }
   const sliding=slide?.playState==='running'&&!inspectMode;
   if(view.cut!==goal||flight||(spin&&!touches.size&&!sliding))refresh();
-  if(inspectMode&&!cutting&&!moons.length)projectFeature();
+  if(inspectMode&&!view.field&&!cutting&&!moons.length)projectFeature();
   if(moons.length)orbitMoons(Math.min(60,t-last));
   last=t;
   renderer.draw(body,texture,view);
@@ -298,7 +298,52 @@ function orbitMoons(dt){
     m.pin.style.opacity=focusMoon&&!active?'0':'1';
   }
 }
+const fields={
+  mercury:[0,.2,'Offset dipole','Mercury’s weak field is nearly aligned with its spin axis and shifted toward the north pole.'],
+  venus:[0,0,'Induced field','Solar wind drapes magnetic field lines around the ionosphere. Venus has no known global internal dipole. The Sun is to the left.'],
+  earth:[10,0,'Tilted dipole · ~10°','Moving liquid iron in Earth’s outer core sustains a magnetic field. The magnetic poles drift over time.'],
+  mars:[0,0,'Crustal magnetism','Mars has no global dipole today. These small loops illustrate magnetized ancient rocks in the southern hemisphere, not exact locations.'],
+  jupiter:[10,0,'Strong dipole · ~10°','Conducting metallic hydrogen drives a powerful field. Its complex polar structure is simplified here.'],
+  saturn:[0,0,'Nearly aligned dipole','Saturn’s magnetic axis almost coincides with its rotation axis. The field originates deep inside the planet.'],
+  uranus:[59,.3,'Offset dipole · ~59°','A large tilt and an off-center field make the magnetosphere change orientation dramatically as Uranus rotates.'],
+  neptune:[47,.5,'Offset dipole · ~47°','Neptune’s magnetic axis is tilted and displaced from its center. The real field also has strong non-dipole components.']
+};
+const fieldButton=node('button','Magnetic Field'),fieldCard=node('aside','');
+fieldButton.className='field-toggle';
+fieldCard.className='place-card';
+fieldCard.hidden=true;
+fieldCard.innerHTML='<button class="dismiss" aria-label="Close magnetic field">×</button><small></small><h2></h2><p></p><small>Illustration · Size and strength not to scale</small><a target="_blank" rel="noopener">NASA ↗</a>';
+hero.append(fieldButton,fieldCard);
+let fieldZoom;
+function closeField(){
+  view.field=null;
+  view.zoom=fieldZoom;
+  fieldCard.hidden=true;
+  hero.classList.remove('located');
+  fieldButton.focus({preventScroll:true});
+  refresh();
+}
+fieldCard.querySelector('button').onclick=closeField;
+fieldButton.onclick=()=>{
+  if(!texture)return;
+  flight=null;
+  fieldZoom=view.zoom;
+  view.zoom=1;
+  view.field=fields[body.id];
+  const [,,title,detail]=view.field;
+  fieldCard.querySelector('small').textContent=body.name+' / Magnetic field';
+  fieldCard.querySelector('h2').textContent=title;
+  fieldCard.querySelector('p').textContent=detail;
+  fieldCard.querySelector('a').href='https://science.nasa.gov/'+body.id+'/facts/#magnetosphere';
+  hero.classList.add('located');
+  pin.hidden=true;
+  fieldCard.hidden=false;
+  fieldCard.scrollTop=0;
+  fieldCard.querySelector('button').focus({preventScroll:true});
+  refresh();
+};
 function clearPlace(){
+  fieldCard.hidden=true;
   exitMoons();
   cutting=false;
   panel.hidden=true;
@@ -367,7 +412,7 @@ placeButton.onclick=pin.onclick=card.querySelector('.recenter').onclick=locate;
 canvas.addEventListener('pointerup',e=>{
   if(tap&&tap.pointerId===e.pointerId&&hero.classList.contains('inspect')){
     const r=canvas.getBoundingClientRect();
-    if(moons.length){tap=null;return}
+    if(view.field||moons.length){tap=null;return}
     if(cutting){
       const radius=r.width*view.zoom*(body.id==='saturn' ? .45 : .77)/2;
       tap=null;
@@ -427,7 +472,7 @@ hero.addEventListener('touchend',e=>{
 },{passive:true});
 document.addEventListener('keydown',e=>{
   if(hero.classList.contains('inspect')){
-    if(e.key==='Escape'){if(focusMoon)focusSatellite(null);else if(moons.length)moonToggle.click();else if(cutting)closeLayers();else if(previousView)dismiss();else inspect(false)}
+    if(e.key==='Escape'){if(view.field)closeField();else if(focusMoon)focusSatellite(null);else if(moons.length)moonToggle.click();else if(cutting)closeLayers();else if(previousView)dismiss();else inspect(false)}
   }else if(hero.getBoundingClientRect().bottom>0&&!e.altKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
     change(e.key==='ArrowRight'?1:-1);
   }
@@ -486,7 +531,7 @@ async function select(){
   pin.setAttribute('aria-label','Locate '+pin.title);
   placeButton.textContent='Locate · '+landmarks[id][0];
   moonToggle.hidden=!satellites[id];
-  moonToggle.disabled=layers.disabled=placeButton.disabled=true;
+  fieldButton.disabled=moonToggle.disabled=layers.disabled=placeButton.disabled=true;
   hero.style.setProperty('--sky-color',({mercury:'transparent',venus:'#ffd994',earth:'#50baff',mars:'#ed9564',jupiter:'#f9d4ad',saturn:'#eedbad',uranus:'#99faff',neptune:'#698cff'})[id]);
   hero.style.setProperty('--air-width',id==='saturn'?'48.6%':'83.16%');
   $('#line').textContent=body.line;
@@ -538,7 +583,7 @@ async function select(){
     const loaded=await ready;
     if(!loaded)throw new Error('Texture unavailable');
     if(body.id!==id)return;
-    texture=loaded;moonToggle.disabled=layers.disabled=placeButton.disabled=false;refresh();
+    texture=loaded;fieldButton.disabled=moonToggle.disabled=layers.disabled=placeButton.disabled=false;refresh();
     canvas.style.opacity=1;
     $('.tools').hidden=!hero.classList.contains('inspect');
     $('#hint').textContent='Drag to rotate · Pinch to zoom · Illustrative spin';

@@ -46,6 +46,11 @@ varying vec3 vPosition;
 void main() {
   vec3 light = normalize(uLight);
 
+  if (uRing > 1.5) {
+    vec3 color=mix(vec3(.24,.82,1.),vec3(1.,.58,.26),smoothstep(.28,.72,vUv.x));
+    gl_FragColor=vec4(color,.68+.17*vPosition.z);
+    return;
+  }
   if (uRing > .5) {
     float r = vUv.x;
     float bands = .64 + .14*sin(r*119.) + .08*cos(r*247.) + .04*sin(r*390.);
@@ -187,6 +192,38 @@ function ringGeometry() {
   return {vertices, triangles};
 }
 
+function fieldGeometry(id,tilt,offset){
+  const vertices=[],triangles=[];
+  const a=tilt*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  function trace(point){
+    const start=vertices.length/5;
+    for(let i=0;i<=96;i++){
+      const t=i/96;
+      const [x,y,z]=point(t);
+      vertices.push(x*c+y*s,y*c-x*s+offset,z,t,0);
+      if(i)triangles.push(start+i-1,start+i);
+    }
+  }
+  if(id==='venus'){
+    // Solar wind arrives from the left. Field lines drape around the ionosphere.
+    for(let j=0;j<=6;j++)for(const sign of [-1,1])trace(t=>{
+      const x=3.55*t-1.45;
+      return [x,sign*(.22+.12*j+.91*Math.exp(-1.45*x*x)),(j-3)*.08];
+    });
+  }else if(id==='mars'){
+    for(const lon of [-2.2,-1.8,-.5,.3,1.6,2.6])for(const height of [.09,.17,.27])trace(t=>{
+      const b=lon+(2*t-1)*height,r=.99+height*Math.sin(Math.PI*t);
+      return [r*.78*Math.sin(b),-r*.626,r*.78*Math.cos(b)];
+    });
+  }else{
+    for(let j=0;j<10;j++)for(const shell of [1.22,1.57,2.03])trace(t=>{
+      const b=Math.PI*(.12+.76*t),r=shell*Math.sin(b)**2,l=j*Math.PI/5;
+      return [r*Math.sin(b)*Math.cos(l),r*Math.cos(b),r*Math.sin(b)*Math.sin(l)];
+    });
+  }
+  return {vertices,triangles};
+}
+
 function mesh(gl, geometry) {
   const vertices = gl.createBuffer();
   const triangles = gl.createBuffer();
@@ -212,6 +249,7 @@ export function createPlanetRenderer(canvas) {
   const uv = gl.getAttribLocation(program, 'aUv');
   const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
   const filtering = anisotropy && Math.min(4, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+  const fields = new Map();
   const textures = new Map();
   gl.enableVertexAttribArray(position);
   gl.enableVertexAttribArray(uv);
@@ -250,12 +288,12 @@ export function createPlanetRenderer(canvas) {
     return textures.get(id);
   }
 
-  function drawMesh(object) {
+  function drawMesh(object,mode=gl.TRIANGLES) {
     gl.bindBuffer(gl.ARRAY_BUFFER, object.vertices);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, object.triangles);
     gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 20, 0);
     gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 20, 12);
-    gl.drawElements(gl.TRIANGLES, object.length, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(mode, object.length, gl.UNSIGNED_SHORT, 0);
   }
 
   function draw(body, texture, view) {
@@ -267,7 +305,7 @@ export function createPlanetRenderer(canvas) {
     gl.viewport(0, 0, width, height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform2f(uniforms.uAspect, fit / width, fit / height);
-    gl.uniform1f(uniforms.uScale, (body.id === 'saturn' ? .45 : .77) * view.zoom);
+    gl.uniform1f(uniforms.uScale, (view.field ? .39 : body.id === 'saturn' ? .45 : .77) * view.zoom);
     gl.uniform3f(uniforms.uTint, ...tint);
     gl.uniform3f(uniforms.uLight, ...(view.light || [-.7,.5,.65]));
     gl.uniform3f(uniforms.uCut, view.cut || 0, view.layer || 0, view.family || 0);
@@ -284,6 +322,15 @@ export function createPlanetRenderer(canvas) {
       gl.uniform3f(uniforms.uAngles, 0, view.pitch, planet.roll);
       gl.depthMask(false);
       drawMesh(rings);
+      gl.depthMask(true);
+    }
+    if(view.field){
+      if(!fields.has(body.id))fields.set(body.id,mesh(gl,fieldGeometry(body.id,view.field[0],view.field[1])));
+      gl.uniform1f(uniforms.uRing,2);
+      if(body.id==='venus')gl.uniform3f(uniforms.uAngles,0,0,0);
+      else gl.uniform3f(uniforms.uAngles,view.yaw,view.pitch,planet.roll);
+      gl.depthMask(false);
+      drawMesh(fields.get(body.id),gl.LINES);
       gl.depthMask(true);
     }
   }

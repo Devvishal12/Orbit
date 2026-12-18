@@ -71,6 +71,11 @@ export function encounter(a,b,ma,mb,speed,offset){
  const unbound=energy>1e-10;
  const flyby=hit?null:{
   eccentricity:ecc,closestTime:samples.time/2,
+  // u and v are GM in km³/s². Convert acceleration to SI before F = ma.
+  pull(distance){
+   const a=1000*v/distance**2,b=1000*u/distance**2;
+   return {a,b,force:u/6.67430e-20*a,relative:(initial/distance)**2};
+  },
   excess:unbound?Math.sqrt(2*energy):null,
   turn:unbound?360/Math.PI*Math.asin(Math.min(1,1/ecc)):null
  };
@@ -130,6 +135,16 @@ function markup(collision){
  <div class="line playback"><button class="run" id="${id}-run"></button><button id="${id}-reset">${t('Reset','रीसेट')}</button>
  <select id="${id}-rate" aria-label="${t('Playback speed','प्लेबैक गति')}"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
  ${collision?`<label>${t('After contact','टक्कर के बाद')}<select id="collision-mode"><option value="physics">${t('Stop at calculated contact','पहले संपर्क तक गणना')}</option><option value="film">${t('Continue with illustration','सांकेतिक दृश्य भी देखें')}</option></select></label><button id="collision-contact">${t('Jump to impact','टक्कर पर जाएँ')}</button>`:''}
+ ${collision?`<div id="collision-gravity" hidden>
+ <div class="line"><b>${t('Mutual gravity','आपसी गुरुत्वाकर्षण')}</b><button type="button" id="collision-vectors" aria-pressed="true">${t('Force arrows','बल के तीर')}</button></div>
+ <div class="readings">
+ <div><span id="collision-nameA"></span><strong id="collision-accA"></strong></div>
+ <div><span id="collision-nameB"></span><strong id="collision-accB"></strong></div>
+ <div>${t('Force on each world','प्रत्येक पर बल')}<strong id="collision-force"></strong></div>
+ <div>${t('Pull vs start','शुरुआत की तुलना में बल')}<strong id="collision-factor"></strong></div>
+ </div>
+ <p>${t('Equal forces, opposite directions. The lighter body accelerates more. Arrow length is illustrative. Halving the centre distance quadruples the pull.','बल बराबर और विपरीत हैं। हल्के पिंड का त्वरण अधिक होता है। तीरों की लंबाई सांकेतिक है। केंद्रों की दूरी आधी होने पर बल चार गुना होता है।')}</p>
+ </div>`:''}
  <p id="${id}-insight"></p></div>
  <div><div class="line">${select('a',t('World A','ग्रह A'),0)}${select('b',t('World B','ग्रह B'),collision?5:1)}</div>
  <div class="line presets">${presets.map((name,i)=>`<button data-case="${i}">${name}</button>`).join('')}</div>
@@ -224,6 +239,11 @@ function mount(root,collision,prev){
   contact=illustrate ? .55 : 1;
   q('mode').disabled=!hit;
   checkpoint=hit?contact:.5;
+  q('gravity').hidden=hit;
+  const vectors=q('vectors'),accA=q('accA'),accB=q('accB'),force=q('force'),factor=q('factor');
+  const accel=value=>Number(value.toPrecision(4))+' m/s²';
+  q('nameA').textContent='A · '+t(...worlds[a])+t(' acceleration',' का त्वरण');
+  q('nameB').textContent='B · '+t(...worlds[b])+t(' acceleration',' का त्वरण');
   q('mode').parentElement.hidden=!hit;
   q('contact').textContent=!hit?t('Closest approach','निकटतम बिंदु'):illustrate?t('Jump to impact','टक्कर पर जाएँ'):t('Show contact','संपर्क देखें');
   out('ma',unit(val('ma'))+'×');out('mb',unit(val('mb'))+'×');
@@ -313,6 +333,10 @@ function mount(root,collision,prev){
    }
    const {x,y,index:lo,speed:currentSpeed}=m.state(elapsed);
    if(!hit){
+    const pull=m.flyby.pull(Math.hypot(x,y));
+    accA.textContent=accel(pull.a);accB.textContent=accel(pull.b);
+    force.textContent=pull.force.toExponential(3)+' N';
+    factor.textContent=pull.relative.toFixed(2)+'×';
     const closest=path[360];
     c.save();c.setLineDash([6,6]);c.strokeStyle='#ffdc90';c.lineWidth=2;c.beginPath();
     for(const [i,k] of factors.entries()){
@@ -334,6 +358,21 @@ function mount(root,collision,prev){
     planet(i,cx+k*x*scale,cy-k*y*scale,radii[i]*scale);
    });
    c.fillStyle='#ffffffaa';c.fillRect(cx-9,cy-1,18,2);c.fillRect(cx-1,cy-9,2,18);
+   if(!hit&&vectors.getAttribute('aria-pressed')==='true'){
+    const d=Math.hypot(x,y);
+    const length=Math.min(d*scale*.4,23+46*m.peri/d);
+    c.save();c.translate(cx,cy);c.rotate(Math.atan2(-y,x));
+    c.lineJoin='round';c.lineCap='round';
+    factors.forEach((k,i)=>{
+     c.save();c.translate(k*d*scale,0);
+     if(i)c.rotate(Math.PI);
+     c.beginPath();c.moveTo(0,0);c.lineTo(length,0);
+     c.moveTo(length-10,-8);c.lineTo(length,0);c.lineTo(length-10,8);
+     c.lineWidth=9;c.strokeStyle='#07101ebf';c.stroke();
+     c.lineWidth=4;c.strokeStyle=colors[i];c.stroke();c.restore();
+    });
+    c.restore();
+   }
    label(480,526,t('Gap ','अंतर ')+unit(Math.max(0,Math.hypot(x,y)-ra-rb))+' km · '+unit(currentSpeed)+' km/s');
   };
  }
@@ -375,6 +414,11 @@ function mount(root,collision,prev){
   const at=fraction/contact;
   update();
   fraction=Math.min(1,at)*contact;progress.value=1000*fraction;pause();draw();
+ };
+ if(collision)q('vectors').onclick=()=>{
+  const button=q('vectors');
+  button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');
+  draw();
  };
  if(collision)q('contact').onclick=()=>{
   fraction=checkpoint;progress.value=checkpoint*1000;pause();draw();

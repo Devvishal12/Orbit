@@ -1,3 +1,4 @@
+import {pairFilm,pairScenario} from './lab-pair.js';
 import {body,giantFilm} from './lab-giants.js';
 import {impactFilm} from './lab-impact.js';
 import {worlds} from './lab-orbit.js';
@@ -44,7 +45,7 @@ export function encounter(a,b,ma,mb,speed,offset){
   vx-=k2*x;vy-=k2*y;
   path.push({x,y,time});
  }
- return {giant,peri,incidence:angular/(R*peak),ra,rb,share,hit,peak,escape,joules,gap:closest-R,path,time,bound:energy<0};
+ return {pair:first.giant&&second.giant,giant,peri,incidence:angular/(R*peak),ra,rb,share,hit,peak,escape,joules,gap:closest-R,path,time,bound:energy<0};
 }
 
 const css=`
@@ -84,7 +85,7 @@ function markup(collision){
  const presets=collision?t(['Head-on','Grazing','Flyby'],['सीधी','किनारे पर','पास से']):t(['Earth / Moon','Mars / Jupiter','Same world'],['पृथ्वी / चंद्रमा','मंगल / बृहस्पति','एक ही ग्रह']);
  return `<section class="lab-panel atlas-surface" id="${id}-lab">
  <span class="kicker">${collision?'02 / TWO-BODY':'01 / FREE FALL'}</span><h3>${title}</h3>
- ${collision?`<div class="line presets"><button id="collision-jovian">${t('Earth → Jupiter','पृथ्वी → बृहस्पति')}</button><button id="collision-rocky">${t('Earth + Mars','पृथ्वी + मंगल')}</button></div>`:''}
+ ${collision?`<div class="line presets"><button id="collision-pair">${t("Jupiter + Saturn","बृहस्पति + शनि")}</button><button id="collision-jovian">${t('Earth → Jupiter','पृथ्वी → बृहस्पति')}</button><button id="collision-rocky">${t('Earth + Mars','पृथ्वी + मंगल')}</button></div>`:''}
  <div class="layout"><div>
  <canvas width="960" height="560" role="img" aria-label="${title}"></canvas>
  ${slider('progress',collision?t('Replay','रीप्ले'):t('Simulated time','सिमुलेशन का समय'),0,1000,1,0)}
@@ -99,6 +100,7 @@ function markup(collision){
  ${collision?`<details><summary>${t('Data & evidence','आँकड़े और वैज्ञानिक स्रोत')}</summary>
  <p>${t('Mean radii and masses are stored from NASA/JPL tables. A multiplier of 1× uses the reference values. The Moon uses lunar GM. Giant planets have no solid landing surface at the displayed radius.','औसत त्रिज्या और द्रव्यमान NASA/JPL के प्रकाशित आँकड़े हैं। 1× पर मूल मान हैं। चंद्रमा के लिए चंद्र GM लिया गया है। विशाल ग्रहों में दिखाई गई त्रिज्या पर ठोस सतह नहीं है।')}</p>
  <p><a class="source-link" href="https://ssd.jpl.nasa.gov/planets/phys_par.html">JPL · Planet data ↗</a> · <a class="source-link" href="https://ssd.jpl.nasa.gov/astro_par.html">JPL · GM ↗</a> · <a class="source-link" href="https://science.nasa.gov/jupiter/facts/">NASA · Jupiter ↗</a> · <a class="source-link" href="https://www.esa.int/Science_Exploration/Space_Science/Juice/Juice_factsheet">ESA · Juice ↗</a></p>
+ <p>${t('Li et al. simulated near-parabolic encounters between planets of one and two Jupiter masses. Direct collisions merged rapidly in those runs. We use binding energy and the unperturbed closest distance to choose an illustration. Neither the final radius nor gas loss is a quantitative prediction for Jupiter and Saturn or ice giants.','Li और सहयोगियों ने बृहस्पति के एक और दो गुना द्रव्यमान वाले ग्रहों की लगभग परवलयाकार मुलाकातों में सीधी टक्कर पर तेज़ विलय पाया। यहाँ ऊर्जा और अनुमानित न्यूनतम दूरी से दृश्य चुना जाता है। अंतिम आकार और गैस की हानि सांकेतिक हैं।')} <a class="source-link" href="https://doi.org/10.1093/mnras/staa3779">Li et al. · MNRAS ↗</a></p>
  <p>${t('The animation is conceptual. The paper below models an impact on young Jupiter, a different scenario from Earth striking Jupiter today.','दृश्य सांकेतिक है। नीचे का शोध शुरुआती बृहस्पति पर टक्कर का मॉडल है। आज की पृथ्वी और बृहस्पति की टक्कर की परिस्थितियाँ अलग हैं।')} <a class="source-link" href="https://www.nature.com/articles/s41586-019-1470-2">Liu et al. · Nature (2019) ↗</a></p></details>`:''}
  <details><summary>${t('Experiment guide & assumptions','प्रयोग की जानकारी और मान्यताएँ')}</summary><p>${collision?
  t('Mass multipliers preserve density. The centres start six combined radii apart. Offset is the unbent path’s miss distance in combined radii. Mutual gravity bends both paths around their shared centre of mass. A bound pair may return. The calculated path ends at first contact or when the initial separation is regained. After contact, the replay shows a possible outcome with a changing camera scale. Energy is relative kinetic energy at contact, not an explosion yield. Actual outcomes depend on composition, speed and angle. The animation does not predict the final body or elapsed time.','द्रव्यमान बदलने पर घनत्व स्थिर रहता है। शुरुआती दूरी दोनों त्रिज्याओं के योग की छह गुना है। विचलन इसी योग की इकाइयों में बिना गुरुत्व के मार्ग की न्यूनतम दूरी है। दोनों ग्रह साझा द्रव्यमान केंद्र के चारों ओर मुड़ते हैं। बंधे हुए ग्रह वापस आ सकते हैं। गणना पहले संपर्क या शुरुआती दूरी पर रुकती है। इसके बाद कैमरा पास आता है और एक संभावित परिणाम दिखाता है। ऊर्जा संपर्क पर सापेक्ष गतिज ऊर्जा है। वास्तविक परिणाम संरचना, गति और कोण पर निर्भर है।'):
@@ -192,12 +194,17 @@ function mount(root,collision,prev){
   });
   const scale=Math.min(868/(right-left),360/(bottom-top));
   const cx=480-(left+right)*scale/2,cy=276-(top+bottom)*scale/2;
-  const film=hit?(m.giant?giantFilm:impactFilm)(c,m,scale,cx,cy,planet):null;
+  const scenario=hit&&m.pair?pairScenario(m):null;
+  const renderer=scenario?pairFilm:m.giant?giantFilm:impactFilm;
+  const film=hit?renderer(c,m,scale,cx,cy,planet,scenario):null;
   if(hit)q('insight').textContent=t('After contact, watch an illustrative merger. Real collisions can also scatter material or leave two survivors.','टक्कर के बाद विलय का एक सांकेतिक दृश्य देखें। वास्तविक टक्कर में मलबा बिखर सकता है या दोनों ग्रह अलग रह सकते हैं।');
   const ratio=Math.max(share,1-share)/Math.min(share,1-share);
   const larger=t(...worlds[ra>=rb?a:b]),smaller=t(...worlds[ra>=rb?b:a]);
   const skim=m.peri>Math.max(ra,rb);
-  if(m.giant&&hit){
+  if(scenario){
+   q('status').textContent=scenario.title;
+   q('insight').textContent=scenario.note;
+  }else if(m.giant&&hit){
    q('status').textContent=skim?t('Grazing atmospheric encounter','वायुमंडल के किनारे से टक्कर'):t('Atmospheric entry','वायुमंडल में प्रवेश');
    q('insight').textContent=skim?t('The outer layers overlap. Drag and mass loss determine whether the bodies separate.','बाहरी परतों का संपर्क होता है। आगे का रास्ता घर्षण और पदार्थ की हानि पर निर्भर है।'):
     ratio>10&&!body(worlds[ra<rb?a:b][0],1).giant?
@@ -207,13 +214,14 @@ function mount(root,collision,prev){
   const extra=(key,value)=>{const row=document.createElement('div'),num=document.createElement('strong');num.textContent=value;row.append(key,num);q('stats').append(row)};
   extra(t('Mass ratio · heavier / lighter','द्रव्यमान अनुपात · भारी / हल्का'),unit(ratio)+' : 1');
   extra(t('Mean radii · A / B','औसत त्रिज्या · A / B'),unit(Math.round(ra))+' / '+unit(Math.round(rb))+' km');
+  if(scenario)extra(t('Contact / escape speed','संपर्क / पलायन गति'),scenario.ratio.toFixed(3)+'×');
   if(hit)extra(t('Angle from head-on','सीधी टक्कर से कोण'),unit(Math.asin(Math.min(1,m.incidence))*180/Math.PI)+'°');
   return elapsed=>{
    if(hit&&fraction>=contact){
     const u=(fraction-contact)/(1-contact);
     const stage=film(u);
     if(m.giant){
-     label(480,45,larger+' · '+t('Atmosphere model','वायुमंडल मॉडल'),'#ffc181',24);
+     label(480,45,scenario?scenario.title:larger+' · '+t('Atmosphere model','वायुमंडल मॉडल'),'#ffc181',24);
      label(480,526,stage,'white',29);
      return;
     }
@@ -282,6 +290,10 @@ function mount(root,collision,prev){
  };
  progress.oninput=()=>{fraction=progress.value/1000;pause();draw()};
  q('reset').onclick=()=>{controls.forEach((el,i)=>el.value=defaults[i]);update()};
+ if(collision)q('pair').onclick=()=>{
+  q('a').value=5;q('b').value=6;q('ma').value=q('mb').value=1;
+  q('speed').value=14;q('offset').value=0;update();
+ };
  if(collision)for(const [id,index] of [['jovian',5],['rocky',2]])q(id).onclick=()=>{
   q('a').value=0;q('b').value=index;q('ma').value=q('mb').value=1;
   q('speed').value=12;q('offset').value=0;update();
@@ -290,6 +302,7 @@ function mount(root,collision,prev){
   const i=Number(button.dataset.case);
   if(collision){
    q('offset').value=i===2?3.25:0;
+   if(i===0){update();return}
    const m=encounter(val('a'),val('b'),val('ma'),val('mb'),10,0);
    q('speed').value=Math.min(90,Math.max(5,Math.round(m.escape*1.45)));
    if(i===1){

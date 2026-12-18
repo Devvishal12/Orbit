@@ -1,7 +1,7 @@
 import {tr} from './lab-language.js';
 
 // Mean radius (km), standard gravitational parameter (km³/s²).
-const worlds=[
+export const worlds=[
  ['Earth','पृथ्वी',6371,398600.44],['Moon','चंद्रमा',1737.4,4902.8],
  ['Mars','मंगल',3389.5,42828.38],['Mercury','बुध',2439.7,22031.87],
  ['Venus','शुक्र',6051.8,324858.59],['Jupiter','बृहस्पति',69911,126686534],

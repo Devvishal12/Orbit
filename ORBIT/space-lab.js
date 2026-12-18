@@ -1,3 +1,4 @@
+import {mountPhysics} from "./lab-physics.js";
 import {mountOrbitExperiment} from "./lab-orbit.js";
 import {bodies} from './data.js';
 import {planetDetails} from './planets.js';
@@ -45,14 +46,18 @@ const option = (value, text) => `<option value="${value}">${text}</option>`;
 const link = (url, label) => `<a class="source-link" href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
 let stopAtomicClock;
 let stopExperiment;
+let stopPhysics;
 
 function mount() {
   stopAtomicClock?.();
   stopExperiment?.();
+  stopPhysics?.();
   const prev = Object.fromEntries([...lab.querySelectorAll('input,select')].map(e=>[e.id,e.value]));
   lab.innerHTML = `<div class="section-heading"><h2 id="lab-title">${tr('Space Lab','अंतरिक्ष प्रयोगशाला')}<span>.</span></h2><p>${tr('Compare worlds, follow spacecraft, and find celestial alignments.','ग्रहों की तुलना करें, मिशन देखें और खगोलीय संरेखण खोजें।')}</p></div>
+  <div class="lab-controls" style="gap:18px;margin-bottom:18px"><a class="source-link" href="#gravity-lab">${tr("Gravity","गुरुत्वाकर्षण")} ↓</a><a class="source-link" href="#collision-lab">${tr("Planet collision","ग्रहों की टक्कर")} ↓</a><a class="source-link" href="#orbital-lab">${tr("Orbit simulator","कक्षा सिम्युलेटर")} ↓</a></div>
   ${atomicClockMarkup()}
   <section id="orbital-lab" class="lab-panel atlas-surface"></section>
+  <div id="physics-lab"></div>
   <div class="lab-grid">
     <section class="lab-panel atlas-surface">${title('Compare planets','ग्रहों की तुलना')}
       <div class="lab-controls">${['a','b'].map((id,i)=>`<label>${i===0?tr('Planet 1','ग्रह 1'):tr('Planet 2 / mission destination','ग्रह 2 / मिशन का गंतव्य')}<select id="compare-${id}">${planets.map((p,j)=>option(j,p.name)).join('')}</select></label>`).join('')}</div>
@@ -74,6 +79,7 @@ function mount() {
   const q = id => document.getElementById(id);
   stopAtomicClock = mountAtomicClock(q);
   stopExperiment = mountOrbitExperiment(q("orbital-lab"),prev);
+  stopPhysics = mountPhysics(q("physics-lab"),prev);
   q('compare-a').value = '2'; q('compare-b').value = '4';
   for (const [id,value] of Object.entries(prev)) {
     if (q(id) && id !== 'lab-mission' && id !== 'lab-journey') q(id).value = value;

@@ -1,0 +1,262 @@
+import {worlds} from './lab-orbit.js';
+import {tr as t} from './lab-language.js';
+
+export function drop(index,height,mass){
+ const [,,radius,mu]=worlds[index];
+ const g=1000*mu/radius**2;
+ return {g,weight:g*mass,time:Math.sqrt(2*height/g),speed:Math.sqrt(2*g*height),energy:mass*g*height};
+}
+
+// Relative two-body motion, km and seconds. Keep each body's density fixed
+// when changing its mass. Terminate at first contact or the initial distance.
+export function encounter(a,b,ma,mb,speed,offset){
+ const ra=worlds[a][2]*Math.cbrt(ma),rb=worlds[b][2]*Math.cbrt(mb);
+ const u=worlds[a][3]*ma,v=worlds[b][3]*mb,mu=u+v,R=ra+rb;
+ const share=v/mu,escape=Math.sqrt(2*mu/R),initial=6*R;
+ let x=initial,y=0,vx=-Math.sqrt(1-(offset/6)**2)*speed,vy=speed*offset/6;
+ const angular=initial*vy,energy=speed**2/2-mu/initial;
+ const ecc=Math.sqrt(Math.max(0,1+2*energy*(angular/mu)**2));
+ const peri=angular**2/(mu*(1+ecc));
+ const hit=peri<=R,closest=Math.max(R,peri);
+ const peak=Math.sqrt(2*(energy+mu/closest));
+ const joules=.5*(u*share/6.67430e-20)*(peak*1000)**2;
+ const path=[{x,y,time:0}];
+ let time=0;
+ // Velocity Verlet, with short steps near the planets.
+ for(let i=0;i<6000;i++){
+  const r=Math.hypot(x,y),dt=.004*r/Math.max(Math.hypot(vx,vy),Math.sqrt(mu/r));
+  const k=.5*dt*mu/r**3;
+  vx-=k*x;vy-=k*y;
+  const nx=x+dt*vx,ny=y+dt*vy,nr=Math.hypot(nx,ny);
+  const limit=hit?R:initial;
+  if((hit&&nr<=R)||(!hit&&nr>=initial)||(hit&&nr>r)){
+   const f=Math.max(0,Math.min(1,(limit-r)/(nr-r||1)));
+   time+=dt*f;
+   const angle=Math.atan2(y+f*(ny-y),x+f*(nx-x));
+   path.push({x:limit*Math.cos(angle),y:limit*Math.sin(angle),time});
+   break;
+  }
+  x=nx;y=ny;time+=dt;
+  const k2=.5*dt*mu/nr**3;
+  vx-=k2*x;vy-=k2*y;
+  path.push({x,y,time});
+ }
+ return {ra,rb,share,hit,peak,escape,joules,gap:closest-R,path,time,bound:energy<0};
+}
+
+const css=`
+#physics-lab{--cyan:#74e4fa;--amber:#ffc181}
+#physics-lab section{scroll-margin-top:88px;margin:0 0 20px;line-height:1.55}
+#physics-lab .kicker{font:600 12px/2 monospace;color:var(--accent);letter-spacing:.1em}
+#physics-lab .layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:clamp(14px,2.5vw,36px);align-items:center}
+#physics-lab canvas{display:block;position:static;inset:auto;width:100%;height:auto;border-radius:18px;background:radial-gradient(ellipse at 40% 50%,#152945,#050a16 78%)}
+#physics-lab .line{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-block:10px}
+#physics-lab .line>*{flex:1;min-width:0}
+#physics-lab :is(button,select){min-height:44px;padding:8px 12px;max-width:100%;font:inherit;font-size:14px;color:inherit;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer}
+#physics-lab option{background:var(--panel);color:var(--text)}
+#physics-lab select{display:block;width:100%;margin-top:4px}
+#physics-lab button:hover,#physics-lab button[aria-pressed=true]{border-color:var(--accent)}
+#physics-lab button.run{background:var(--accent,#ffc181);color:#111827;font-weight:700}
+#physics-lab label{display:block;font-size:14px;margin:8px 0;min-width:0}
+#physics-lab input{display:block;width:100%;margin:3px 0;height:24px;accent-color:var(--accent)}
+#physics-lab output{float:right;font-weight:600;font-variant-numeric:tabular-nums}
+#physics-lab .readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+#physics-lab .readings div{padding:12px;border:1px solid var(--line);border-radius:14px;font-size:13px;overflow-wrap:anywhere}
+#physics-lab strong{display:block;font:600 clamp(16px,1.5vw,22px)/1.5 var(--display);font-variant-numeric:tabular-nums}
+#physics-lab .readings div:first-child{border-top:2px solid #47b9d6}
+#physics-lab .readings div:nth-child(2){border-top:2px solid #e7984e}
+#physics-lab :is(details,p){font-size:14px;margin:12px 0}
+#physics-lab details{padding-top:14px;border-top:1px solid var(--line)}
+#physics-lab summary{cursor:pointer;font-weight:600}
+#physics-lab .presets button{flex:1 1 95px}
+@media(max-width:840px){#physics-lab .layout{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media(max-width:440px){#physics-lab .playback>*{flex-basis:42%}#physics-lab .readings div{padding:8px}}
+`;
+
+function markup(collision){
+ const id=collision?'collision':'gravity';
+ const title=collision?t('Planet collision simulator','ग्रहों की टक्कर सिम्युलेटर'):t('Gravity simulator','गुरुत्वाकर्षण सिम्युलेटर');
+ const slider=(name,label,min,max,step,value)=>`<label>${label}<output id="${id}-${name}-out"></output><input type="range" id="${id}-${name}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+ const select=(name,label,initial)=>`<label>${label}<select id="${id}-${name}">${worlds.map(([en,hi],i)=>`<option value="${i}" ${i===initial?'selected':''}>${t(en,hi)}</option>`).join('')}</select></label>`;
+ const presets=collision?t(['Head-on','Grazing','Flyby'],['सीधी','किनारे पर','पास से']):t(['Earth / Moon','Mars / Jupiter','Same world'],['पृथ्वी / चंद्रमा','मंगल / बृहस्पति','एक ही ग्रह']);
+ return `<section class="lab-panel atlas-surface" id="${id}-lab">
+ <span class="kicker">${collision?'02 / TWO-BODY':'01 / FREE FALL'}</span><h3>${title}</h3>
+ <div class="layout"><div>
+ <canvas width="960" height="560" role="img" aria-label="${title}"></canvas>
+ ${slider('progress',t('Simulated time','सिमुलेशन का समय'),0,1000,1,0)}
+ <div class="line playback"><button class="run" id="${id}-run"></button><button id="${id}-reset">${t('Reset','रीसेट')}</button>
+ <select id="${id}-rate" aria-label="${t('Playback speed','प्लेबैक गति')}"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
+ <p id="${id}-insight"></p></div>
+ <div><div class="line">${select('a',t('World A','ग्रह A'),0)}${select('b',t('World B','ग्रह B'),collision?2:1)}</div>
+ <div class="line presets">${presets.map((name,i)=>`<button data-case="${i}">${name}</button>`).join('')}</div>
+ ${collision?slider('ma',t('Mass A','द्रव्यमान A'),.25,3,.05,1)+slider('mb',t('Mass B','द्रव्यमान B'),.25,3,.05,1)+slider('speed',t('Relative speed','सापेक्ष गति'),1,90,.5,12)+slider('offset',t('Aim offset','मार्ग का विचलन'),0,4,.01,.65):slider('height',t('Drop height','ऊँचाई'),1,1000,1,100)+slider('mass',t('Object mass','वस्तु का द्रव्यमान'),1,250,1,70)}
+ <strong role="status" id="${id}-status"></strong><div class="readings" id="${id}-stats"></div></div></div>
+ <details><summary>${t('Experiment guide & assumptions','प्रयोग की जानकारी और मान्यताएँ')}</summary><p>${collision?
+ t('Mass multipliers preserve density. The centres start six combined radii apart. Offset is the unbent path’s miss distance in combined radii. Mutual gravity bends both paths around their shared centre of mass. A bound pair may return. Flight stops at first contact or when the initial separation is regained. Energy is relative kinetic energy at contact, not an explosion yield. The glow is illustrative. No fragmentation, atmosphere or tidal deformation is modelled.','द्रव्यमान बदलने पर घनत्व स्थिर रहता है। शुरुआती दूरी दोनों त्रिज्याओं के योग की छह गुना है। विचलन इसी योग की इकाइयों में बिना गुरुत्व के मार्ग की न्यूनतम दूरी है। दोनों ग्रह साझा द्रव्यमान केंद्र के चारों ओर मुड़ते हैं। बंधे हुए ग्रह वापस आ सकते हैं। प्रयोग पहले संपर्क या शुरुआती दूरी पर रुकता है। ऊर्जा संपर्क पर सापेक्ष गतिज ऊर्जा है। चमक सांकेतिक है। विखंडन, वायुमंडल और ज्वारीय प्रभाव शामिल नहीं हैं।'):
+ t('Drop both objects from rest in vacuum. Double the mass, then repeat. Weight doubles but landing time stays the same. W = mg, t = √(2h/g), v = gt. Gravity uses GM/R² at the mean radius. Gravity is held constant over the short drop. Giant planets use a reference level. Air resistance and rotation are excluded.','दोनों वस्तुओं को निर्वात में विराम से गिराएँ। द्रव्यमान दोगुना करने पर भार दोगुना होगा, गिरने का समय समान रहेगा। W = mg, t = √(2h/g), v = gt। औसत त्रिज्या पर GM/R² से गुरुत्व निकाला गया है और गिरते समय इसे स्थिर माना है। विशाल ग्रहों के लिए संदर्भ स्तर है। हवा और घूर्णन शामिल नहीं हैं।')}</p><a class="source-link" href="https://ssd.jpl.nasa.gov/planets/phys_par.html">NASA / JPL ↗</a></details></section>`;
+}
+
+function mount(root,collision,prev){
+ const id=collision?'collision':'gravity',q=name=>root.querySelector('#'+id+'-'+name);
+ const canvas=root.querySelector('canvas'),c=canvas.getContext('2d');
+ const controls=[...root.querySelectorAll('input,select')];
+ const defaults=controls.map(el=>el.value);
+ for(const el of controls)if(el.id in prev)el.value=prev[el.id];
+ const val=name=>Number(q(name).value),out=(name,text)=>q(name+'-out').textContent=text;
+ const run=q('run'),progress=q('progress'),clock=q('progress-out');
+ const unit=n=>n.toLocaleString('en-IN',{maximumFractionDigits:2});
+ const images=[new Image(),new Image()];
+ const colors=['#74e4fa','#ffc181'];
+ const stars=Array.from({length:95},()=>[Math.random()*960,72+Math.random()*410,Math.random()*1.8+.5]);
+ let frame,playing=false,last,fraction=val('progress')/1000,duration,paint;
+ function dot(x,y,r,color){
+  c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+ }
+ function label(x,y,text,color='white',size=26){
+  c.font='600 '+size+'px sans-serif';c.textAlign='center';c.fillStyle=color;c.fillText(text,x,y,440);
+ }
+ function planet(i,x,y,r){
+  const img=images[i];
+  c.save();c.beginPath();c.arc(x,y,r,0,7);c.clip();
+  if(img.complete&&img.naturalWidth)c.drawImage(img,x-r,y-r,r*2,r*2);
+  else dot(x,y,r,colors[i]);
+  c.restore();
+ }
+ function stats(rows){
+  q('stats').innerHTML=rows.map(([title,value])=>`<div>${title}<strong>${value}</strong></div>`).join('');
+ }
+ function gravity(a,b){
+  const h=val('height'),mass=val('mass'),drops=[a,b].map(i=>drop(i,h,mass));
+  duration=Math.max(...drops.map(d=>d.time));
+  out('height',h+' m');out('mass',mass+' kg');
+  const diff=drops[0].time-drops[1].time;
+  q('status').textContent=Math.abs(diff)<.005?t('Simultaneous landing','एक साथ उतरेंगे'):
+   (diff<0?'A':'B')+t(' lands first by ',' पहले पहुँचेगा · ')+unit(Math.abs(diff))+' s';
+  q('insight').textContent=t('Same height, same mass, no air. Drag the timeline to compare speeds before landing.','समान ऊँचाई और द्रव्यमान, बिना हवा के। गिरते समय गति देखने के लिए टाइमलाइन खिसकाएँ।');
+  stats(drops.map((d,i)=>[i?'B':'A',unit(d.g)+' m/s²']).concat(...[
+   [t('Weight','भार'),d=>unit(d.weight)+' N'],[t('Landing','गिरने का समय'),d=>unit(d.time)+' s'],[t('Impact speed','अंतिम गति'),d=>unit(d.speed)+' m/s']
+  ].map(([title,fn])=>drops.map((d,i)=>[(i?'B · ':'A · ')+title,fn(d)]))));
+  return elapsed=>{
+   drops.forEach(({g,time},i)=>{
+    const x=240+i*480,color=colors[i],u=Math.min(time,elapsed),y=116+277*(u/time)**2;
+    label(x,52,(i?'B  /  ':'A  /  ')+t(...worlds[i?b:a]),color,32);
+    c.strokeStyle='#ffffff38';c.lineWidth=2;c.beginPath();c.moveTo(x,93);c.lineTo(x,410);c.stroke();
+    for(let j=0;j<=5;j++){
+     const line=116+277*j/5;
+     c.fillStyle='#ffffff50';c.fillRect(x-100,line,15,2);
+     label(x-160,line+7,unit(h*(5-j)/5)+' m','#bdcadc',20);
+    }
+    planet(i,x,628,218);
+    c.fillStyle='#0209178a';c.fillRect(x-215,436,430,124);
+    label(x,482,elapsed>=time?t('Landed','पहुँचा'):unit(g*u)+' m/s',color,30);
+    label(x,525,unit(u)+' s','#fff');
+    c.fillStyle=color;c.fillRect(x-2,116,4,y-116);
+    dot(x,y,17,color);dot(x-4,y-4,6,'white');
+   });
+  };
+ }
+ function collisionScene(a,b){
+  const speed=val('speed'),offset=val('offset');
+  const m=encounter(a,b,val('ma'),val('mb'),speed,offset);
+  const {path,ra,rb,share,hit}=m;
+  duration=m.time;
+  out('ma',unit(val('ma'))+'×');out('mb',unit(val('mb'))+'×');
+  out('speed',unit(speed)+' km/s');out('offset',unit(offset)+' R');
+  q('status').textContent=hit?t('Contact predicted','टक्कर होगी'):m.bound?t('Bound orbit · no contact','बंधी कक्षा · टक्कर नहीं'):t('Flyby · no contact','पास से गुज़रेंगे');
+  q('insight').textContent=t('The cross marks the centre of mass. R is the sum of both radii. Try the flyby preset, then lower the speed to see gravitational focusing.','क्रॉस साझा द्रव्यमान केंद्र है। R दोनों त्रिज्याओं का योग है। पास से गुजरने वाला विकल्प चुनकर गति घटाएँ और देखें कि गुरुत्व कैसे रास्ता मोड़ता है।');
+  stats([[hit?t('Contact speed','टक्कर की गति'):t('Peak speed','अधिकतम गति'),unit(m.peak)+' km/s'],
+   [t('Minimum gap','न्यूनतम अंतर'),unit(m.gap)+' km'],
+   [t('Mutual escape at contact','संपर्क पर पलायन वेग'),unit(m.escape)+' km/s'],
+   [hit?t('Contact energy','टक्कर की ऊर्जा'):t('Closest approach energy','निकटतम बिंदु पर ऊर्जा'),m.joules.toExponential(2)+' J']]);
+  const factors=[-share,1-share],radii=[ra,rb];
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  for(const p of path)factors.forEach((k,i)=>{
+   left=Math.min(left,p.x*k-radii[i]);right=Math.max(right,p.x*k+radii[i]);
+   top=Math.min(top,-p.y*k-radii[i]);bottom=Math.max(bottom,-p.y*k+radii[i]);
+  });
+  const scale=Math.min(868/(right-left),360/(bottom-top));
+  const cx=480-(left+right)*scale/2,cy=276-(top+bottom)*scale/2;
+  return elapsed=>{
+   let lo=0,hi=path.length-1;
+   for(let j=0;j<14&&hi-lo>1;j++){
+    const mid=(hi+lo)>>1;
+    if(path[mid].time<elapsed)lo=mid;else hi=mid;
+   }
+   const p=path[lo],next=path[hi],f=(elapsed-p.time)/(next.time-p.time||1);
+   const x=p.x+(next.x-p.x)*f,y=p.y+(next.y-p.y)*f;
+   factors.forEach((k,i)=>{
+    label(240+i*480,50,(i?'B · ':'A · ')+t(...worlds[i?b:a]),colors[i],31);
+    c.strokeStyle=colors[i];c.lineWidth=3;c.beginPath();
+    path.forEach((point,j)=>{
+     c.lineTo(cx+k*point.x*scale,cy-k*point.y*scale);
+     if(j===lo){c.stroke();c.globalAlpha=.27;c.beginPath();c.moveTo(cx+k*point.x*scale,cy-k*point.y*scale)}
+    });
+    c.stroke();c.globalAlpha=1;
+    planet(i,cx+k*x*scale,cy-k*y*scale,radii[i]*scale);
+   });
+   c.fillStyle='#ffffffaa';c.fillRect(cx-9,cy-1,18,2);c.fillRect(cx-1,cy-9,2,18);
+   if(hit&&elapsed===duration){
+    const k=ra/(ra+rb)-share,px=cx+x*k*scale,py=cy-y*k*scale;
+    const glow=c.createRadialGradient(px,py,0,px,py,68);
+    glow.addColorStop(0,'white');glow.addColorStop(.23,'#ffb755d9');glow.addColorStop(1,'#ff601000');dot(px,py,68,glow);
+   }
+   label(480,526,hit&&elapsed===duration?t('First contact','पहला संपर्क'):t('Surface gap · ','सतहों का अंतर · ')+unit(Math.max(0,Math.hypot(x,y)-ra-rb))+' km');
+  };
+ }
+ function draw(){
+  c.clearRect(0,0,960,560);c.fillStyle='#ffffff55';
+  for(const [x,y,w] of stars)c.fillRect(x,y,w,w);
+  paint(duration*fraction);
+  const divisor=collision?60:1;
+  clock.textContent=unit(duration*fraction/divisor)+' / '+unit(duration/divisor)+(collision?' min':' s');
+ }
+ function pause(){
+  cancelAnimationFrame(frame);playing=false;
+  run.textContent=fraction===1?t('Replay','दोहराएँ'):fraction?t('Resume','आगे चलाएँ'):t('Play','चलाएँ');
+ }
+ function update(reset=true){
+  if(reset)fraction=progress.value=0;
+  pause();
+  const a=val('a'),b=val('b');
+  images.forEach((img,i)=>{
+   const src='assets/'+worlds[i?b:a][0].toLowerCase()+'.webp';
+   if(img.getAttribute('src')!==src)img.src=src;
+  });
+  paint=collision?collisionScene(a,b):gravity(a,b);
+  draw();
+ }
+ function tick(now){
+  fraction=Math.min(1,fraction+(now-last)*val('rate')/8000);
+  last=now;progress.value=fraction*1000;draw();
+  if(fraction===1)pause();else frame=requestAnimationFrame(tick);
+ }
+ run.onclick=()=>{
+  if(playing)return pause();
+  if(fraction===1)fraction=0;
+  playing=true;run.textContent=t('Pause','रोकें');last=performance.now();frame=requestAnimationFrame(tick);
+ };
+ for(const el of controls)if(el!==progress&&el!==q('rate'))el.oninput=()=>update();
+ progress.oninput=()=>{fraction=progress.value/1000;pause();draw()};
+ q('reset').onclick=()=>{controls.forEach((el,i)=>el.value=defaults[i]);update()};
+ for(const button of root.querySelectorAll('[data-case]'))button.onclick=()=>{
+  const i=Number(button.dataset.case);
+  if(collision){
+   q('offset').value=[0,1.04,3.25][i];
+   const m=encounter(val('a'),val('b'),val('ma'),val('mb'),10,0);
+   q('speed').value=Math.min(90,Math.max(5,Math.round(m.escape*1.45)));
+  }else{
+   q('a').value=[0,2,0][i];q('b').value=[1,5,0][i];
+  }
+  update();
+ };
+ for(const img of images)img.onload=draw;
+ const observer=new IntersectionObserver(([entry])=>{if(!entry.isIntersecting)pause()});
+ observer.observe(canvas);document.addEventListener('visibilitychange',pause);
+ update(false);
+ return ()=>{pause();observer.disconnect();document.removeEventListener('visibilitychange',pause);for(const img of images)img.onload=null};
+}
+export function mountPhysics(root,prev){
+ root.innerHTML='<style>'+css+'</style>'+markup(false)+markup(true);
+ const clean=[...root.querySelectorAll('section')].map((section,i)=>mount(section,!!i,prev));
+ return ()=>clean.forEach(fn=>fn());
+}

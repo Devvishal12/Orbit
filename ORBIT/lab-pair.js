@@ -4,7 +4,7 @@ import {tr as t} from './lab-language.js';
 // binding and the point-mass periapsis are calculated here.
 export function pairScenario(m){
  const ratio=m.peak/m.escape;
- const grazing=m.peri>Math.max(m.ra,m.rb);
+ const grazing=m.grazing;
  const mode=ratio<=1?'merge':grazing?'skim':'shock';
  const title={
   merge:t('Possible merger','संभावित विलय'),

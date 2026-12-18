@@ -1,16 +1,10 @@
 import {tr as t} from './lab-language.js';
 
-// NASA/JPL Planetary Physical Parameters: mean radius (km), mass (10^24 kg).
-// Moon mass from JPL's lunar GM. Keep a local snapshot for offline playback.
-const G=6.67430e-20; // km³ kg⁻¹ s⁻²
-const data={
- Earth:[6371.0084,5.97217],Moon:[1737.4,4902.800118/G/1e24],
- Mars:[3389.50,.641691],Mercury:[2439.4,.330103],Venus:[6051.8,4.86731],
- Jupiter:[69911,1898.125],Saturn:[58232,568.317],Uranus:[25362,86.8099],Neptune:[24622,102.4092]
-};
+import {worlds} from './lab-orbit.js';
+
 export function body(name,multiplier){
- const [radius,mass]=data[name];
- return {radius:radius*Math.cbrt(multiplier),mu:G*mass*1e24*multiplier,
+ const [,,radius,mu]=worlds.find(row=>row[0]===name);
+ return {radius:radius*Math.cbrt(multiplier),mu:mu*multiplier,
   giant:['Jupiter','Saturn','Uranus','Neptune'].includes(name)};
 }
 

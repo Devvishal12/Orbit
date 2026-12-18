@@ -1,5 +1,5 @@
 import {mountPhysics} from "./lab-physics.js";
-import {mountOrbitExperiment} from "./lab-orbit.js";
+import {mountOrbitExperiment,worlds} from "./lab-orbit.js";
 import {bodies} from './data.js';
 import {planetDetails} from './planets.js';
 import {tr, initLanguage} from './lab-language.js';
@@ -8,8 +8,9 @@ import {eclipseSimulatorMarkup, eclipseCatalogMarkup, mountEclipses} from './lab
 import {atomicClockMarkup, mountAtomicClock} from './atomic-clock.js';
 
 const planets = bodies.filter(body => body.category === 'Planets');
-const diameters = [4879,12104,12756,6792,142984,120536,51118,49528];
-const gravities = [3.7,8.9,9.8,3.7,23.1,9.0,8.7,11.0];
+const physical = planets.map(p=>worlds.find(w=>w[0].toLowerCase()===p.id));
+const diameters = physical.map(w=>Math.round(2*w[2]));
+const gravities = physical.map(w=>(1000*w[3]/w[2]**2).toFixed(3));
 const days = ['176','116.8','1','1.03','0.41','0.45','0.72','0.67'];
 const years = ['88','224.7','365.25','687','4,333','10,759','30,687','60,190'];
 const isro = 'https://www.isro.gov.in/Chandrayaan3_Details.html';
@@ -88,8 +89,8 @@ function mount() {
     const pair = [q('compare-a').value,q('compare-b').value];
     const max = Math.max(...pair.map(i=>diameters[i]));
     q('lab-compare').innerHTML = `<div class="lab-scale">${pair.map(i=>`<div><img src="assets/${planets[i].art}.webp" alt="" style="width:${(diameters[i]/max)*(i==='5'?114:82)}%"><strong>${planets[i].name}</strong></div>`).join('')}</div><p class="lab-note">${tr('Globe diameters use the same scale. Saturn’s rings extend beyond its globe.','ग्रहों के व्यास एक ही पैमाने पर हैं। शनि के छल्ले उसके गोले से बाहर तक हैं।')}</p><table><thead><tr><th>${tr('Measurement','माप')}</th>${pair.map(i=>`<th>${planets[i].name}</th>`).join('')}</tr></thead><tbody>${[
-      [tr('Diameter (km)','व्यास (किमी)'),i=>diameters[i].toLocaleString('en')],
-      [tr('Gravity (m/s²)','गुरुत्व (मी/से²)'),i=>gravities[i]],
+      [tr('Mean diameter (km)','औसत व्यास (किमी)'),i=>diameters[i].toLocaleString('en')],
+      [tr('GM/R² at mean radius (m/s²)','औसत त्रिज्या पर GM/R² (मी/से²)'),i=>gravities[i]],
       [tr('Solar day (Earth days)','सौर दिन (पृथ्वी दिन)'),i=>days[i]],
       [tr('Year (Earth days)','वर्ष (पृथ्वी दिन)'),i=>years[i]],
       [tr('Mean temperature','औसत तापमान'),i=>planetDetails[planets[i].id].temperature]

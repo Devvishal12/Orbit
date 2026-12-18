@@ -1,3 +1,4 @@
+import {barycentre,orbit,strongest} from './sandbox-analysis.js';
 import {tr as t} from './lab-language.js';
 import {fieldAt,tides,extraBody,predictImpact,aim,AU,initial,simulation,companion,distance} from './sandbox-gravity.js';
 
@@ -95,6 +96,141 @@ function plotTrajectory(ctx,data){
  ctx.restore();
 }
 
+function mountAnalysis(box,getSim,selected,redraw){
+ const id=k=>box.querySelector('#sb-'+k);
+ id('log').insertAdjacentHTML('afterend',`<div class="atlas-surface" style="padding:16px;margin-top:16px">
+ <span class="kicker">ORBIT / ANALYSIS</span>
+ <div class="line"><label>${t('Track body or debris','पिंड या मलबा चुनें')}<select id="sb-track"></select></label>
+ <label>${t('After impact','टक्कर के बाद')}<select id="sb-return"><option value="sun">${t('Return to Sun','सूर्य पर लौटें')}</option><option value="keep">${t('Keep camera','कैमरा बनाए रखें')}</option></select></label></div>
+ <strong id="sb-state"></strong><div class="readings">${t(['Solar escape speed','Sun-relative speed','Perihelion','Aphelion','Eccentricity · change','Strongest pull'],['सौर पलायन गति','सूर्य के सापेक्ष गति','सूर्य से न्यूनतम दूरी','अधिकतम दूरी','उत्केन्द्रता · बदलाव','सबसे अधिक खिंचाव']).map(x=>'<div>'+x+'<strong></strong></div>').join('')}</div>
+ <p>${t('These are instantaneous Sun-relative estimates. An unbound path can change after another encounter. Eccentricity change is measured from the start or the last collision.','ये सूर्य के सापेक्ष वर्तमान अनुमान हैं। अगली मुलाकात से पथ बदल सकता है। उत्केन्द्रता का बदलाव शुरुआत या पिछली टक्कर से है।')}</p>
+ <span class="kicker">${t('Future path · Sun centred','भविष्य का पथ · सूर्य केंद्र')}</span>
+ <div class="line" id="sb-years">${[1,10,100].map(n=>`<button data-years="${n}">+${n} ${t(n===1?'year':'years','वर्ष')}</button>`).join('')}</div>
+ <div id="sb-progress" role="status"></div>
+ <canvas style="display:none;max-width:760px;margin:auto" width="800" height="440" aria-label="Predicted orbit"></canvas>
+ <p>${t('A separate N-body run starts at the displayed snapshot. The report uses e for eccentricity and q for perihelion. Long-range forecasts are uncertain, especially after close passes. Cyan marks the start, gold the last sample.','अलग गणना चुने हुए समय से शुरू होती है। रिपोर्ट में e उत्केन्द्रता और q सूर्य से न्यूनतम दूरी है। दूर के अनुमान अनिश्चित हैं, खासकर करीबी मुलाकातों के बाद। नीला बिंदु शुरुआत और सुनहरा अंतिम नमूना है।')}</p>
+ <div class="layout"><div><span class="kicker">${t('Collision report','टक्कर रिपोर्ट')}</span><div id="sb-report"></div></div>
+ <div><span class="kicker">${t('Event timeline','घटनाक्रम')}</span><ol id="sb-events" style="max-height:330px;overflow:auto;padding-left:24px"></ol></div></div></div>`);
+ const track=id('track'),state=id('state'),values=box.querySelectorAll('#sb-state + div strong');
+ const progress=id('progress'),plot=progress.nextElementSibling,timeline=id('events'),report=id('report');
+ const title=b=>b>=12?t('Debris ','मलबा ')+(b-11):name(b);
+ const full=b=>(b.parts||[b.id]).map(title).join(' + ');
+ const tracked=()=>getSim().list.find(b=>b.id===+track.value);
+ let worker,key='',cursor=0,stamp=-1;
+ const reference=new Map(),states=new Map();
+ const add=(day,text,event)=>{
+  const item=document.createElement('li');item.textContent='+'+day.toFixed(4)+' d · '+text;
+  if(event){
+   const open=document.createElement('button');open.textContent=t('Report','रिपोर्ट');
+   open.onclick=()=>collision(event);item.append(' ',open);
+  }
+  timeline.prepend(item);if(timeline.children.length>100)timeline.lastChild.remove();
+ };
+ function clear(){
+  worker?.terminate();worker=null;plot.style.display='none';progress.textContent='';
+ }
+ function reset(){
+  clear();key='';stamp=-1;cursor=0;reference.clear();states.clear();timeline.replaceChildren();
+  report.textContent=t('Waiting for an impact','टक्कर का इंतज़ार है');
+  add(0,t('Simulation started','प्रयोग शुरू हुआ'));
+ }
+ function describe(o){
+  if(o.crossing&&o.radial<0)return t('Sun crossing possible','सूर्य से टक्कर संभव');
+  if(o.unbound)return o.radial>=0?t('Possible ejection · outbound','बाहर निकलने की संभावना'):t('Unbound · inbound','अबंधित · भीतर की ओर');
+  return t('Bound orbit','बंधी कक्षा');
+ }
+ function collision(e){
+  const before=e.before,after=e.after;
+  const M=before[0].gm+before[1].gm;
+  const v=before[0].v.map((x,k)=>(x*before[0].gm+before[1].v[k]*before[1].gm)/M);
+  // Centre-of-mass kinetic energy in joules, including massive ejecta.
+  const kinetic=rows=>rows.reduce((s,b)=>s+.5*b.gm*(AU*1000)**3/(86400**2*6.67430e-11)*(distance(b.v,v)*AU*1000/86400)**2,0);
+  const kin=kinetic(before),remaining=kinetic(after);
+  const row=(b,sun)=>{
+   const o=orbit(b,sun);
+   return full(b)+' · '+(o?fmt(o.speed)+' km/s · '+describe(o)+' · e '+fmt(o.e)+' · q '+fmt(o.peri)+' AU':'—');
+  };
+  report.replaceChildren();
+  for(const text of ['T+'+fmt(e.day)+' d · '+outcome(e.mode)+' · '+fmt(e.speed)+' km/s · '+fmt(e.angle)+'°',
+    t('Before','पहले'),...before.map(b=>row(b,e.sun)),
+    t('After','बाद में'),...after.filter(b=>b.id<12).map(b=>row(b,e.sunAfter)),
+    t('Ejected mass ','निकला द्रव्यमान ')+fmt(e.fraction*100)+'%',
+    t('Relative kinetic energy ','सापेक्ष गतिज ऊर्जा ')+kin.toExponential(3)+' → '+remaining.toExponential(3)+' J',
+    t('Kinetic energy lost ','गतिज ऊर्जा में कमी ')+Math.max(0,kin-remaining).toExponential(3)+' J',
+    t('Heating, deformation and breakup are not resolved separately.','गर्मी, विकृति और टूटन का अलग-अलग हिस्सा ज्ञात नहीं है।')]){
+   const p=document.createElement('p');p.textContent=text;report.append(p);
+  }
+ }
+ function update(force=false){
+  const sim=getSim(),list=sim.list,sun=list[0];
+  if(!force&&stamp===sim.days&&cursor===sim.events.length)return;
+  stamp=sim.days;
+  for(;cursor<sim.events.length;cursor++){
+   const e=sim.events[cursor];
+   if(e.mode==='accretion')add(e.day,e.ids.map(title).join(' + ')+t(' · accretion',' · पुनः जुड़ाव'));
+   else if(e.mode==='tide')add(e.day,title(e.id)+t(' · tidal stripping',' · ज्वारीय टूटन'));
+   else{
+    add(e.day,e.before.map(full).join(' / ')+' · '+outcome(e.mode),e);
+    for(const b of e.after)reference.delete(b.id);
+    collision(e);clear();
+   }
+  }
+  const next=list.map(b=>b.id).join();
+  if(force&&key)clear();
+  if(next!==key||force){
+   const old=+track.value;
+   track.replaceChildren();
+   for(const b of list.slice(1)){
+    const op=document.createElement('option');op.value=b.id;op.textContent=full(b);track.append(op);
+   }
+   const fallback=list.find(b=>b.id===3)||list[1];
+   const choice=force?selected():list.find(b=>b.id===old);
+   track.value=choice&&choice!==sun?choice.id:fallback?.id;
+   key=next;
+  }
+  for(const b of list.slice(1)){
+   const o=orbit(b,sun);if(!o)continue;
+   if(!reference.has(b.id))reference.set(b.id,o.e);
+   if(states.get(b.id)!==o.unbound&&(o.unbound||states.has(b.id)))add(sim.days,full(b)+' · '+describe(o));
+   states.set(b.id,o.unbound);
+  }
+  const b=tracked(),o=orbit(b,sun);
+  if(!o){state.textContent='—';values.forEach(el=>el.textContent='—');return}
+  const delta=o.e-reference.get(b.id),host=strongest(b,list);
+  state.textContent=full(b)+' · '+describe(o)+' · '+fmt(o.radial)+' km/s '+t('radial','त्रिज्यीय');
+  const texts=[fmt(o.escape)+' km/s',fmt(o.speed)+' km/s',fmt(o.peri)+' AU',o.unbound?'∞':fmt(o.apo)+' AU',fmt(o.e)+' · Δ '+fmt(delta),host?full(host):'—'];
+  values.forEach((el,i)=>el.textContent=texts[i]);
+ }
+ track.onchange=()=>{clear();stamp=-1;redraw()};
+ function graph(points){
+  plot.style.display='block';
+  const c=plot.getContext('2d'),scale=190/Math.max(1e-8,...points.map(p=>Math.hypot(p[0],p[1])));
+  c.fillStyle='#040b1a';c.fillRect(0,0,800,440);
+  c.strokeStyle='#74e4fa99';c.lineWidth=2;c.beginPath();
+  for(const [x,y] of points)c.lineTo(400+x*scale,220-y*scale);
+  c.stroke();
+  for(const [[x,y],color] of [[[0,0],'#fff2bf'],[points[0],'#78eaff'],[points.at(-1),'#ffab55']]){
+   c.fillStyle=color;c.beginPath();c.arc(400+x*scale,220-y*scale,6,0,7);c.fill();
+  }
+  c.font='21px monospace';c.fillText(fmt(190/scale)+' AU',20,410);
+ }
+ for(const button of id('years').querySelectorAll('button'))button.onclick=()=>{
+  clear();const sim=getSim(),b=tracked();if(!b)return;
+  const prefix=full(b)+' · T+'+fmt(sim.days)+' d · +'+button.dataset.years+' yr · ';
+  progress.textContent=prefix+'0%';
+  worker=new Worker(new URL('./sandbox-analysis.js',import.meta.url),{type:'module'});
+  worker.onerror=()=>{progress.textContent=prefix+t('Forecast unavailable','अनुमान उपलब्ध नहीं')};
+  worker.onmessage=({data})=>{
+   if(data.value!=null){progress.textContent=prefix+Math.floor(data.value*100)+'%';return}
+   graph(data.points);
+   progress.textContent=prefix+fmt(data.days)+' d · '+(data.reason==='impact'?t('Stopped at contact','टक्कर तक'):data.reason==='limit'?t('Partial forecast','आंशिक अनुमान'):describe(data.final));
+   worker.terminate();worker=null;
+  };
+  worker.postMessage({list:sim.list,id:b.id,tidal:sim.tidal,years:+button.dataset.years});
+ };
+ return {reset,update,clear,tracked,auto:()=>id('return').value==='sun'};
+}
+
 export function mountSandbox(root,prev={}){
  const labels=t(['Earth shift vs original','Distance from Sun','Sun-relative speed','Energy drift','Net gravity','Active bodies'],['मूल पथ से पृथ्वी का अंतर','सूर्य से दूरी','सूर्य के सापेक्ष गति','ऊर्जा की संख्यात्मक त्रुटि','कुल गुरुत्वीय त्वरण','सक्रिय पिंड']);
  root.insertAdjacentHTML('beforeend',`<section class="lab-panel atlas-surface" id="sandbox-lab">
@@ -106,7 +242,7 @@ export function mountSandbox(root,prev={}){
  <div class="line playback"><button class="run"></button><button>+1 ${t('day','दिन')}</button><button>${t('Restart','फिर से')}</button>
  <select id="sb-rate" aria-label="Days per second"><option value="1">1 d/s</option><option value="30">30 d/s</option><option selected value="120">120 d/s</option><option value="365">365 d/s</option><option value="1000">1000 d/s</option></select></div>
  <div class="line"><label>${t('View radius','दृश्य त्रिज्या')}<select id="sb-zoom">${[.002,.01,.1,1.3,2.2,7,15,36,75,150].map(r=>`<option value="${r}" ${r===7?'selected':''}>${r} AU</option>`).join('')}</select></label>
- <label>${t('Camera','कैमरा')}<select id="sb-focus"><option value="sun">${name(0)}</option><option value="body">${t('Follow selection','चुना पिंड')}</option></select></label></div>
+ <label>${t('Camera','कैमरा')}<select id="sb-focus"><option value="bary">${t("Barycentre","द्रव्यमान केंद्र")}</option><option value="sun" selected>${name(0)}</option><option value="body">${t('Follow selection','चुना पिंड')}</option></select></label></div>
  <p role="status"></p>
  </div><div>
  <label>${t('Select a body or tap it on the map','पिंड चुनें या नक्शे पर टैप करें')}<select id="sb-body"></select></label>
@@ -205,8 +341,17 @@ export function mountSandbox(root,prev={}){
   zoom.selectedIndex=Math.max(0,Math.min(zoom.options.length-1,zoom.selectedIndex+Math.sign(e.deltaY)));draw();
  };
  const selected=()=>sim.list.find(b=>b.id===+body.value);
+ const analysis=mountAnalysis(box,()=>sim,selected,draw);
+ let recenter=false;
+ function returnCamera(){
+  recenter=false;
+  if(!analysis.auto())return;
+  focus.value='sun';setCinema(false);pitch.value=yaw.value=0;
+  const b=selected(),radius=b?distance(b.p,sim.list[0].p):0;
+  zoom.value=[2.2,7,15,36,75,150].find(z=>z>radius*1.1)||150;
+ }
  function draw(){
-  const sun=sim.list[0],target=selected(),centre=focus.value==='body'&&target?target:sun;
+  const sun=sim.list[0],target=selected(),centre=focus.value==='bary'?{p:barycentre(sim.list),id:-2}:focus.value==='body'&&target?target:sun;
   const scale=290/+zoom.value;
   const az=yaw.value*Math.PI/180,tilt=pitch.value*Math.PI/180;
   yaw.previousElementSibling.textContent=yaw.value+'°';pitch.previousElementSibling.textContent=pitch.value+'°';
@@ -253,7 +398,9 @@ export function mountSandbox(root,prev={}){
    const x=X(b.p),y=Y(b.p),id=b.id,r=[13,4,6,6,5,10,9,7,7,12,8,14][id];
    if(x<0||x>960||y<0||y>680)continue;
    if(b.debris){
-    c.fillStyle='#ffbd74';c.beginPath();c.arc(x,y,3.5,0,7);c.fill();continue;
+    c.fillStyle='#ffbd74';c.beginPath();c.arc(x,y,3.5,0,7);c.fill();
+    if(b===analysis.tracked()){c.strokeStyle='#7dfaff';c.beginPath();c.arc(x,y,11,0,7);c.stroke()}
+    continue;
    }
    hits.push({x,y,id});
    const glow=c.createRadialGradient(x,y,0,x,y,r*4);
@@ -277,12 +424,17 @@ export function mountSandbox(root,prev={}){
   stats[4].textContent=target?fmt(Math.hypot(...target.a)*AU*1000/86400**2)+' m/s²':'—';
   const count=sim.list.filter(b=>b.debris).length;
   stats[5].textContent=sim.list.length+(count?t(' · debris ',' · टुकड़े ')+count:'');
+  if(centre.id===-2){
+   c.fillStyle='#ffca77';c.fillRect(469,339,22,2);c.fillRect(479,329,2,22);
+  }
+  analysis.update();
   if(effect)impactFilm(c,effect,age/3000);
   status.textContent=!target?t('Removed from simulation','प्रयोग से हटाया गया'):!hits.some(p=>p.id===target.id)?t('Outside view · select Follow or zoom out','दृश्य से बाहर · कैमरा बदलें या ज़ूम घटाएँ'):label(target)+' · '+fmt(target.gm/target.base)+'× '+name(target.id);
  }
  function sample(){
   const row=[];
   for(const b of sim.list)row[b.id]=b.p.slice();
+  row[-2]=barycentre(sim.list);
   row[-1]=rel(base.list[3].p,base.list[0].p).map((v,k)=>v+row[0][k]);
   history.push(row);if(history.length>700)history.shift();
  }
@@ -300,7 +452,7 @@ export function mountSandbox(root,prev={}){
     log.textContent+=' · '+name(loss.id)+t(' tidal loss 30%',' ज्वारीय हानि 30%')+' · '+loss.day.toFixed(3)+' d';
    }
    if(sim.impacts.length>count){
-    effect=sim.impacts.at(-1);age=0;pending=0;replay.disabled=false;
+    recenter=true;effect=sim.impacts.at(-1);age=0;pending=0;replay.disabled=false;
     log.textContent=sim.impacts.map(e=>'+'+e.day.toFixed(3)+' d · '+name(e.id)+' + '+name(e.lost)+' · '+e.speed.toFixed(2)+' km/s · '+e.angle.toFixed(1)+'° · '+outcome(e.mode)+(e.fraction?' · '+(100*e.fraction).toFixed(1)+t('% ejected','% मलबा'):'')).join(' | ');
     for(const b of sim.list)if(b.parts){
      for(const id of b.parts){
@@ -319,7 +471,7 @@ export function mountSandbox(root,prev={}){
   if(cinema){spin=(spin+elapsed*.012)%360;yaw.value=spin}
   if(effect){
    age+=elapsed;
-   if(age>=3000)effect=null;
+   if(age>=3000){effect=null;if(recenter)returnCamera()}
   }
   if(closeTime){
    advance(closeTime*elapsed/1000*1.6);
@@ -349,6 +501,7 @@ export function mountSandbox(root,prev={}){
   remove.textContent=id>=10&&off.has(id)&&!extras.has(id)?t('Configure','सेट करें'):off.has(id)?t('Restore','वापस लाएँ'):t('Remove','हटाएँ');
   star.textContent=off.has(9)?t('Add star','तारा जोड़ें'):t('Remove star','तारा हटाएँ');
   star.disabled=!off.has(9)&&names.length-off.size===2;
+  analysis.update(true);
   draw();
  }
  function launchList(){
@@ -367,7 +520,7 @@ export function mountSandbox(root,prev={}){
   return list;
  }
  function build(id=+body.value){
-  stop();pending=0;history=[];age=0;effect=null;replay.disabled=true;log.textContent='';play.disabled=step.disabled=false;
+  analysis.reset();recenter=false;stop();pending=0;history=[];age=0;effect=null;replay.disabled=true;log.textContent='';play.disabled=step.disabled=false;
   const list=launchList();
   closeTime=0;zoom.querySelector('[data-auto]')?.remove();
   if(!zoom.value)zoom.value=7;
@@ -425,7 +578,7 @@ export function mountSandbox(root,prev={}){
  dist.onchange=()=>{off.add(9);toggle(9)};
  mass.oninput=()=>{stop();out.textContent=mass.value+'×'};
  mass.onchange=()=>{weights[+body.value]=+mass.value;build()};
- body.onchange=select;zoom.onchange=focus.onchange=draw;
+ body.onchange=select;zoom.onchange=focus.onchange=()=>{recenter=false;draw()};
  const tools=box.querySelector('#sb-aim');
  const [from,to,speed,angle]=tools.querySelectorAll('select,input');
  const [speedText,angleText]=tools.querySelectorAll('output');
@@ -541,5 +694,5 @@ export function mountSandbox(root,prev={}){
  const observer=new IntersectionObserver(([e])=>{if(!e.isIntersecting)stop()});
  observer.observe(box);document.addEventListener('visibilitychange',stop);
  build(3);
- return ()=>{stop();observer.disconnect();document.removeEventListener('visibilitychange',stop)};
+ return ()=>{analysis.clear();stop();observer.disconnect();document.removeEventListener('visibilitychange',stop)};
 }

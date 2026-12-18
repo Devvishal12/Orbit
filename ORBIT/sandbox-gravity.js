@@ -50,18 +50,25 @@ export function simulation(list,tidal=false){
  let field=gravity(list),days=0;
  const impacts=[];
  let original;
- let next=12;const losses=[];
+ let next=Math.max(12,...list.map(b=>b.id+1));const losses=[],events=[];
  function handleContacts(){
   for(;field.contact;){
-   const event=resolve(list,...field.contact,days,()=>next++);
-   if(event)impacts.push(event);
+   const pair=field.contact,firstId=next;
+   const snapshot=b=>({id:b.id,gm:b.gm,r:b.r,p:b.p.slice(),v:b.v.slice(),parts:b.parts?.slice()});
+   const before=pair.map(snapshot),sun=snapshot(list[0]);
+   const event=resolve(list,...pair,days,()=>next++);
+   if(event){
+    event.before=before;event.sun=sun;event.sunAfter=snapshot(list[0]);
+    event.after=list.filter(b=>pair.includes(b)||b.id>=firstId).map(snapshot);
+    impacts.push(event);events.push(event);
+   }else events.push({day:days,mode:'accretion',ids:before.map(b=>b.id)});
    field=gravity(list);
   }
   original=energy(list);
  }
  handleContacts();
  return {
-  list,impacts,losses,get days(){return days},
+  list,impacts,losses,events,tidal,get days(){return days},
   drift(){return original?Math.abs((energy(list)-original)/original):0},
   advance(duration,observe){
    const target=days+duration;
@@ -78,7 +85,7 @@ export function simulation(list,tidal=false){
     if(field.contact){handleContacts();break}
     if(tidal){
      const loss=strip(list,dt,()=>next++,days);
-     if(loss){losses.push(loss);field=gravity(list);handleContacts();break}
+     if(loss){losses.push(loss);events.push({...loss,mode:"tide"});field=gravity(list);handleContacts();break}
     }
    }
    return days;

@@ -14,6 +14,12 @@ bar.innerHTML=`<a class="wordmark" href="index.html"><img src="assets/icon.svg" 
 <button class="sections" aria-controls="directory" aria-expanded="false">Menu ☰</button>
 <div id="directory" role="navigation" aria-label="All pages" hidden>${pages.map(link).join('')}<a href="solar-system.html#space-lab">Space Lab</a><a href="solar-system.html#explore">Full catalog</a></div>`;
 const menu=bar.querySelector('.sections'),directory=bar.querySelector('#directory');
+const searchTrigger=document.querySelector('.search-trigger');
+if(searchTrigger){
+ directory.append(searchTrigger);
+ searchTrigger.hidden=false;
+ searchTrigger.style.justifySelf='stretch';
+}
 function toggle(open){
  directory.hidden=!open;menu.setAttribute('aria-expanded',open);menu.textContent=open?'Close ×':'Menu ☰';
 }

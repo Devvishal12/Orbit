@@ -1,5 +1,5 @@
 import {tr as t} from './lab-language.js';
-import {aim,AU,initial,simulation,companion,distance} from './sandbox-gravity.js';
+import {predictImpact,aim,AU,initial,simulation,companion,distance} from './sandbox-gravity.js';
 
 const names=['Sun','Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune','Companion'];
 const hindi=['सूर्य','बुध','शुक्र','पृथ्वी','मंगल','बृहस्पति','शनि','अरुण','वरुण','दूसरा तारा'];
@@ -58,6 +58,40 @@ function impactFilm(c,event,u){
  c.restore();
 }
 
+function plotTrajectory(ctx,data){
+ const {path,point,ra,rb,source,target,event}=data;
+ const xs=path.map(p=>p[0]),ys=path.map(p=>-p[1]);
+ const left=Math.min(-rb,Math.min(...xs)-ra),right=Math.max(rb,Math.max(...xs)+ra);
+ const top=Math.min(-rb,Math.min(...ys)-ra),bottom=Math.max(rb,Math.max(...ys)+ra);
+ const scale=Math.min(636/(right-left),246/(bottom-top));
+ const X=p=>360+scale*(p[0]-(left+right)/2),Y=p=>180-scale*(p[1]+(top+bottom)/2);
+ ctx.save();ctx.fillStyle='#051020';ctx.fillRect(0,0,720,360);
+ ctx.strokeStyle='#37516b';ctx.strokeRect(1,1,718,358);
+ ctx.font='bold 25px sans-serif';ctx.fillStyle='#dceeff';
+ ctx.fillText(name(source)+' → '+name(target),22,34);
+ ctx.textAlign='right';ctx.fillStyle='#ffb375';ctx.fillText(t('Impact view','टक्कर दृश्य'),698,34);
+ function orb(p,r,id){
+  const x=X(p),y=Y(p),radius=Math.max(3,r*scale);
+  const g=ctx.createRadialGradient(x-radius*.4,y-radius*.4,0,x,y,radius);
+  g.addColorStop(0,'#fff9de');g.addColorStop(.55,colors[id]);g.addColorStop(1,'#1c2840');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,radius,0,7);ctx.fill();
+ }
+ orb([0,0],rb,target);
+ ctx.strokeStyle='#78eaff';ctx.lineWidth=4;ctx.setLineDash([10,6]);ctx.beginPath();
+ for(const p of path)ctx.lineTo(X(p),Y(p));
+ ctx.stroke();ctx.setLineDash([]);orb(path[0],ra,source);
+ if(point){
+  const last=path.at(-1);
+  ctx.strokeStyle=colors[source];ctx.lineWidth=2;ctx.beginPath();
+  ctx.arc(X(last),Y(last),ra*scale,0,7);ctx.stroke();
+  ctx.strokeStyle='#ff682e';ctx.lineWidth=5;ctx.beginPath();ctx.arc(X(point),Y(point),10,0,7);ctx.stroke();
+  ctx.fillStyle='white';ctx.beginPath();ctx.arc(X(point),Y(point),5,0,7);ctx.fill();
+ }
+ ctx.textAlign='center';ctx.fillStyle='#ffce94';ctx.font='bold 24px sans-serif';
+ ctx.fillText(event?'T+ '+(event.day*1440).toFixed(2)+' min  ·  '+event.speed.toFixed(2)+' km/s  ·  '+event.angle.toFixed(1)+'°':t('No contact predicted','टक्कर का अनुमान नहीं'),360,342);
+ ctx.restore();
+}
+
 export function mountSandbox(root,prev={}){
  const labels=t(['Earth shift vs original','Distance from Sun','Sun-relative speed','Energy drift','Net gravity','Active bodies'],['मूल पथ से पृथ्वी का अंतर','सूर्य से दूरी','सूर्य के सापेक्ष गति','ऊर्जा की संख्यात्मक त्रुटि','कुल गुरुत्वीय त्वरण','सक्रिय पिंड']);
  root.insertAdjacentHTML('beforeend',`<section class="lab-panel atlas-surface" id="sandbox-lab">
@@ -86,6 +120,8 @@ export function mountSandbox(root,prev={}){
  <div class="line"><label>${t('Drag from','किस ग्रह को खींचें')}<select id="sb-from"></select></label><label>${t('Drop onto','लक्ष्य ग्रह')}<select id="sb-to"></select></label></div>
  <label>${t('Initial relative speed','शुरुआती सापेक्ष गति')}<output></output><input id="sb-speed" type="range" min="1" max="120" value="25" step="0.1"></label>
  <label>${t('Target impact angle · 0° head-on','टक्कर का कोण · 0° सीधा')}<output></output><input id="sb-angle" type="range" min="0" max="85" value="30"></label>
+ <canvas width="720" height="360" role="img" aria-label="${t('Predicted trajectory relative to the target','लक्ष्य के सापेक्ष अनुमानित पथ')}" style="max-width:720px;margin:12px auto"></canvas>
+ <div>${t('Cyan shows the flight path relative to the target. The orange ring marks first contact on its surface.','नीली रेखा लक्ष्य के सापेक्ष रास्ता दिखाती है। नारंगी घेरा सतह पर पहली टक्कर की जगह है।')}</div>
  <small></small><div class="line"><button class="run">${t('Launch collision','टक्कर शुरू करें')}</button></div>
  <div>${t('Drag one planet onto another or use the menus. Launch restarts the system and places the first planet four combined radii from its target. Close-up playback slows automatically.','एक ग्रह को दूसरे पर खींचें या सूची से चुनें। प्रयोग फिर शुरू होगा और पहला ग्रह लक्ष्य से संयुक्त त्रिज्या की चार गुना दूरी पर रखा जाएगा। पास का दृश्य धीमा चलेगा।')}</div>
  </div>
@@ -217,8 +253,7 @@ export function mountSandbox(root,prev={}){
   star.disabled=!off.has(9)&&names.length-off.size===2;
   draw();
  }
- function build(id=+body.value){
-  stop();pending=0;history=[];age=0;effect=null;replay.disabled=true;log.textContent='';play.disabled=step.disabled=false;
+ function launchList(){
   const list=initial(epoch).filter(b=>!off.has(b.id));
   for(const b of list)b.gm*=weights[b.id];
   if(!off.has(9)){
@@ -227,6 +262,11 @@ export function mountSandbox(root,prev={}){
    other.v[1]=Math.sqrt((other.gm+list[0].gm)/+dist.value);
    list.push(other);
   }
+  return list;
+ }
+ function build(id=+body.value){
+  stop();pending=0;history=[];age=0;effect=null;replay.disabled=true;log.textContent='';play.disabled=step.disabled=false;
+  const list=launchList();
   closeTime=0;zoom.querySelector('[data-auto]')?.remove();
   if(!zoom.value)zoom.value=7;
   if(shot){
@@ -251,7 +291,7 @@ export function mountSandbox(root,prev={}){
   body.innerHTML=names.map((_,i)=>`<option value="${i}">${name(i)} · ${off.has(i)?t('off','बंद'):weights[i]+'×'}</option>`).join('');
   body.value=id;
   summary.textContent=names.map((_,i)=>off.has(i)?i===9?'':name(i)+' −':weights[i]!==1||i===9?name(i)+' '+weights[i]+'×':'').filter(Boolean).join(' · ')||t('Original system','मूल सौर मंडल');
-  choices();
+  cached=null;choices();
   if(shot)summary.textContent=name(shot.a)+' → '+name(shot.b)+' · '+shot.speed+' km/s · '+shot.angle+'°';
   if(demo)summary.textContent=t('Earth–Mars demo · approach speed ','पृथ्वी–मंगल प्रयोग · शुरुआती गति ')+demo+' km/s · '+t('offset ','विचलन ')+(demo===25?8500:0)+' km';
   select();
@@ -279,15 +319,24 @@ export function mountSandbox(root,prev={}){
  const [speedText,angleText]=tools.querySelectorAll('output');
  const launch=tools.querySelector('button'),prediction=tools.querySelector('small');
  let shot=null,closeTime=0,drag=null;
+ const chart=tools.querySelector('canvas'),chartCtx=chart.getContext('2d');
+ let cached;
+ function forecast(source,target){
+  const key=[source,target,speed.value,angle.value].join('/');
+  if(cached?.key!==key)cached={key,data:predictImpact(launchList(),source,target,+speed.value,+angle.value)};
+  return cached.data;
+ }
  function preview(){
   const a=sim.list.find(b=>b.id===+from.value),b=sim.list.find(b=>b.id===+to.value);
   launch.disabled=!a||!b||a===b;
   speed.min=1;
+  chart.style.display=launch.disabled?'none':'block';
   if(!launch.disabled){
-   const result=aim(a,b,+speed.value,+angle.value);
+   const result=forecast(a.id,b.id);
+   plotTrajectory(chartCtx,result);
    speed.min=Math.max(1,result.min);
    if(+speed.value<result.min)speed.value=result.min;
-   prediction.textContent=t('Expected contact ≈ ','अनुमानित टक्कर ≈ ')+result.contact.toFixed(2)+' km/s · '+t('Minimum entry ','न्यूनतम शुरुआती गति ')+speed.min+' km/s';
+   prediction.textContent=t('Expected contact ≈ ','अनुमानित टक्कर ≈ ')+(result.event?.speed.toFixed(2)??'—')+' km/s · '+t('Minimum entry ','न्यूनतम शुरुआती गति ')+speed.min+' km/s';
   }else prediction.textContent=t('Choose two different planets.','दो अलग ग्रह चुनें।');
   speedText.textContent=speed.value+' km/s';angleText.textContent=angle.value+'°';
  }
@@ -326,12 +375,19 @@ export function mountSandbox(root,prev={}){
  canvas.onpointermove=e=>{
   if(!drag||drag.pointer!==e.pointerId||!planet(drag))return;
   const {x,y,hit}=point(e);draw();
-  c.save();c.strokeStyle='#80ebff';c.setLineDash([6,5]);c.lineWidth=3;c.beginPath();
-  c.moveTo(drag.x,drag.y);c.lineTo(x,y);c.stroke();
-  c.fillStyle=colors[drag.id];c.beginPath();c.arc(x,y,11,0,7);c.fill();
-  const valid=planet(hit)&&hit.id!==drag.id;
-  if(valid){c.beginPath();c.arc(hit.x,hit.y,25,0,7);c.stroke()}
-  c.fillStyle='white';c.fillText(name(drag.id)+(valid?' → '+name(hit.id):''),30,80);c.restore();
+  const candidates=hits.filter(p=>planet(p)&&p.id!==drag.id);
+  const distTo=p=>Math.hypot(x-p.x,y-p.y);
+  const nearest=candidates.sort((a,b)=>distTo(a)-distTo(b))[0];
+  c.save();c.fillStyle=colors[drag.id];c.beginPath();c.arc(x,y,11,0,7);c.fill();
+  if(nearest){
+   const valid=hit===nearest;
+   c.strokeStyle=valid?'#ffb375':'#80ebff';c.lineWidth=3;
+   c.beginPath();c.arc(nearest.x,nearest.y,24,0,7);c.stroke();
+   const data=forecast(drag.id,nearest.id);
+   c.translate(x>480?10:504,y>340?14:441);c.scale(.62,.62);
+   plotTrajectory(c,data);
+  }
+  c.restore();
  };
  function finish(e){
   if(!drag||drag.pointer!==e.pointerId)return;

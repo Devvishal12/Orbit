@@ -63,7 +63,7 @@ export function simulation(list){
  return {
   list,impacts,get days(){return days},
   drift(){return original?Math.abs((energy(list)-original)/original):0},
-  advance(duration){
+  advance(duration,observe){
    const target=days+duration;
    // Velocity Verlet. Bound the work on a single animation frame.
    for(let n=0;n<512&&days<target;n++){
@@ -74,6 +74,7 @@ export function simulation(list){
     }
     days+=dt;field=gravity(list);
     for(const b of list)for(let k=0;k<3;k++)b.v[k]+=.5*dt*b.a[k];
+    if(observe)observe(field.contact);
     if(field.contact){handleContacts();break}
    }
    return days;
@@ -94,4 +95,24 @@ export function aim(a,b,speed,degrees){
  return {min,contact:contact*AU/86400,scale:5*R,pace:R/contact,
   p:[b.p[0]+4*R*x,b.p[1]+4*R*y,b.p[2]],
   v:[b.v[0]-vr*x-vt*y,b.v[1]-vr*y+vt*x,b.v[2]]};
+}
+
+// Run on a fresh launch list. Sample before the collision resolver replaces
+// the bodies. Coordinates are relative to the moving target, in AU.
+export function predictImpact(list,source,target,speed,angle){
+ const a=list.find(b=>b.id===source),b=list.find(b=>b.id===target);
+ const plan=aim(a,b,speed,angle);
+ a.p=plan.p;a.v=plan.v;
+ const model=simulation(list),path=[];
+ let point=null;
+ function record(pair){
+  const r=a.p.map((x,k)=>x-b.p[k]);
+  path.push(r);
+  if(pair?.includes(a)&&pair.includes(b))point=r.map(x=>x*b.r/Math.hypot(...r));
+ }
+ const ra=a.r,rb=b.r;
+ record();
+ for(let i=0;i<8&&!model.impacts.length&&model.days<40*plan.pace;i++)
+  model.advance(40*plan.pace-model.days,record);
+ return {path,point,ra,rb,source,target,min:plan.min,event:point?model.impacts[0]:null};
 }

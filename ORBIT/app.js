@@ -594,6 +594,7 @@ for (const nav of navLinks) {
 }
 function updateNav() {
   const hash = location.hash || '#explore';
+  if(hash==='#moon-directory'){selectCategory('Moons');moonDirectory.scrollIntoView()}
   const category = globeRoutes.get(hash);
   if (category && selected !== category) {
     selectCategory(category);

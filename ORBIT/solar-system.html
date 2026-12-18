@@ -9,7 +9,46 @@
   <title>3D Solar System — ORBIT</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
-  <script type="module" src="space-lab.js"></script>
+  <script type="module">
+    import {initLanguage} from './lab-language.js';
+    initLanguage();
+    const params=new URLSearchParams(location.search);
+    let loading=false;
+    async function loadLab(){
+      const hash=location.hash;
+      if(loading || !hash || (document.getElementById(hash.slice(1)) && hash!=='#space-lab'))return;
+      loading=true;
+      const lab=document.getElementById('space-lab');
+      lab.setAttribute('aria-busy','true');
+      try{
+        await import('./space-lab.js');
+      }catch(error){
+        loading=false;
+        lab.textContent='Space Lab could not load. Refresh to retry.';
+        console.error(error);
+        return;
+      }finally{lab.removeAttribute('aria-busy')}
+      const target=document.getElementById(location.hash.slice(1));
+      if(!target || !lab.contains(target))return;
+      target.scrollIntoView();
+      if(params.has('mission')){
+        const destination=document.querySelector('#lab-destination');
+        const mission=document.querySelector('#lab-mission');
+        if(destination && mission){
+          destination.value='all';
+          destination.dispatchEvent(new Event('change'));
+          const option=Array.from(mission.options).find(o=>o.text===params.get('mission'));
+          if(option){
+            mission.value=option.value;
+            mission.dispatchEvent(new Event('change'));
+            requestAnimationFrame(()=>mission.closest('.lab-panel')?.scrollIntoView());
+          }
+        }
+      }
+    }
+    window.addEventListener('hashchange',loadLab);
+    loadLab();
+  </script>
   <link rel="stylesheet" href="full-catalog.css">
   <script type="module" src="full-catalog.js"></script>
   <style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){::view-transition-group(*){animation:none}}</style>
@@ -355,20 +394,6 @@ body.immersive #system .map-frame{position:fixed;inset:0;z-index:1000;width:100%
     if(mode||location.hash==='#map-timeline')controls.open=true;
     if(mode==='demo')document.querySelector('#map-demo').click();
     if(mode==='date')document.querySelector('#map-date').focus({preventScroll:true});
-    if(params.has('mission')){
-      const destination=document.querySelector('#lab-destination');
-      const mission=document.querySelector('#lab-mission');
-      if(destination && mission){
-        destination.value='all';
-        destination.dispatchEvent(new Event('change'));
-        const option=Array.from(mission.options).find(o=>o.text===params.get('mission'));
-        if(option){
-          mission.value=option.value;
-          mission.dispatchEvent(new Event('change'));
-          window.addEventListener('load',()=>mission.closest('.lab-panel').scrollIntoView());
-        }
-      }
-    }
     if(mode==='timeline'||location.hash==='#map-timeline'){
       const control=document.querySelector('#map-timelapse');
       if(control.getAttribute('aria-pressed')!=='true')control.click();

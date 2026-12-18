@@ -141,3 +141,28 @@ html[data-atlas] #planet-lab p{color:#d1dbea}
 @media(prefers-reduced-motion:reduce){
  html[data-atlas] :is(button,a):hover{transform:none!important;transition:none!important}
 }
+
+/* Keep the published palette on light Solar System pages as well. */
+html[data-atlas] body.light:has(.site-header){
+ --bg:var(--paper);--text:var(--ink);--panel:var(--surface);--panel-raised:var(--surface);
+ --line:var(--edge);--muted:color-mix(in srgb,var(--ink) 74%,var(--paper));--accent:inherit
+}
+html[data-atlas] :is(a,button,input,select,summary):focus-visible{
+ outline:3px solid currentColor;outline-offset:3px
+}
+html[data-atlas] #directory{
+ grid-template-columns:repeat(2,minmax(0,1fr));overscroll-behavior:contain;
+ box-shadow:0 16px 44px #0003;border-color:var(--edge)
+}
+html[data-atlas] #directory a{overflow-wrap:anywhere;line-height:1.4}
+html[data-atlas] #directory a[aria-current]{
+ background:color-mix(in srgb,var(--accent) 12%,var(--surface))
+}
+#space-lab[aria-busy=true]::before{content:"Loading Space Lab…";color:var(--text)}
+html[lang=hi] #space-lab[aria-busy=true]::before{content:"प्रयोगशाला लोड हो रही है…"}
+@media(max-width:580px){
+ html[data-atlas] .orbit-bar :is(button,a){min-height:44px;box-sizing:border-box}
+ html[data-atlas] .orbit-bar .palette{min-width:44px}
+ html[data-atlas] #directory{right:3%;width:94vw;box-sizing:border-box;padding:6px}
+ html[data-atlas] #directory a{display:flex;align-items:center;padding:10px;font-size:14px}
+}

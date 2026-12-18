@@ -23,7 +23,7 @@ function add(r){
 }
 // Rounded mean diameters (km), masses (kg) and heliocentric semimajor axes (AU).
 const physical={
-  sun:[1392700,1.9885e30,0],mercury:[4879,3.301e23,.387],venus:[12104,4.867e24,.723],
+  sun:[1391400,1.9885e30,0],mercury:[4879,3.301e23,.387],venus:[12104,4.867e24,.723],
   earth:[12742,5.972e24,1],mars:[6779,6.417e23,1.524],jupiter:[139820,1.898e27,5.203],
   saturn:[116460,5.683e26,9.537],uranus:[50724,8.681e25,19.19],neptune:[49244,1.024e26,30.07],
   ceres:[939,9.38e20],pluto:[2377,1.303e22],haumea:[1595,4.01e21],makemake:[1430],eris:[2326,1.647e22],
@@ -69,7 +69,9 @@ async function load(kind){
     const res=await fetch(kind===9?'planet-register.json':'earth-register.json');
     if(!res.ok)throw Error();
     const rows=await res.json();
+    // Yield between batches so loading the archive does not block typing.
     for(const [i,row] of rows.entries()){
+      if(i && i%1000===0)await new Promise(resolve=>setTimeout(resolve,0));
       const [name,date,id,worlds,owner,,kg]=row;
       add({name,date,host:worlds.join(', '),alias:[owner,id,row[9],row[18]].join(' '),kind,
         key:[kind,row[16],id,i].join('/'),mass:Number(kg)>0?Number(kg):null,owner,id,url:'missions.html#register'});
@@ -84,7 +86,7 @@ function status(){
 const pageSize=18;
 let page=0,list=false,stars=false,query='',kind='',timer;
 const bounds=['','','','','',''];
-const labels=()=>[t('Diameter','व्यास')+' · km',t('Mass','द्रव्यमान')+' · kg',t('Solar orbit','सौर कक्षा')+' · AU'];
+const labels=()=>[t('Approx. diameter','अनुमानित व्यास')+' · km',t('Mass','द्रव्यमान')+' · kg',t('Orbital semimajor axis','कक्षा का अर्ध-दीर्घ अक्ष')+' · AU'];
 const format=n=>n==null?'—':n>=1e9?n.toExponential(3):n.toLocaleString('en-US',{maximumSignificantDigits:6});
 function shell(){
   root.innerHTML=`<button data-act="classic" id="fc-classic">${t('Classic explorer','पुराना एक्सप्लोरर')} ⇄</button>
@@ -117,9 +119,11 @@ function image(r){
 function render(){
   status();
   const terms=normalize(query).split(' ').filter(Boolean);
+  const ranged=bounds.some(v=>v!=='');
   const matches=records.filter(r=>{
     if((kind!==''&&r.kind!==Number(kind))||(stars&&!saved.has(r.key)))return false;
     if(!terms.every(s=>r.search.includes(s)))return false;
+    if(!ranged)return true;
     return bounds.every((v,i)=>{
       if(v==='')return true;
       const n=i<2?r.size:i<4?r.mass:r.au;
@@ -193,7 +197,7 @@ function show(rows){
     ${one?`<div id="fc-preview">${image(r)}</div><p>${esc(r.note?.()||t(r.body?.line,''))}</p>`:''}
     <div class="fc-scroll"><table><thead><tr><th></th>${rows.map(a=>`<th>${esc(title(a))}</th>`).join('')}</tr></thead>
     <tbody>${fields.filter(([,get])=>rows.some(a=>get(a)&&get(a)!=='—')).map(([label,get])=>`<tr><th>${label}</th>${rows.map(a=>`<td>${esc(get(a)||'—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <p>${t('AU uses the parent orbit for moons. Values are approximate.','चंद्रमा के लिए AU उसके ग्रह की कक्षा है। मान अनुमानित हैं।')}</p>
+    <p>${t('Planet diameters use mean radii. Moon distances in AU refer to the parent orbit. Values are approximate.','ग्रहों के व्यास औसत त्रिज्या से हैं। चंद्रमा के लिए AU उसके ग्रह की कक्षा है। मान अनुमानित हैं।')}</p>
     ${one?`<a href="${esc(url)}">${t('Source / directory','स्रोत / सूची')} ↗</a> ${r.body||r.indexInSystem!=null?`<button ${r.body?`data-object="${r.body.id}"`:`data-moon-index="${r.indexInSystem}" data-moon-planet="${r.parent}"`}>${t('Full profile','पूरी प्रोफ़ाइल')} →</button>`:''}`:''}`;
   dialog.showModal();
   dialog.scrollTop=0;

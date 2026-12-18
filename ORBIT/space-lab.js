@@ -8,7 +8,7 @@ import {mountPhysics} from "./lab-physics.js";
 import {mountOrbitExperiment,worlds} from "./lab-orbit.js";
 import {bodies} from './data.js';
 import {planetDetails} from './planets.js';
-import {tr, initLanguage} from './lab-language.js';
+import {tr} from './lab-language.js';
 import {additionalJourneys} from './lab-missions.js';
 import {eclipseSimulatorMarkup, eclipseCatalogMarkup, mountEclipses} from './lab-eclipses.js';
 import {atomicClockMarkup, mountAtomicClock} from './atomic-clock.js';
@@ -204,4 +204,4 @@ function mount() {
   q('lab-tour-next').onclick=()=>{tour=(tour+1)%tours.length;showTour();};showTour();
 }
 document.addEventListener('orbit-language', mount);
-initLanguage();
+mount();

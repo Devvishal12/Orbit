@@ -44,9 +44,34 @@ theme.onclick=()=>{
  }
 };
 apply();window.addEventListener('pageshow',apply);
+window.addEventListener('storage',event=>{
+ if(event.key==='orbit-theme'||event.key===null)apply();
+});
+function markRoute(){
+ if(current!=='solar-system')return;
+ const hash=location.hash;
+ const section=document.getElementById(hash.slice(1))?.closest('main > section');
+ const active=section?.id==='explore'?'#explore':
+   section?.id==='space-lab'||hash.endsWith('-lab')?'#space-lab':'';
+ for(const a of bar.querySelectorAll('a[href^="solar-system.html"]')){
+   if(a.hash===active)a.setAttribute('aria-current','page');
+   else a.removeAttribute('aria-current');
+ }
+ toggle(false);
+}
+markRoute();
+window.addEventListener('hashchange',markRoute);
 const ist=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',timeStyle:'medium'});
-function tick(){bar.querySelector('time').textContent=ist.format(Date.now())+' IST'}
-tick();setInterval(tick,1000);
+const clock=bar.querySelector('time');
+let clockTimer;
+function tick(){
+ clearTimeout(clockTimer);
+ if(document.hidden)return;
+ clock.textContent=ist.format(Date.now())+' IST';
+ clockTimer=setTimeout(tick,1000-Date.now()%1000);
+}
+document.addEventListener('visibilitychange',tick);
+tick();
 
 const intro=document.querySelector('.hero .intro');
 const lookup=document.getElementById('lookup');

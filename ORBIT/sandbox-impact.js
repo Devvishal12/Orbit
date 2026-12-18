@@ -17,7 +17,13 @@ export function resolve(list,a,b,day,nextId){
  const event={day,id:a.id,lost:b.id,speed:v*speedUnit,angle:Math.asin(sine)*180/Math.PI,mode:'merge',fraction:0};
  const centre=offset(a.p,dp,f),velocity=offset(a.v,dv,f);
  const swept=a.debris||b.debris,star=[a.id,b.id].some(id=>id===0||id===9);
- const gas=[a.id,b.id].some(id=>id>=5&&id<=8);
+ if(a.hole||b.hole){
+  a.p=centre;a.v=velocity;a.gm=total;a.hole=true;
+  a.r=2*total*(speedUnit/299792.458)**2;
+  if(!swept)a.parts=[...(a.parts||[a.id]),...(b.parts||[b.id])];
+  list.splice(list.indexOf(b),1);event.mode='absorb';return swept?null:event;
+ }
+ const gas=a.gas||b.gas||[a.id,b.id].some(id=>id>=5&&id<=8);
  // Oblique survivors retain tangential velocity and lose normal energy.
  const outgoing=offset(dv,n,-1.35*normal);
  if(!swept&&!star&&d&&normal<0&&sine>Math.max(a.r,b.r)/R&&Math.hypot(...outgoing)>escape){

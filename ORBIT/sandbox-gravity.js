@@ -46,11 +46,11 @@ function gravity(list){
  }
  return {limit,contact};
 }
-export function simulation(list){
+export function simulation(list,tidal=false){
  let field=gravity(list),days=0;
  const impacts=[];
  let original;
- let next=11;
+ let next=12;const losses=[];
  function handleContacts(){
   for(;field.contact;){
    const event=resolve(list,...field.contact,days,()=>next++);
@@ -61,7 +61,7 @@ export function simulation(list){
  }
  handleContacts();
  return {
-  list,impacts,get days(){return days},
+  list,impacts,losses,get days(){return days},
   drift(){return original?Math.abs((energy(list)-original)/original):0},
   advance(duration,observe){
    const target=days+duration;
@@ -76,6 +76,10 @@ export function simulation(list){
     for(const b of list)for(let k=0;k<3;k++)b.v[k]+=.5*dt*b.a[k];
     if(observe)observe(field.contact);
     if(field.contact){handleContacts();break}
+    if(tidal){
+     const loss=strip(list,dt,()=>next++,days);
+     if(loss){losses.push(loss);field=gravity(list);handleContacts();break}
+    }
    }
    return days;
   }
@@ -115,4 +119,61 @@ export function predictImpact(list,source,target,speed,angle){
  for(let i=0;i<8&&!model.impacts.length&&model.days<40*plan.pace;i++)
   model.advance(40*plan.pace-model.days,record);
  return {path,point,ra,rb,source,target,min:plan.min,event:point?model.impacts[0]:null};
+}
+
+// Circular initial conditions in the Sun-relative frame (not an N-body equilibrium).
+export function extraBody(sun,{hole,mass,density,distance:radius,phase,inclination}){
+ const gm=mass*MassProduct(hole?Body.Sun:Body.Earth);
+ const r=hole?2*gm/(299792.458*86400/AU)**2:
+  Math.cbrt(3*gm/(4*Math.PI*6.67430e-11*86400**2*density));
+ const a=phase*Math.PI/180,i=inclination*Math.PI/180;
+ const speed=Math.sqrt((sun.gm+gm)/radius);
+ return {id:hole?11:10,hole,gas:!hole&&density<1500,gm,base:gm,r,
+  p:[radius*Math.cos(a),radius*Math.sin(a),0].map((x,k)=>sun.p[k]+x),
+  v:[-Math.sin(a)*Math.cos(i),Math.cos(a)*Math.cos(i),Math.sin(i)].map((x,k)=>sun.v[k]+speed*x),a:[0,0,0]};
+}
+export function fieldAt(list,p){
+ const field=[0,0,0];
+ for(const b of list){
+  const d=distance(b.p,p);
+  if(d<=b.r)continue;
+  const factor=b.gm/d**3;
+  for(let k=0;k<3;k++)field[k]+=(b.p[k]-p[k])*factor;
+ }
+ return field;
+}
+// Fluid Roche estimate for a small satellite near a much larger primary.
+export function tides(list,b){
+ if(!b||b.debris||b.hole||b.id===0||b.id===9)return null;
+ let best=null;
+ for(const host of list){
+  if(host.debris||host.gm<10*b.gm)continue;
+  const d=distance(host.p,b.p),limit=2.44*b.r*Math.cbrt(host.gm/b.gm);
+  if(!best||d/limit<best.ratio)best={host,d,limit,ratio:d/limit,
+   differential:2*host.gm*b.r/d**3*AU*1000/86400**2};
+ }
+ return best;
+}
+
+// Optional illustrative stripping after sustained exposure. Opposite
+// parcels inherit local corotation, retaining total mass and linear momentum.
+function strip(list,dt,nextId,day){
+ for(const b of list){
+  if(b.stripped)continue;
+  const tide=tides(list,b);
+  if(!tide||tide.ratio>=1){b.exposure=0;continue}
+  b.exposure=(b.exposure||0)+dt*(tide.ratio**-3-1)/Math.sqrt(b.r**3/b.gm);
+  if(b.exposure<1||list.filter(o=>o.debris).length>22)continue;
+  const {host,d}=tide;
+  if(d<host.r+2*b.r)continue;
+  const n=b.p.map((x,i)=>(x-host.p[i])/d),dv=b.v.map((x,i)=>x-host.v[i]);
+  const radial=dv.reduce((s,x,i)=>s+x*n[i],0);
+  for(const side of [-1,1]){
+   const x=side*1.65*b.r;
+   list.push({id:nextId(),debris:true,gm:b.gm*.15,r:b.r*Math.cbrt(.15),
+    p:b.p.map((v,i)=>v+x*n[i]),v:b.v.map((v,i)=>v+x*(dv[i]-radial*n[i])/d),a:[0,0,0]});
+  }
+  b.gm*=.7;b.r*=Math.cbrt(.7);b.stripped=true;
+  return {id:b.id,host:host.id,day};
+ }
 }

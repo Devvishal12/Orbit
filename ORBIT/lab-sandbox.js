@@ -1,21 +1,21 @@
 import {tr as t} from './lab-language.js';
-import {predictImpact,aim,AU,initial,simulation,companion,distance} from './sandbox-gravity.js';
+import {fieldAt,tides,extraBody,predictImpact,aim,AU,initial,simulation,companion,distance} from './sandbox-gravity.js';
 
-const names=['Sun','Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune','Companion'];
-const hindi=['सूर्य','बुध','शुक्र','पृथ्वी','मंगल','बृहस्पति','शनि','अरुण','वरुण','दूसरा तारा'];
+const names=['Sun','Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune','Companion','Custom','Black hole'];
+const hindi=['सूर्य','बुध','शुक्र','पृथ्वी','मंगल','बृहस्पति','शनि','अरुण','वरुण','दूसरा तारा','नया ग्रह','ब्लैक होल'];
 const name=i=>t(names[i],hindi[i]);
-const colors=['#ffbd54','#beb5a6','#ffdf9a','#56ccff','#ff8355','#ffc391','#f6deab','#8efaff','#739aff','#fff5ce'];
+const colors=['#ffbd54','#beb5a6','#ffdf9a','#56ccff','#ff8355','#ffc391','#f6deab','#8efaff','#739aff','#fff5ce','#79f5aa','#cf97ff'];
 const rel=(a,b)=>a.map((x,k)=>x-b[k]);
 const number=new Intl.NumberFormat('en-US',{maximumSignificantDigits:5});
 const fmt=x=>number.format(x);
 
 const outcome=mode=>({
- merge:t('Merger','विलय'),skim:t('Hit and run','टकराकर अलग'),
+ absorb:t('Absorption','अवशोषण'),merge:t('Merger','विलय'),skim:t('Hit and run','टकराकर अलग'),
  break:t('Disruption','विखंडन'),erode:t('Partial breakup','आंशिक टूटन'),strip:t('Gas loss','गैस का नुकसान')
 })[mode];
 // The close-up illustrates the event. The main map integrates the massive fragments.
 function impactFilm(c,event,u){
- const gas=[event.id,event.lost].some(i=>i===0||i>=5);
+ const gas=[event.id,event.lost].some(i=>i===0||(i>=5&&i<=9));
  c.save();c.translate(758,500);
  c.fillStyle='#040917f5';c.fillRect(-190,-146,380,292);
  c.strokeStyle='#476077';c.strokeRect(-190,-146,380,292);
@@ -26,7 +26,10 @@ function impactFilm(c,event,u){
   c.fillStyle=g;c.beginPath();c.arc(x,0,r,0,7);c.fill();
  }
  const k=Math.min(1,u*3),fade=Math.min(1,4*u);
- if(event.mode==='skim'){
+ if(event.mode==='absorb'){
+  orb(0,51,'#bc74fa');orb(110*(1-u),22*(1-u),'#ffab50');
+  c.fillStyle='black';c.beginPath();c.arc(0,0,44,0,7);c.fill();
+ }else if(event.mode==='skim'){
   orb(-27-92*u,43,colors[event.id]);
   c.save();c.translate(0,-85*u);orb(48+72*u,25,colors[event.lost]);c.restore();
  }else{
@@ -102,7 +105,7 @@ export function mountSandbox(root,prev={}){
  <canvas width="960" height="680" role="img" aria-label="${t('Top view of simulated solar system','सौर मंडल का ऊपरी दृश्य')}"></canvas>
  <div class="line playback"><button class="run"></button><button>+1 ${t('day','दिन')}</button><button>${t('Restart','फिर से')}</button>
  <select id="sb-rate" aria-label="Days per second"><option value="1">1 d/s</option><option value="30">30 d/s</option><option selected value="120">120 d/s</option><option value="365">365 d/s</option><option value="1000">1000 d/s</option></select></div>
- <div class="line"><label>${t('View radius','दृश्य त्रिज्या')}<select id="sb-zoom">${[.01,.1,1.3,2.2,7,15,36,75,150].map(r=>`<option value="${r}" ${r===7?'selected':''}>${r} AU</option>`).join('')}</select></label>
+ <div class="line"><label>${t('View radius','दृश्य त्रिज्या')}<select id="sb-zoom">${[.002,.01,.1,1.3,2.2,7,15,36,75,150].map(r=>`<option value="${r}" ${r===7?'selected':''}>${r} AU</option>`).join('')}</select></label>
  <label>${t('Camera','कैमरा')}<select id="sb-focus"><option value="sun">${name(0)}</option><option value="body">${t('Follow selection','चुना पिंड')}</option></select></label></div>
  <p role="status"></p>
  </div><div>
@@ -127,7 +130,7 @@ export function mountSandbox(root,prev={}){
  </div>
  <small id="sb-log"></small>
  <details><summary>${t('Physics, scale and limits','भौतिकी, पैमाने और सीमाएँ')}</summary>
- <p>${t('Start at today’s UTC midnight using Astronomy Engine. The Sun and all active bodies accelerate one another in 3D. The top view uses linear distances and enlarged symbols. Earth represents the Earth–Moon barycentre. Shift compares Sun-relative 3D positions at the same time.','आज की UTC मध्यरात्रि पर Astronomy Engine के आँकड़ों से शुरुआत होती है। सूर्य और सभी सक्रिय पिंड एक-दूसरे को तीन आयामों में खींचते हैं। ऊपर से दिखाए गए दृश्य में दूरी रैखिक है और चिह्न बड़े हैं। पृथ्वी का बिंदु पृथ्वी–चंद्रमा का साझा द्रव्यमान केंद्र है। अंतर सूर्य के सापेक्ष मापा जाता है।')}</p>
+ <p>${t('Start at today’s UTC midnight using Astronomy Engine. The Sun and all active bodies accelerate one another in 3D. The orthographic view uses linear distances and enlarged symbols. Earth represents the Earth–Moon barycentre. Shift compares Sun-relative 3D positions at the same time.','आज की UTC मध्यरात्रि पर Astronomy Engine के आँकड़ों से शुरुआत होती है। सूर्य और सभी सक्रिय पिंड एक-दूसरे को तीन आयामों में खींचते हैं। ऑर्थोग्राफिक दृश्य में दूरी रैखिक है और चिह्न बड़े हैं। पृथ्वी का बिंदु पृथ्वी–चंद्रमा का साझा द्रव्यमान केंद्र है। अंतर सूर्य के सापेक्ष मापा जाता है।')}</p>
  <p>${t('Newtonian velocity Verlet with steps up to 3 hours, shortened on close approaches. The companion starts with circular two-body relative velocity. Mass edits keep radii fixed. Impact outcomes use approximate energy and angle thresholds. The inset is illustrative. Up to 24 massive debris bodies gravitate and can rejoin. Secondary fragment impacts, stellar impacts and impacts at the fragment limit use simple merging. Energy drift restarts at contact. No relativity, tides or individual moons. Long-term results are illustrative.','न्यूटन के नियमों से अधिकतम तीन घंटे के कदम में गणना होती है। पास आने पर कदम घटता है। दूसरा तारा दो-पिंड वृत्तीय गति से शुरू होता है। द्रव्यमान बदलने पर त्रिज्या स्थिर रहती है। ऊर्जा और कोण से परिणाम का अनुमान है। छोटा दृश्य सांकेतिक है। 24 तक टुकड़े गुरुत्व से चलते और फिर जुड़ सकते हैं। टुकड़ों व तारों की टक्कर या सीमा भरने पर विलय माना है। संपर्क पर ऊर्जा त्रुटि फिर से गिनी जाती है। सापेक्षता, ज्वार और अलग चंद्रमा शामिल नहीं हैं।')}</p>
  <a class="source-link" href="https://github.com/cosinekitty/astronomy">Astronomy Engine ↗</a></details></section>`);
  const box=root.querySelector('#sandbox-lab'),canvas=box.querySelector('canvas'),c=canvas.getContext('2d');
@@ -139,31 +142,115 @@ export function mountSandbox(root,prev={}){
  const demoButton=box.querySelector('#sb-demo'),replay=box.querySelector('#sb-replay'),log=box.querySelector('#sb-log');
  let demo=false,effect=null,age=0;
  const label=b=>b.parts?b.parts.map(name).join(' + '):name(b.id);
- const weights=names.map(()=>1),off=new Set([9]);
+ const weights=names.map(()=>1),off=new Set([9,10,11]);
  let sim,base,frame=0,last,history=[],hits=[],pending=0;
  for(const el of [rate,zoom,focus,dist])if(el.id in prev)el.value=prev[el.id];
+ const extras=new Map();
+ const slider=(key,label,min,max,step,value)=>`<label>${label}<output></output><input id="sb-${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+ const ctrl=id=>box.querySelector('#sb-'+id);
+ canvas.insertAdjacentHTML('afterend',`<div class="line presets"><button id="sb-top">${t('Top view','ऊपर से')}</button><button id="sb-cine" aria-pressed="false">${t('Cinema follow','घूमता कैमरा')}</button>
+ <select id="sb-field" aria-label="Gravity field"><option value="off">${t('Field off','क्षेत्र बंद')}</option><option value="all">${t('Net gravity','कुल गुरुत्व')}</option><option value="single">${t('Selected gravity','चुने पिंड का गुरुत्व')}</option></select></div>
+ <small>${t('Drag empty space to orbit. Scroll to zoom. Arrows show projected gravity in the camera plane.','खाली जगह खींचकर घुमाएँ। स्क्रॉल से ज़ूम करें। तीर कैमरे के तल में गुरुत्व की दिशा दिखाते हैं।')}</small>
+ <div class="line">${slider('yaw',t('Azimuth','दिशा'),0,360,1,0)}${slider('pitch',t('Tilt','झुकाव'),-90,90,1,0)}</div>
+ <div id="sb-tides"></div>
+ <div class="line"><button id="sb-strip" aria-pressed="false">${t('Tidal stripping','ज्वारीय टूटन')}</button><button id="sb-roche">${t('Roche demo','रोश डेमो')}</button></div>`);
+ box.querySelector('.layout').insertAdjacentHTML('afterend',`<details id="sb-maker"><summary>${t('Add a custom planet or black hole','अपना ग्रह या ब्लैक होल जोड़ें')}</summary>
+ <div class="line presets"><button id="sb-newplanet">${t('Custom planet','अपना ग्रह')}</button><button id="sb-newhole">${t('Black hole','ब्लैक होल')}</button></div>
+ <div class="layout"><div>
+ ${slider('earthmass',t('Mass · Earths','द्रव्यमान · पृथ्वी'),.1,320,.1,1)}
+ ${slider('solarmass',t('Mass · Suns','द्रव्यमान · सूर्य'),3,50,.5,5)}
+ <label>${t('Composition preset','संरचना')}<select id="sb-type"><option value="5514">Rock · Earth</option><option value="7900">Iron</option><option value="2000">Ice + rock</option><option value="1300">Gas giant</option></select></label>
+ ${slider('rho',t('Density · kg/m³','घनत्व · kg/m³'),500,10000,1,5514)}
+ </div><div>${slider('orbit',t('Distance · AU','दूरी · AU'),.1,60,.1,2.5)}
+ ${slider('phase',t('Longitude °','देशांतर °'),0,359,1,45)}
+ ${slider('inc',t('Inclination °','झुकाव °'),0,180,1,20)}</div></div>
+ <div id="sb-spec"></div><button class="run" id="sb-create"></button>
+ <p>${t('One custom planet and one black hole can coexist. Applying replaces the same type and restarts the experiment. Density sets radius. The starting velocity is circular relative to the Sun in isolation.','एक कस्टम ग्रह और एक ब्लैक होल साथ रख सकते हैं। दोबारा जोड़ने पर उसी प्रकार का पिंड बदलेगा और प्रयोग फिर शुरू होगा। घनत्व से त्रिज्या मिलती है। शुरुआती गति सूर्य के साथ दो-पिंड वृत्तीय कक्षा की है।')}</p></details>
+ <small>${t('Black holes use Newtonian gravity outside a Schwarzschild capture radius. No relativistic or gas dynamics. Fluid Roche estimates assume a small, strengthless satellite. Optional stripping releases two 15% parcels after sustained exposure, an illustrative rule.','ब्लैक होल के लिए श्वार्ज़शिल्ड सीमा के बाहर न्यूटन का गुरुत्व है। सापेक्षता और गैस प्रवाह शामिल नहीं हैं। रोश सीमा छोटे द्रव पिंड का अनुमान है। वैकल्पिक टूटन में लगातार प्रभाव के बाद 15% के दो टुकड़े निकलते हैं। यह सांकेतिक नियम है।')}</small>`);
+ let spin=0,hole=false,cinema=false,tidal=false,rocheDemo=false,pan=null;
+ const yaw=ctrl('yaw'),pitch=ctrl('pitch'),field=ctrl('field'),readout=ctrl('tides');
+ function config(){
+  return {hole,mass:+ctrl(hole?'solarmass':'earthmass').value,density:+ctrl('rho').value,distance:+ctrl('orbit').value,phase:+ctrl('phase').value,inclination:+ctrl('inc').value};
+ }
+ const seed=initial(epoch)[0];
+ function maker(){
+  for(const key of ['earthmass','rho','type','solarmass'])ctrl(key).parentElement.style.display=(key==='solarmass')===hole?'block':'none';
+  for(const el of ctrl('maker').querySelectorAll('input'))el.previousElementSibling.textContent=el.value;
+  const b=extraBody(seed,config());
+  ctrl('spec').textContent=(hole?t('Horizon radius','क्षितिज त्रिज्या'):t('Radius','त्रिज्या'))+' · '+fmt(b.r*AU)+' km';
+  ctrl('create').textContent=t('Apply · ','जोड़ें · ')+name(b.id);
+  ctrl('newhole').setAttribute('aria-pressed',String(hole));ctrl('newplanet').setAttribute('aria-pressed',String(!hole));
+ }
+ ctrl('newplanet').onclick=()=>{hole=false;maker()};
+ ctrl('newhole').onclick=()=>{hole=true;maker()};
+ ctrl('type').onchange=()=>{ctrl('rho').value=ctrl('type').value;maker()};
+ ctrl('maker').oninput=maker;maker();
+ ctrl('create').onclick=()=>{
+  const spec=config(),id=hole?11:10;
+  if(rocheDemo)off.add(10);demo=false;shot=null;rocheDemo=false;extras.set(id,spec);off.delete(id);weights[id]=1;
+  focus.value='sun';zoom.value=[1.3,2.2,7,15,36,75].find(r=>r>spec.distance);
+  build(id);canvas.scrollIntoView?.({block:'nearest'});
+ };
+ function setTides(on){tidal=on;ctrl('strip').setAttribute('aria-pressed',String(on))}
+ ctrl('strip').onclick=()=>{setTides(!tidal);build()};
+ ctrl('roche').onclick=()=>{
+  preset(0);rocheDemo=true;off.delete(10);setTides(true);focus.value='body';zoom.value=.002;rate.value=1;build(10);play.click();
+ };
+ function setCinema(on){spin=+yaw.value;cinema=on;ctrl('cine').setAttribute('aria-pressed',String(on))}
+ ctrl('cine').onclick=()=>{setCinema(!cinema);if(cinema){focus.value='body';pitch.value=48;if(!frame)play.click()}draw()};
+ ctrl('top').onclick=()=>{setCinema(false);yaw.value=pitch.value=0;draw()};
+ yaw.oninput=pitch.oninput=field.onchange=()=>draw();
+ canvas.onwheel=e=>{
+  e.preventDefault();
+  zoom.selectedIndex=Math.max(0,Math.min(zoom.options.length-1,zoom.selectedIndex+Math.sign(e.deltaY)));draw();
+ };
  const selected=()=>sim.list.find(b=>b.id===+body.value);
  function draw(){
   const sun=sim.list[0],target=selected(),centre=focus.value==='body'&&target?target:sun;
   const scale=290/+zoom.value;
-  const X=p=>480+(p[0]-centre.p[0])*scale,Y=p=>340-(p[1]-centre.p[1])*scale;
+  const az=yaw.value*Math.PI/180,tilt=pitch.value*Math.PI/180;
+  yaw.previousElementSibling.textContent=yaw.value+'°';pitch.previousElementSibling.textContent=pitch.value+'°';
+  const right=[Math.cos(az),Math.sin(az),0],up=[-Math.sin(az)*Math.cos(tilt),Math.cos(az)*Math.cos(tilt),Math.sin(tilt)];
+  const depth=[Math.sin(az)*Math.sin(tilt),-Math.cos(az)*Math.sin(tilt),Math.cos(tilt)];
+  const dot=(v,n)=>v[0]*n[0]+v[1]*n[1]+v[2]*n[2];
+  const X=p=>480+dot(rel(p,centre.p),right)*scale,Y=p=>340-dot(rel(p,centre.p),up)*scale;
   c.fillStyle='#040b1a';c.fillRect(0,0,960,680);c.fillStyle='#bfd6ff77';
   for(const [x,y,r] of dots)c.fillRect(x,y,r,r);
   c.strokeStyle='#709bc12b';c.lineWidth=1;
-  for(let i=1;i<=4;i++){c.beginPath();c.arc(480,340,72.5*i,0,7);c.stroke()}
-  for(const id of [...sim.list.map(b=>b.id),10]){
-   c.beginPath();c.strokeStyle=id===10?'#ffffff90':(colors[id]||'#ffac68')+'af';c.lineWidth=id>10?1:2;
-   c.setLineDash(id===10?[5,8]:[]);
+  for(let i=1;i<=4;i++){c.beginPath();c.ellipse(480,340,72.5*i,72.5*i*Math.abs(Math.cos(tilt)),0,0,7);c.stroke()}
+  if(field.value!=='off'){
+   const sources=field.value==='all'?sim.list:target?[target]:[];
+   c.save();c.strokeStyle='#66ecedaa';c.lineWidth=1.6;c.beginPath();
+   for(let x=32;x<960;x+=56)for(let y=65;y<640;y+=56){
+    const p=centre.p.map((v,k)=>v+((x-480)*right[k]+(340-y)*up[k])/scale);
+    const g=fieldAt(sources,p),gx=dot(g,right),gy=-dot(g,up),mag=Math.hypot(gx,gy);
+    if(!mag)continue;
+    const dx=gx/mag,dy=gy/mag,len=6+Math.min(20,3*Math.log1p(mag*1e7));
+    const a=x+dx*len,b=y+dy*len;
+    c.moveTo(x,y);c.lineTo(a,b);c.lineTo(a-5*dx-3*dy,b-5*dy+3*dx);
+    c.moveTo(a,b);c.lineTo(a-5*dx+3*dy,b-5*dy-3*dx);
+   }
+   c.stroke();c.restore();
+  }
+  const tide=tides(sim.list,target);
+  readout.textContent=tide?t('Fluid Roche limit · ','द्रव रोश सीमा · ')+label(tide.host)+' · '+fmt(tide.limit*AU)+' km · '+fmt(tide.ratio)+'× · Δg '+fmt(tide.differential)+' m/s²'+(target.stripped?t(' · Stripped',' · टूटन हुई'):tide.ratio<1?t(' · Inside',' · सीमा के भीतर'):''):target?.hole?'Rₛ '+fmt(target.r*AU)+' km':'';
+  if(tide&&tide.limit*scale>3){
+   c.save();c.strokeStyle='#ff9570';c.setLineDash([6,5]);c.beginPath();
+   c.arc(X(tide.host.p),Y(tide.host.p),tide.limit*scale,0,7);c.stroke();c.restore();
+  }
+  for(const id of [...sim.list.map(b=>b.id),-1]){
+   c.beginPath();c.strokeStyle=id===-1?'#ffffff90':(colors[id]||'#ffac68')+'af';c.lineWidth=id>11?1:2;
+   c.setLineDash(id===-1?[5,8]:[]);
    for(const row of history){
-    const p=row[id],origin=row[centre.id];if(!p)continue;
-    c.lineTo(480+(p[0]-origin[0])*scale,340-(p[1]-origin[1])*scale);
+    const p=row[id],origin=row[centre.id];if(!p||!origin)continue;
+    c.lineTo(480+dot(rel(p,origin),right)*scale,340-dot(rel(p,origin),up)*scale);
    }
    c.stroke();
   }
   c.setLineDash([]);hits=[];c.font='20px sans-serif';
   const occupied=[];
-  for(const b of [...sim.list].sort((a,b)=>Number(b===target)-Number(a===target))){
-   const x=X(b.p),y=Y(b.p),id=b.id,r=[13,4,6,6,5,10,9,7,7,12][id];
+  for(const b of [...sim.list].sort((a,b)=>dot(a.p,depth)-dot(b.p,depth))){
+   const x=X(b.p),y=Y(b.p),id=b.id,r=[13,4,6,6,5,10,9,7,7,12,8,14][id];
    if(x<0||x>960||y<0||y>680)continue;
    if(b.debris){
     c.fillStyle='#ffbd74';c.beginPath();c.arc(x,y,3.5,0,7);c.fill();continue;
@@ -173,6 +260,7 @@ export function mountSandbox(root,prev={}){
    glow.addColorStop(0,colors[id]+'af');glow.addColorStop(1,colors[id]+'00');
    c.fillStyle=glow;c.fillRect(x-r*4,y-r*4,r*8,r*8);
    c.fillStyle=colors[id];c.beginPath();c.arc(x,y,r,0,7);c.fill();
+   if(b.hole){c.fillStyle='#000';c.beginPath();c.arc(x,y,r-2,0,7);c.fill();c.fillStyle=colors[id]}
    if(b===target){c.strokeStyle='white';c.beginPath();c.arc(x,y,r+6,0,7);c.stroke()}
    if(!occupied.some(p=>Math.abs(x-p.x)<100&&Math.abs(y-p.y)<26)){
     c.fillText(label(b),Math.min(x+14,845),y-13);occupied.push({x,y});
@@ -195,7 +283,7 @@ export function mountSandbox(root,prev={}){
  function sample(){
   const row=[];
   for(const b of sim.list)row[b.id]=b.p.slice();
-  row[10]=rel(base.list[3].p,base.list[0].p).map((v,k)=>v+row[0][k]);
+  row[-1]=rel(base.list[3].p,base.list[0].p).map((v,k)=>v+row[0][k]);
   history.push(row);if(history.length>700)history.shift();
  }
  function stop(){
@@ -203,10 +291,14 @@ export function mountSandbox(root,prev={}){
  }
  function advance(dt){
   const goal=sim.days+dt;
-  const count=sim.impacts.length;
+  const count=sim.impacts.length;let lossCount=sim.losses.length;
   for(let n=0;n<32&&sim.days<goal;n++){
    sim.advance(Math.min(3,goal-sim.days));
    base.advance(sim.days-base.days);sample();
+   if(sim.losses.length>lossCount){
+    const loss=sim.losses.at(-1);lossCount=sim.losses.length;
+    log.textContent+=' · '+name(loss.id)+t(' tidal loss 30%',' ज्वारीय हानि 30%')+' · '+loss.day.toFixed(3)+' d';
+   }
    if(sim.impacts.length>count){
     effect=sim.impacts.at(-1);age=0;pending=0;replay.disabled=false;
     log.textContent=sim.impacts.map(e=>'+'+e.day.toFixed(3)+' d · '+name(e.id)+' + '+name(e.lost)+' · '+e.speed.toFixed(2)+' km/s · '+e.angle.toFixed(1)+'° · '+outcome(e.mode)+(e.fraction?' · '+(100*e.fraction).toFixed(1)+t('% ejected','% मलबा'):'')).join(' | ');
@@ -224,6 +316,7 @@ export function mountSandbox(root,prev={}){
  }
  function tick(now){
   const elapsed=Math.max(0,Math.min(80,now-last));last=now;
+  if(cinema){spin=(spin+elapsed*.012)%360;yaw.value=spin}
   if(effect){
    age+=elapsed;
    if(age>=3000)effect=null;
@@ -237,6 +330,11 @@ export function mountSandbox(root,prev={}){
    if(frame)frame=requestAnimationFrame(tick);
    return;
   }
+  if(rocheDemo){
+   advance(elapsed/1000*.025);
+   if(frame)frame=requestAnimationFrame(tick);
+   return;
+  }
   pending+=elapsed/1000*(effect?Math.min(1,+rate.value):+rate.value);
   // Keep integration intervals independent of display refresh rate.
   const interval=Math.floor(pending*8)/8;
@@ -245,10 +343,10 @@ export function mountSandbox(root,prev={}){
  }
  function select(){
   const id=+body.value;
-  mass.value=weights[id];mass.disabled=off.has(id);
+  mass.value=weights[id];mass.disabled=off.has(id)||id===11;
   out.textContent=weights[id]+'×';
   remove.disabled=id===0||(!off.has(id)&&names.length-off.size===2);
-  remove.textContent=off.has(id)?t('Restore','वापस लाएँ'):t('Remove','हटाएँ');
+  remove.textContent=id>=10&&off.has(id)&&!extras.has(id)?t('Configure','सेट करें'):off.has(id)?t('Restore','वापस लाएँ'):t('Remove','हटाएँ');
   star.textContent=off.has(9)?t('Add star','तारा जोड़ें'):t('Remove star','तारा हटाएँ');
   star.disabled=!off.has(9)&&names.length-off.size===2;
   draw();
@@ -261,6 +359,10 @@ export function mountSandbox(root,prev={}){
    other.gm*=weights[9];
    other.v[1]=Math.sqrt((other.gm+list[0].gm)/+dist.value);
    list.push(other);
+  }
+  for(const [id,spec] of extras)if(!off.has(id)){
+   const b=extraBody(list[0],{...spec,mass:spec.mass*weights[id]});
+   b.base=b.gm/weights[id];list.push(b);
   }
   return list;
  }
@@ -287,23 +389,33 @@ export function mountSandbox(root,prev={}){
     mars.v=earth.v.slice();mars.v[0]-=demo*86400/AU;
    }else demo=false;
   }
-  sim=simulation(list);base=simulation(initial(epoch));sample();
+  if(rocheDemo){
+   const host=list.find(b=>b.id===5);
+   if(host&&!off.has(10)){
+    const b=extraBody(host,{mass:.01*weights[10],density:2000,distance:.00077,phase:0,inclination:12});
+    b.base=b.gm/weights[10];list.push(b);
+   }else rocheDemo=false;
+  }
+  sim=simulation(list,tidal&&!shot&&!demo);base=simulation(initial(epoch));sample();
   body.innerHTML=names.map((_,i)=>`<option value="${i}">${name(i)} · ${off.has(i)?t('off','बंद'):weights[i]+'×'}</option>`).join('');
   body.value=id;
   summary.textContent=names.map((_,i)=>off.has(i)?i===9?'':name(i)+' −':weights[i]!==1||i===9?name(i)+' '+weights[i]+'×':'').filter(Boolean).join(' · ')||t('Original system','मूल सौर मंडल');
   cached=null;choices();
+  if(rocheDemo)summary.textContent=t('Fluid satellite near Jupiter · 0.025 days/s','बृहस्पति के पास द्रव उपग्रह · 0.025 दिन/सेकंड');
+  if(shot||demo){setTides(false);ctrl('strip').disabled=true}else ctrl('strip').disabled=false;
   if(shot)summary.textContent=name(shot.a)+' → '+name(shot.b)+' · '+shot.speed+' km/s · '+shot.angle+'°';
   if(demo)summary.textContent=t('Earth–Mars demo · approach speed ','पृथ्वी–मंगल प्रयोग · शुरुआती गति ')+demo+' km/s · '+t('offset ','विचलन ')+(demo===25?8500:0)+' km';
   select();
  }
  function preset(kind){
-  shot=null;demo=false;weights.fill(1);off.clear();off.add(9);focus.value='sun';zoom.value=7;dist.value=8;
+  shot=null;demo=false;rocheDemo=false;extras.clear();setTides(false);setCinema(false);weights.fill(1);off.clear();for(const id of [9,10,11])off.add(id);focus.value='sun';zoom.value=7;dist.value=8;
   if(kind===1){weights[0]=.5;zoom.value=2.2}
   if(kind===2)off.add(5);
   if(kind===3){off.delete(9);zoom.value=15}
   build([3,0,5,9][kind]);
  }
  function toggle(id){
+  if(id>=10&&off.has(id)&&!extras.has(id)){ctrl('maker').open=true;hole=id===11;maker();ctrl('maker').scrollIntoView?.();return}
   if(off.has(id))off.delete(id);else off.add(id);
   if(id===9&&!off.has(id))zoom.value=+dist.value>20?75:+dist.value>8?36:15;
   build(id);
@@ -341,7 +453,7 @@ export function mountSandbox(root,prev={}){
   speedText.textContent=speed.value+' km/s';angleText.textContent=angle.value+'°';
  }
  function choices(){
-  const planets=sim.list.filter(b=>b.id>0&&b.id<9);
+  const planets=sim.list.filter(b=>(b.id>0&&b.id<9)||(b.id===10&&!rocheDemo));
   for(const el of [from,to]){
    const old=el.value||String(el===from?4:3);
    el.innerHTML=planets.map(b=>`<option value="${b.id}">${label(b)}</option>`).join('');
@@ -352,6 +464,8 @@ export function mountSandbox(root,prev={}){
  }
  for(const el of [from,to,speed,angle])el.oninput=preview;
  launch.onclick=()=>{
+  if(rocheDemo){rocheDemo=false;off.add(10)}
+  setCinema(false);pitch.value=yaw.value=0;
   demo=false;
   shot={a:+from.value,b:+to.value,speed:+speed.value,angle:+angle.value};
   focus.value='body';build(shot.b);canvas.scrollIntoView?.({block:'nearest'});play.click();
@@ -363,16 +477,24 @@ export function mountSandbox(root,prev={}){
   const hit=hits.slice().sort((a,b)=>d(a)-d(b))[0];
   return {x,y,hit:hit&&d(hit)<30?hit:null};
  }
- const planet=p=>p&&p.id>0&&p.id<9;
+ const planet=p=>p&&((p.id>0&&p.id<9)||(p.id===10&&!rocheDemo));
  canvas.style.touchAction='none';
  canvas.style.cursor='grab';
  canvas.onpointerdown=e=>{
   if(drag||e.button!==0)return;
-  const {hit}=point(e);if(!hit)return;
+  const {hit}=point(e);
+  if(!hit){
+   setCinema(false);pan={x:e.clientX,y:e.clientY,a:+yaw.value,b:+pitch.value,id:e.pointerId};
+   canvas.setPointerCapture(e.pointerId);return;
+  }
   drag={...hit,pointer:e.pointerId,running:!!frame};
   canvas.setPointerCapture(e.pointerId);stop();canvas.style.cursor='grabbing';
  };
  canvas.onpointermove=e=>{
+  if(pan&&pan.id===e.pointerId){
+   yaw.value=((pan.a+(e.clientX-pan.x)*.6)%360+360)%360;
+   pitch.value=Math.min(90,Math.max(-90,pan.b+(e.clientY-pan.y)*.5));draw();return;
+  }
   if(!drag||drag.pointer!==e.pointerId||!planet(drag))return;
   const {x,y,hit}=point(e);draw();
   const candidates=hits.filter(p=>planet(p)&&p.id!==drag.id);
@@ -390,6 +512,7 @@ export function mountSandbox(root,prev={}){
   c.restore();
  };
  function finish(e){
+  if(pan?.id===e.pointerId){pan=null;return}
   if(!drag||drag.pointer!==e.pointerId)return;
   const start=drag;drag=null;canvas.style.cursor='grab';
   const hit=e.type==='pointerup'?point(e).hit:null;

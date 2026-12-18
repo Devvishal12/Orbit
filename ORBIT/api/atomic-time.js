@@ -1,13 +1,29 @@
 // Same NIST timestamp and midpoint estimate as the local Python server.
-const endpoint='https://www.time.gov/zzz__a488368fede6a4f6af987757331e9d095b79c293.cgi';
+let endpoint='https://www.time.gov/zzz__fa85accd1701b1ac0add4769018c1496858d3eda.cgi';
 let sample, pending, retryAt=0;
 
-async function readClock(){
+// time.gov periodically rotates the filename. Accept only fixed-host NIST paths.
+async function refreshEndpoint(){
+  const base='https://www.time.gov/';
+  const read=async path=>(await fetch(base+path,{signal:AbortSignal.timeout(1500)})).text();
+  const script=(await read('')).match(/src="(scripts\/zzz__[a-f0-9]{40}\.js)"/)?.[1];
+  if(!script)return;
+  const path=(await read(script)).match(/zzz__[a-f0-9]{40}\.cgi/)?.[0];
+  if(path)endpoint=base+path;
+}
+
+async function readClock(retry=true){
   const start=performance.now();
   const response=await fetch(endpoint+'?disablecache='+Date.now(),{
     cache:'no-store',signal:AbortSignal.timeout(4000)
   });
-  if(!response.ok)throw Error('NIST unavailable');
+  if(!response.ok){
+    if(retry && [403,404,410].includes(response.status)){
+      await refreshEndpoint();
+      return readClock(false);
+    }
+    throw Error('NIST unavailable');
+  }
   const xml=await response.text();
   const at=performance.now();
   const tag=xml.match(/<timestamp\b[^>]*>/)?.[0]||'';

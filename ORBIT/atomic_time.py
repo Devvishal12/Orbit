@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 # Timestamp route used by the official time.gov browser clock.
-NIST_TIMESTAMP = "https://www.time.gov/zzz__a488368fede6a4f6af987757331e9d095b79c293.cgi"
+NIST_TIMESTAMP = "https://www.time.gov/zzz__fa85accd1701b1ac0add4769018c1496858d3eda.cgi"
 CACHE_SECONDS = 60
 RETRY_SECONDS = 10
 _lock = threading.Lock()

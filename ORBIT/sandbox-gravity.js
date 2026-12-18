@@ -27,11 +27,13 @@ export function energy(list){
  return e;
 }
 function gravity(list){
+ let contact;
  let limit=.125;
  for(const b of list)b.a.fill(0);
  for(let i=1;i<list.length;i++)for(let j=0;j<i;j++){
   const b=list[i],a=list[j],r=distance(a.p,b.p);
-  if(r<=a.r+b.r)return {contact:[a,b]};
+  if(r<=a.r+b.r)contact=[a,b];
+  if(!r)continue;
   const cube=r*r*r;
   // Resolve both free fall and fast hyperbolic crossings.
   limit=Math.min(limit,.012*Math.sqrt(cube/(a.gm+b.gm)),.025*r/distance(a.v,b.v));
@@ -40,25 +42,46 @@ function gravity(list){
    a.a[k]+=f*b.gm;b.a[k]-=f*a.gm;
   }
  }
- return {limit};
+ return {limit,contact};
 }
 export function simulation(list){
  let field=gravity(list),days=0;
- const original=energy(list);
+ const impacts=[];
+ let original;
+ function coalesce(){
+  // Each pass removes one body. Preserve the Sun at index zero.
+  for(;field.contact;){
+   let [a,b]=field.contact;
+   if(a.id!==0&&b.gm>a.gm)[a,b]=[b,a];
+   const total=a.gm+b.gm;
+   impacts.push({day:days,id:a.id,lost:b.id,speed:distance(a.v,b.v)*AU/86400});
+   for(let k=0;k<3;k++){
+    a.p[k]=(a.p[k]*a.gm+b.p[k]*b.gm)/total;
+    a.v[k]=(a.v[k]*a.gm+b.v[k]*b.gm)/total;
+   }
+   a.gm=total;a.r=Math.cbrt(a.r**3+b.r**3);
+   a.parts=[...(a.parts||[a.id]),...(b.parts||[b.id])];
+   list.splice(list.indexOf(b),1);
+   field=gravity(list);
+  }
+  original=energy(list);
+ }
+ coalesce();
  return {
-  list,get days(){return days},get contact(){return field.contact},
-  drift(){return Math.abs((energy(list)-original)/original)},
+  list,impacts,get days(){return days},
+  drift(){return original?Math.abs((energy(list)-original)/original):0},
   advance(duration){
    const target=days+duration;
    // Velocity Verlet. Bound the work on a single animation frame.
-   for(let n=0;n<512&&days<target&&!field.contact;n++){
+   for(let n=0;n<512&&days<target;n++){
     const grid=(Math.floor(days*8)+1)/8;
     const dt=Math.min(field.limit,Math.min(grid,target)-days);
     for(const b of list)for(let k=0;k<3;k++){
      b.v[k]+=.5*dt*b.a[k];b.p[k]+=dt*b.v[k];
     }
     days+=dt;field=gravity(list);
-    if(!field.contact)for(const b of list)for(let k=0;k<3;k++)b.v[k]+=.5*dt*b.a[k];
+    for(const b of list)for(let k=0;k<3;k++)b.v[k]+=.5*dt*b.a[k];
+    if(field.contact){coalesce();break}
    }
    return days;
   }

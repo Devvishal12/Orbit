@@ -1,3 +1,4 @@
+import {impactFilm} from './lab-impact.js';
 import {worlds} from './lab-orbit.js';
 import {tr as t} from './lab-language.js';
 
@@ -83,16 +84,17 @@ function markup(collision){
  <span class="kicker">${collision?'02 / TWO-BODY':'01 / FREE FALL'}</span><h3>${title}</h3>
  <div class="layout"><div>
  <canvas width="960" height="560" role="img" aria-label="${title}"></canvas>
- ${slider('progress',t('Simulated time','सिमुलेशन का समय'),0,1000,1,0)}
+ ${slider('progress',collision?t('Replay','रीप्ले'):t('Simulated time','सिमुलेशन का समय'),0,1000,1,0)}
  <div class="line playback"><button class="run" id="${id}-run"></button><button id="${id}-reset">${t('Reset','रीसेट')}</button>
  <select id="${id}-rate" aria-label="${t('Playback speed','प्लेबैक गति')}"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
+ ${collision?`<button id="collision-contact">${t('Jump to impact','टक्कर पर जाएँ')}</button>`:''}
  <p id="${id}-insight"></p></div>
  <div><div class="line">${select('a',t('World A','ग्रह A'),0)}${select('b',t('World B','ग्रह B'),collision?2:1)}</div>
  <div class="line presets">${presets.map((name,i)=>`<button data-case="${i}">${name}</button>`).join('')}</div>
  ${collision?slider('ma',t('Mass A','द्रव्यमान A'),.25,3,.05,1)+slider('mb',t('Mass B','द्रव्यमान B'),.25,3,.05,1)+slider('speed',t('Relative speed','सापेक्ष गति'),1,90,.5,12)+slider('offset',t('Aim offset','मार्ग का विचलन'),0,4,.01,.65):slider('height',t('Drop height','ऊँचाई'),1,1000,1,100)+slider('mass',t('Object mass','वस्तु का द्रव्यमान'),1,250,1,70)}
  <strong role="status" id="${id}-status"></strong><div class="readings" id="${id}-stats"></div></div></div>
  <details><summary>${t('Experiment guide & assumptions','प्रयोग की जानकारी और मान्यताएँ')}</summary><p>${collision?
- t('Mass multipliers preserve density. The centres start six combined radii apart. Offset is the unbent path’s miss distance in combined radii. Mutual gravity bends both paths around their shared centre of mass. A bound pair may return. Flight stops at first contact or when the initial separation is regained. Energy is relative kinetic energy at contact, not an explosion yield. The glow is illustrative. No fragmentation, atmosphere or tidal deformation is modelled.','द्रव्यमान बदलने पर घनत्व स्थिर रहता है। शुरुआती दूरी दोनों त्रिज्याओं के योग की छह गुना है। विचलन इसी योग की इकाइयों में बिना गुरुत्व के मार्ग की न्यूनतम दूरी है। दोनों ग्रह साझा द्रव्यमान केंद्र के चारों ओर मुड़ते हैं। बंधे हुए ग्रह वापस आ सकते हैं। प्रयोग पहले संपर्क या शुरुआती दूरी पर रुकता है। ऊर्जा संपर्क पर सापेक्ष गतिज ऊर्जा है। चमक सांकेतिक है। विखंडन, वायुमंडल और ज्वारीय प्रभाव शामिल नहीं हैं।'):
+ t('Mass multipliers preserve density. The centres start six combined radii apart. Offset is the unbent path’s miss distance in combined radii. Mutual gravity bends both paths around their shared centre of mass. A bound pair may return. The calculated path ends at first contact or when the initial separation is regained. After contact, the replay illustrates breakup and reassembly with a changing camera scale. Energy is relative kinetic energy at contact, not an explosion yield. Actual outcomes depend on composition, speed and angle. The animation does not predict the final body or elapsed time.','द्रव्यमान बदलने पर घनत्व स्थिर रहता है। शुरुआती दूरी दोनों त्रिज्याओं के योग की छह गुना है। विचलन इसी योग की इकाइयों में बिना गुरुत्व के मार्ग की न्यूनतम दूरी है। दोनों ग्रह साझा द्रव्यमान केंद्र के चारों ओर मुड़ते हैं। बंधे हुए ग्रह वापस आ सकते हैं। गणना पहले संपर्क या शुरुआती दूरी पर रुकती है। इसके बाद कैमरा पास आता है और टूटने व जुड़ने का एक संभावित दृश्य दिखाता है। ऊर्जा संपर्क पर सापेक्ष गतिज ऊर्जा है। वास्तविक परिणाम संरचना, गति और कोण पर निर्भर है।'):
  t('Drop both objects from rest in vacuum. Double the mass, then repeat. Weight doubles but landing time stays the same. W = mg, t = √(2h/g), v = gt. Gravity uses GM/R² at the mean radius. Gravity is held constant over the short drop. Giant planets use a reference level. Air resistance and rotation are excluded.','दोनों वस्तुओं को निर्वात में विराम से गिराएँ। द्रव्यमान दोगुना करने पर भार दोगुना होगा, गिरने का समय समान रहेगा। W = mg, t = √(2h/g), v = gt। औसत त्रिज्या पर GM/R² से गुरुत्व निकाला गया है और गिरते समय इसे स्थिर माना है। विशाल ग्रहों के लिए संदर्भ स्तर है। हवा और घूर्णन शामिल नहीं हैं।')}</p><a class="source-link" href="https://ssd.jpl.nasa.gov/planets/phys_par.html">NASA / JPL ↗</a></details></section>`;
 }
 
@@ -108,6 +110,7 @@ function mount(root,collision,prev){
  const images=[new Image(),new Image()];
  const colors=['#74e4fa','#ffc181'];
  const stars=Array.from({length:95},()=>[Math.random()*960,72+Math.random()*410,Math.random()*1.8+.5]);
+ let contact=1;
  let frame,playing=false,last,fraction=val('progress')/1000,duration,paint;
  function dot(x,y,r,color){
   c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
@@ -160,6 +163,8 @@ function mount(root,collision,prev){
   const m=encounter(a,b,val('ma'),val('mb'),speed,offset);
   const {path,ra,rb,share,hit}=m;
   duration=m.time;
+  contact=hit ? .55 : 1;
+  q('contact').hidden=!hit;
   out('ma',unit(val('ma'))+'×');out('mb',unit(val('mb'))+'×');
   out('speed',unit(speed)+' km/s');out('offset',unit(offset)+' R');
   q('status').textContent=hit?t('Contact predicted','टक्कर होगी'):m.bound?t('Bound orbit · no contact','बंधी कक्षा · टक्कर नहीं'):t('Flyby · no contact','पास से गुज़रेंगे');
@@ -176,7 +181,17 @@ function mount(root,collision,prev){
   });
   const scale=Math.min(868/(right-left),360/(bottom-top));
   const cx=480-(left+right)*scale/2,cy=276-(top+bottom)*scale/2;
+  const film=hit?impactFilm(c,m,scale,cx,cy,planet):null;
+  if(hit)q('insight').textContent=t('After contact, watch an illustrative merger. Real collisions can also scatter material or leave two survivors.','टक्कर के बाद विलय का एक सांकेतिक दृश्य देखें। वास्तविक टक्कर में मलबा बिखर सकता है या दोनों ग्रह अलग रह सकते हैं।');
   return elapsed=>{
+   if(hit&&fraction>=contact){
+    const u=(fraction-contact)/(1-contact);
+    film(u);
+    const phase=u<.06?t('First contact','पहला संपर्क'):u<.25?t('Fracture','विखंडन'):u<.46?t('Debris expands','मलबा फैल रहा है'):u<.88?t('Reassembly','टुकड़े जुड़ रहे हैं'):t('Merged world','नया संयुक्त ग्रह');
+    label(480,45,t('MERGER SCENARIO','विलय का उदाहरण'),'#ffc181',24);
+    label(480,526,phase,'white',32);
+    return;
+   }
    let lo=0,hi=path.length-1;
    for(let j=0;j<14&&hi-lo>1;j++){
     const mid=(hi+lo)>>1;
@@ -195,20 +210,16 @@ function mount(root,collision,prev){
     planet(i,cx+k*x*scale,cy-k*y*scale,radii[i]*scale);
    });
    c.fillStyle='#ffffffaa';c.fillRect(cx-9,cy-1,18,2);c.fillRect(cx-1,cy-9,2,18);
-   if(hit&&elapsed===duration){
-    const k=ra/(ra+rb)-share,px=cx+x*k*scale,py=cy-y*k*scale;
-    const glow=c.createRadialGradient(px,py,0,px,py,68);
-    glow.addColorStop(0,'white');glow.addColorStop(.23,'#ffb755d9');glow.addColorStop(1,'#ff601000');dot(px,py,68,glow);
-   }
-   label(480,526,hit&&elapsed===duration?t('First contact','पहला संपर्क'):t('Surface gap · ','सतहों का अंतर · ')+unit(Math.max(0,Math.hypot(x,y)-ra-rb))+' km');
+   label(480,526,t('Surface gap · ','सतहों का अंतर · ')+unit(Math.max(0,Math.hypot(x,y)-ra-rb))+' km');
   };
  }
  function draw(){
   c.clearRect(0,0,960,560);c.fillStyle='#ffffff55';
   for(const [x,y,w] of stars)c.fillRect(x,y,w,w);
-  paint(duration*fraction);
+  const elapsed=duration*Math.min(1,fraction/contact);
+  paint(elapsed);
   const divisor=collision?60:1;
-  clock.textContent=unit(duration*fraction/divisor)+' / '+unit(duration/divisor)+(collision?' min':' s');
+  clock.textContent=fraction>contact?t('Illustration','सांकेतिक दृश्य'):unit(elapsed/divisor)+' / '+unit(duration/divisor)+(collision?' min':' s');
  }
  function pause(){
   cancelAnimationFrame(frame);playing=false;
@@ -226,7 +237,7 @@ function mount(root,collision,prev){
   draw();
  }
  function tick(now){
-  fraction=Math.min(1,fraction+(now-last)*val('rate')/8000);
+  fraction=Math.min(1,fraction+(now-last)*val('rate')*contact/8000);
   last=now;progress.value=fraction*1000;draw();
   if(fraction===1)pause();else frame=requestAnimationFrame(tick);
  }
@@ -236,6 +247,9 @@ function mount(root,collision,prev){
   playing=true;run.textContent=t('Pause','रोकें');last=performance.now();frame=requestAnimationFrame(tick);
  };
  for(const el of controls)if(el!==progress&&el!==q('rate'))el.oninput=()=>update();
+ if(collision)q('contact').onclick=()=>{
+  fraction=contact;progress.value=contact*1000;pause();draw();
+ };
  progress.oninput=()=>{fraction=progress.value/1000;pause();draw()};
  q('reset').onclick=()=>{controls.forEach((el,i)=>el.value=defaults[i]);update()};
  for(const button of root.querySelectorAll('[data-case]'))button.onclick=()=>{

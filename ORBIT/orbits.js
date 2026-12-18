@@ -943,6 +943,25 @@ export function initOrbitMap(normalizeMoon) {
     }
   });
   render();
+  // Apply deep links only after the map and its controls are ready.
+  const incoming = new URLSearchParams(location.search);
+  function readInstant(key) {
+    const raw = incoming.get(key);
+    if (!raw || !/^-?\d{1,13}$/.test(raw)) return null;
+    const value = Number(raw);
+    return value >= Date.UTC(1900, 0, 1) && value <= maxTimelineTime ? value : null;
+  }
+  const moment = readInstant('moment');
+  const from = readInstant('from'), to = readInstant('to');
+  if (incoming.get('mode') === 'date' && moment !== null) {
+    selectedTime = new Date(moment);
+    timeInput.value = utcInput(moment);
+    setTimeMode('date');
+  } else if (incoming.get('mode') === 'timeline' && from !== null && to !== null && from < to) {
+    startInput.value = utcInput(from);
+    endInput.value = utcInput(to);
+    applyTimelineRange(from, to);
+  }
   setZoom(camera.zoom);
   updateMotion();
 }

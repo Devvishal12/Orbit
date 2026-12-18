@@ -130,3 +130,34 @@ select(2);
 
 lab=mountLab({worlds,jump,pause,format,dateString,day,offset,getTime:()=>time});
 lab.update(time);
+
+// Transfer UTC instants, independent of the browser's local time zone.
+const transfer=document.createElement('div');
+transfer.className='tm-row';
+transfer.innerHTML='<button type="button" id="sendMoment">View moment in 3D</button><button type="button" id="sendRange">Replay range in 3D</button>';
+$('dateWarning').after(transfer);
+const transferNote=document.createElement('p');
+transferNote.className='tm-note';
+const transferHelp='The 3D Solar System shows the same instants in UTC, 5 h 30 min behind IST.';
+transferNote.textContent=transferHelp;
+transfer.after(transferNote);
+function openMap(range){
+ pause();
+ if(play.disabled)return;
+ if((range?start:time)<Date.UTC(1900,0,1)){
+  transferNote.textContent="3D begins at 05:30 IST on 1 January 1900. Choose a later moment or start date.";return;
+ }
+ const params=new URLSearchParams({mode:range?'timeline':'date'});
+ const seconds=t=>Math.floor(t/1000)*1000;
+ if(range){
+  params.set('from',seconds(start));
+  params.set('to',seconds(end));
+ }else params.set('moment',seconds(time));
+ location.assign('solar-system.html?'+params+'#system');
+}
+$('sendMoment').onclick=()=>openMap(false);
+$('sendRange').onclick=()=>openMap(true);
+for(const input of [first,last])input.addEventListener('change',()=>{
+ transferNote.textContent=transferHelp;
+ $('sendMoment').disabled=$('sendRange').disabled=play.disabled;
+});

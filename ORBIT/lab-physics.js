@@ -82,6 +82,33 @@ export function encounter(a,b,ma,mb,speed,offset){
  return {flyby,threshold,pair:first.giant&&second.giant,giant,peri,incidence,grazing,specific,energy,mu,angular,ra,rb,share,hit,peak,escape,joules,gap:closest-R,...samples,bound:energy<0};
 }
 
+// Equal and opposite prescribed impulses at periapsis, in the relative frame.
+export function capture(m,mode){
+ if(!m.flyby?.turn||!['hold','release'].includes(mode))return m;
+ const release=mode==='release',start=m.flyby.closestTime,r=m.peri;
+ const e=.45,a=r/(1-e),tau=Math.sqrt(a**3/m.mu);
+ const axis=m.path[360],dx=axis.x/r,dy=axis.y/r;
+ const loop=sampleConic(0,2*Math.PI,E=>{
+  const x=a*(Math.cos(E)-e),y=a*Math.sqrt(1-e*e)*Math.sin(E);
+  return {x:x*dx-y*dy,y:x*dy+y*dx,time:tau*(E-e*Math.sin(E)),
+   speed:Math.sqrt(m.mu*(2/Math.hypot(x,y)-1/a))};
+ });
+ const end=start+loop.time;
+ const path=m.path.slice(0,360).concat(loop.path.map(p=>({...p,time:start+p.time})));
+ if(release)path.push(...m.path.slice(361).map(p=>({...p,time:p.time+loop.time})));
+ function state(t){
+  if(t<start-1e-8)return m.state(t);
+  if(release&&t>=end){
+   const p=m.state(t-loop.time);
+   return {...p,index:p.index+720,time:t};
+  }
+  const p=loop.state(t-start);
+  return {...p,index:p.index+360,time:t};
+ }
+ return {...m,path,state,time:release?end+start:end,
+  capture:{release,end,period:loop.time,dv:m.peak-loop.path[0].speed}};
+}
+
 // r0 = 6R. Solve h = b v0 = rp vp, with vp from conservation of energy.
 // Target a surface gap of 0.5R. Allow a positive-energy margin at 6R.
 export function flybyPreset(escape,requested){
@@ -136,6 +163,7 @@ function markup(collision){
  <select id="${id}-rate" aria-label="${t('Playback speed','प्लेबैक गति')}"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
  ${collision?`<label>${t('After contact','टक्कर के बाद')}<select id="collision-mode"><option value="physics">${t('Stop at calculated contact','पहले संपर्क तक गणना')}</option><option value="film">${t('Continue with illustration','सांकेतिक दृश्य भी देखें')}</option></select></label><button id="collision-contact">${t('Jump to impact','टक्कर पर जाएँ')}</button>`:''}
  ${collision?`<div id="collision-gravity" hidden>
+ <div>${t('Local escape speed','स्थानीय पलायन वेग')} · <strong id="collision-local"></strong></div>
  <div class="line"><b>${t('Mutual gravity','आपसी गुरुत्वाकर्षण')}</b><button type="button" id="collision-vectors" aria-pressed="true">${t('Force arrows','बल के तीर')}</button></div>
  <div class="readings">
  <div><span id="collision-nameA"></span><strong id="collision-accA"></strong></div>
@@ -148,10 +176,15 @@ function markup(collision){
  <p id="${id}-insight"></p></div>
  <div><div class="line">${select('a',t('World A','ग्रह A'),0)}${select('b',t('World B','ग्रह B'),collision?5:1)}</div>
  <div class="line presets">${presets.map((name,i)=>`<button data-case="${i}">${name}</button>`).join('')}</div>
+ ${collision?`<label>${t('Flyby experiment','फ़्लाइबाय प्रयोग')}<select id="collision-capture">
+ <option value="off">${t('Gravity only','केवल गुरुत्व')}</option>
+ <option value="hold">${t('Capture · brake at closest pass','कक्षा में बाँधें · गति घटाएँ')}</option>
+ <option value="release">${t('Temporary · restore speed after one orbit','अस्थायी · एक चक्कर बाद गति लौटाएँ')}</option>
+ </select></label><small>${t('Select Flyby first. Speed changes are imposed for this experiment.','पहले फ़्लाइबाय चुनें। गति में बदलाव प्रयोग के लिए दिए जाते हैं।')}</small>`:''}
  ${collision?slider('ma',t('Mass A','द्रव्यमान A'),.25,3,.05,1)+slider('mb',t('Mass B','द्रव्यमान B'),.25,3,.05,1)+slider('speed',t('Relative speed','सापेक्ष गति'),1,90,.5,12)+slider('offset',t('Aim offset','मार्ग का विचलन'),0,4,.01,0):slider('height',t('Drop height','ऊँचाई'),1,1000,1,100)+slider('mass',t('Object mass','वस्तु का द्रव्यमान'),1,250,1,70)}
  <strong role="status" id="${id}-status"></strong><div class="readings" id="${id}-stats"></div></div></div>
  ${collision?`<details><summary>${t('Data & evidence','आँकड़े और वैज्ञानिक स्रोत')}</summary>
- <p>${t('Flyby starts and ends six combined radii apart. The gold dash marks the closest gap. V∞ and the turn between the two asymptotes (2 asin(1/e)) refer to infinity, beyond the replay. A near miss can still cause tidal stripping or capture outside this two-body model.','फ़्लाइबाय की शुरुआत और अंत में केंद्रों की दूरी संयुक्त त्रिज्या की छह गुना है। सुनहरी रेखा न्यूनतम अंतर दिखाती है। V∞ और कुल मोड़ (2 asin(1/e)) अनंत दूरी के लिए हैं। ज्वारीय प्रभाव से वास्तविक रास्ता बदल सकता है।')}</p>
+ <p>${t('Gravity-only flyby starts and ends six combined radii apart. The gold dash marks the closest gap. V∞ and the turn between the two asymptotes (2 asin(1/e)) refer to infinity, beyond the replay. A near miss can still cause tidal stripping or capture outside this two-body model.','केवल गुरुत्व वाले फ़्लाइबाय की शुरुआत और अंत में केंद्रों की दूरी संयुक्त त्रिज्या की छह गुना है। सुनहरी रेखा न्यूनतम अंतर दिखाती है। V∞ और कुल मोड़ (2 asin(1/e)) अनंत दूरी के लिए हैं। ज्वारीय प्रभाव से वास्तविक रास्ता बदल सकता है।')}</p>
  <p><a class="source-link" href="https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/">NASA · Gravity assist ↗</a> · <a class="source-link" href="https://orbital-mechanics.space/the-orbit-equation/hyperbolic-trajectories/">Hyperbolic trajectories ↗</a></p>
  <p>${t('Gravity uses individual JPL DE440 GM values. Qᵣ is centre-of-mass kinetic energy divided by total mass. Grazing means sin(angle) exceeds the larger radius divided by the sum of the radii. This geometric test is not a disruption threshold.','गुरुत्व के लिए JPL DE440 के अलग-अलग GM मान हैं। Qᵣ द्रव्यमान केंद्र में गतिज ऊर्जा और कुल द्रव्यमान का अनुपात है। किनारे का संपर्क ज्यामिति से तय होता है, इससे विखंडन तय नहीं होता।')}</p>
  <p>${t('Q* uses the strengthless planet fit (equations 23 and 28, c* = 1.9, μ̄ = 0.36). Shown only for head-on rocky collisions. Composition, spin and internal structure can change the result.','Q* के लिए समीकरण 23 और 28 में c* = 1.9 और μ̄ = 0.36 हैं। अनुमान केवल सीधी चट्टानी टक्कर के लिए है। संरचना और घूर्णन परिणाम बदल सकते हैं।')}</p>
@@ -232,13 +265,14 @@ function mount(root,collision,prev){
  }
  function collisionScene(a,b){
   const speed=val('speed'),offset=val('offset');
-  const m=encounter(a,b,val('ma'),val('mb'),speed,offset);
+  const m=capture(encounter(a,b,val('ma'),val('mb'),speed,offset),q('capture').value);
+  const cap=m.capture,local=q('local');
   const {path,ra,rb,share,hit}=m;
   duration=m.time;
   const illustrate=hit&&q('mode').value==='film';
   contact=illustrate ? .55 : 1;
   q('mode').disabled=!hit;
-  checkpoint=hit?contact:.5;
+  checkpoint=hit?contact:m.flyby.closestTime/duration;
   q('gravity').hidden=hit;
   const vectors=q('vectors'),accA=q('accA'),accB=q('accB'),force=q('force'),factor=q('factor');
   const accel=value=>Number(value.toPrecision(4))+' m/s²';
@@ -299,12 +333,24 @@ function mount(root,collision,prev){
    extra(t('Centre distance at closest pass','केंद्रों की न्यूनतम दूरी'),unit(m.peri)+' km');
    extra(t('Time to closest approach','निकटतम बिंदु तक समय'),unit(f.closestTime/60)+' min');
    extra(t('Eccentricity','उत्केन्द्रता'),f.eccentricity.toFixed(5));
-   extra(t('Entry & exit speed','आने और जाने की गति'),unit(speed)+' km/s');
-   if(f.turn!==null){
+   if(!cap)extra(t('Entry & exit speed','आने और जाने की गति'),unit(speed)+' km/s');
+   if(f.turn!==null&&!cap){
     extra(t('Relative speed at infinity','अनंत दूरी पर सापेक्ष गति'),unit(f.excess)+' km/s');
     extra(t('Full asymptotic turn','अनंत दूरी तक कुल मोड़'),f.turn.toFixed(2)+'°');
    }
   }
+  if(cap){
+   q('status').textContent=cap.release?t('Temporary capture → escape','अस्थायी कक्षा → पलायन'):t('Captured · repeating ellipse','बंधी हुई दीर्घवृत्ताकार कक्षा');
+   q('insight').textContent=t('At closest approach an imposed speed reduction creates an ellipse (e = 0.45). ','निकटतम बिंदु पर गति घटाकर दीर्घवृत्त बनाया गया है (e = 0.45)। ')+(cap.release?t('A second impulse restores the original speed after one orbit.','एक चक्कर बाद फिर गति बढ़ाकर ग्रह अलग होते हैं।'):t('Replay shows one orbit. Without further forces the orbit repeats.','एक चक्कर दिखाया है। बाहरी बल के बिना कक्षा दोहराती रहेगी।'));
+   extra(t('Relative speed reduction','सापेक्ष गति में कमी'),unit(cap.dv)+' km/s');
+   extra(t('Orbital period','परिक्रमा समय'),unit(cap.period/60)+' min');
+  }else if(q('capture').value!=='off'){
+   q('insight').textContent+=' '+t('No impulse applied. Select Flyby for an unbound miss.','गति नहीं बदली। खुले मार्ग के लिए फ़्लाइबाय चुनें।');
+  }
+  const small=share>.5?0:1,roche=2.44*radii[small]*Math.cbrt(ratio);
+  const tides=!hit&&ratio>=10&&m.peri<roche;
+  if(!hit&&ratio>=10)extra(t('Fluid Roche estimate','अनुमानित रोश सीमा'),unit(roche)+' km');
+  if(tides)q('insight').textContent+=' '+t('Possible tidal stripping. Stretch and debris are illustrative. The orbit assumes intact masses.','ज्वारीय टूटन संभव है। खिंचाव और मलबा सांकेतिक हैं। गणना में द्रव्यमान स्थिर हैं।');
   extra(t('Mass ratio · heavier / lighter','द्रव्यमान अनुपात · भारी / हल्का'),unit(ratio)+' : 1');
   extra(t('Mean radii · A / B','औसत त्रिज्या · A / B'),unit(Math.round(ra))+' / '+unit(Math.round(rb))+' km');
   if(hit)extra(t('Contact / escape speed','संपर्क / पलायन गति'),(m.peak/m.escape).toFixed(3)+'×');
@@ -333,6 +379,7 @@ function mount(root,collision,prev){
    }
    const {x,y,index:lo,speed:currentSpeed}=m.state(elapsed);
    if(!hit){
+    local.textContent=unit(Math.sqrt(2*m.mu/Math.hypot(x,y)))+" km/s";
     const pull=m.flyby.pull(Math.hypot(x,y));
     accA.textContent=accel(pull.a);accB.textContent=accel(pull.b);
     force.textContent=pull.force.toExponential(3)+' N';
@@ -344,7 +391,9 @@ function mount(root,collision,prev){
      c.lineTo(cx+edge*closest.x*scale,cy-edge*closest.y*scale);
     }
     c.stroke();c.restore();
-    const phase=Math.abs(fraction-.5)<.001?t('Closest approach','निकटतम बिंदु'):fraction<.5?t('Approaching','पास आते हुए'):t('Receding','दूर जाते हुए');
+    const phase=cap&&elapsed>=m.flyby.closestTime-1e-8?
+     cap.release&&elapsed>=cap.end?t('Released','पलायन'):t('Bound orbit','बंधी कक्षा'):
+     Math.abs(fraction-checkpoint)<.001?t('Closest approach','निकटतम बिंदु'):fraction<checkpoint?t('Approaching','पास आते हुए'):t('Receding','दूर जाते हुए');
     label(480,484,phase,'#ffdc90',24);
    }
    factors.forEach((k,i)=>{
@@ -355,7 +404,17 @@ function mount(root,collision,prev){
      if(j===lo){c.stroke();c.globalAlpha=.27;c.beginPath();c.moveTo(cx+k*point.x*scale,cy-k*point.y*scale)}
     });
     c.stroke();c.globalAlpha=1;
-    planet(i,cx+k*x*scale,cy-k*y*scale,radii[i]*scale);
+    const px=cx+k*x*scale,py=cy-k*y*scale,r=radii[i]*scale;
+    const stretch=tides&&small===i?Math.max(0,1-Math.hypot(x,y)/roche):0;
+    if(stretch){
+     c.save();c.translate(px,py);c.rotate(Math.atan2(-y,x));
+     c.fillStyle=colors[i];
+     for(let n=1;n<=32;n++){
+      const side=n%2?1:-1;
+      c.fillRect(side*(r+stretch*n*3),stretch*12*Math.sin(n*7),2,2);
+     }
+     c.scale(1+stretch,1/(1+stretch));planet(i,0,0,r);c.restore();
+    }else planet(i,px,py,r);
    });
    c.fillStyle='#ffffffaa';c.fillRect(cx-9,cy-1,18,2);c.fillRect(cx-1,cy-9,2,18);
    if(!hit&&vectors.getAttribute('aria-pressed')==='true'){

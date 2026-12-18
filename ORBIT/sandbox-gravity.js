@@ -1,3 +1,4 @@
+import {resolve} from './sandbox-impact.js';
 import {Body,HelioState,MassProduct,RotateState,Rotation_EQJ_ECL} from './vendor/astronomy.js';
 
 // AU, days, GM in AU³/day². Integrate in the inertial frame, including the Sun.
@@ -48,25 +49,16 @@ export function simulation(list){
  let field=gravity(list),days=0;
  const impacts=[];
  let original;
- function coalesce(){
-  // Each pass removes one body. Preserve the Sun at index zero.
+ let next=11;
+ function handleContacts(){
   for(;field.contact;){
-   let [a,b]=field.contact;
-   if(a.id!==0&&b.gm>a.gm)[a,b]=[b,a];
-   const total=a.gm+b.gm;
-   impacts.push({day:days,id:a.id,lost:b.id,speed:distance(a.v,b.v)*AU/86400});
-   for(let k=0;k<3;k++){
-    a.p[k]=(a.p[k]*a.gm+b.p[k]*b.gm)/total;
-    a.v[k]=(a.v[k]*a.gm+b.v[k]*b.gm)/total;
-   }
-   a.gm=total;a.r=Math.cbrt(a.r**3+b.r**3);
-   a.parts=[...(a.parts||[a.id]),...(b.parts||[b.id])];
-   list.splice(list.indexOf(b),1);
+   const event=resolve(list,...field.contact,days,()=>next++);
+   if(event)impacts.push(event);
    field=gravity(list);
   }
   original=energy(list);
  }
- coalesce();
+ handleContacts();
  return {
   list,impacts,get days(){return days},
   drift(){return original?Math.abs((energy(list)-original)/original):0},
@@ -81,7 +73,7 @@ export function simulation(list){
     }
     days+=dt;field=gravity(list);
     for(const b of list)for(let k=0;k<3;k++)b.v[k]+=.5*dt*b.a[k];
-    if(field.contact){coalesce();break}
+    if(field.contact){handleContacts();break}
    }
    return days;
   }

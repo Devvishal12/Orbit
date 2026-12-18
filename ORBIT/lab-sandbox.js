@@ -9,7 +9,11 @@ const rel=(a,b)=>a.map((x,k)=>x-b[k]);
 const number=new Intl.NumberFormat('en-US',{maximumSignificantDigits:5});
 const fmt=x=>number.format(x);
 
-// Magnified schematic. The debris is visual only; all mass stays in the remnant.
+const outcome=mode=>({
+ merge:t('Merger','विलय'),skim:t('Hit and run','टकराकर अलग'),
+ break:t('Disruption','विखंडन'),erode:t('Partial breakup','आंशिक टूटन'),strip:t('Gas loss','गैस का नुकसान')
+})[mode];
+// The close-up illustrates the event. The main map integrates the massive fragments.
 function impactFilm(c,event,u){
  const gas=[event.id,event.lost].some(i=>i===0||i>=5);
  c.save();c.translate(758,500);
@@ -22,9 +26,19 @@ function impactFilm(c,event,u){
   c.fillStyle=g;c.beginPath();c.arc(x,0,r,0,7);c.fill();
  }
  const k=Math.min(1,u*3),fade=Math.min(1,4*u);
- if(k<1){orb(-27*(1-k),48,colors[event.id]);orb(48*(1-k),27,colors[event.lost])}
- if(u>.21)orb(0,52+10*Math.sin(Math.PI*u),'#fe773c');
- if(u>.44){c.globalAlpha=(u-.44)/.56;orb(0,52,colors[event.id]);c.globalAlpha=1}
+ if(event.mode==='skim'){
+  orb(-27-92*u,43,colors[event.id]);
+  c.save();c.translate(0,-85*u);orb(48+72*u,25,colors[event.lost]);c.restore();
+ }else{
+  if(k<1){orb(-27*(1-k),48,colors[event.id]);orb(48*(1-k),27,colors[event.lost])}
+  const r=52*Math.cbrt(1-event.fraction);
+  if(u>.21)orb(0,r+10*Math.sin(Math.PI*u),'#fe773c');
+  if(u>.44){c.globalAlpha=(u-.44)/.56;orb(0,r,colors[event.id]);c.globalAlpha=1}
+  if(event.fraction)for(let i=0;i<8;i++){
+   const theta=i*Math.PI/4+.2,dist=40+105*u;
+   c.save();c.translate(0,dist*Math.sin(theta));orb(dist*Math.cos(theta),24*Math.cbrt(event.fraction)*fade,'#ff9142');c.restore();
+  }
+ }
  c.globalCompositeOperation='lighter';
  const flash=c.createRadialGradient(16,0,0,16,0,147);
  flash.addColorStop(0,'#fffadd');flash.addColorStop(1,'#ff693000');
@@ -40,7 +54,7 @@ function impactFilm(c,event,u){
  }
  c.globalCompositeOperation='source-over';c.globalAlpha=1;c.fillStyle='white';c.font='bold 21px sans-serif';c.textAlign='center';
  c.fillText(name(event.id)+' + '+name(event.lost),0,-112);
- c.fillText(u<.35?t('Contact','टक्कर'):u<.7?gas?t('Gas plume','गैस का फैलाव'):t('Debris','मलबा'):t('Merged body','संयुक्त पिंड'),0,122);
+ c.fillText(u<.35?t('Contact','टक्कर'):u<.7?gas?t('Gas plume','गैस का फैलाव'):t('Debris','मलबा'):outcome(event.mode),0,122);
  c.restore();
 }
 
@@ -53,7 +67,7 @@ export function mountSandbox(root,prev={}){
  <canvas width="960" height="680" role="img" aria-label="${t('Top view of simulated solar system','सौर मंडल का ऊपरी दृश्य')}"></canvas>
  <div class="line playback"><button class="run"></button><button>+1 ${t('day','दिन')}</button><button>${t('Restart','फिर से')}</button>
  <select id="sb-rate" aria-label="Days per second"><option value="1">1 d/s</option><option value="30">30 d/s</option><option selected value="120">120 d/s</option><option value="365">365 d/s</option><option value="1000">1000 d/s</option></select></div>
- <div class="line"><label>${t('View radius','दृश्य त्रिज्या')}<select id="sb-zoom">${[1.3,2.2,7,15,36,75,150].map(r=>`<option value="${r}" ${r===7?'selected':''}>${r} AU</option>`).join('')}</select></label>
+ <div class="line"><label>${t('View radius','दृश्य त्रिज्या')}<select id="sb-zoom">${[.01,.1,1.3,2.2,7,15,36,75,150].map(r=>`<option value="${r}" ${r===7?'selected':''}>${r} AU</option>`).join('')}</select></label>
  <label>${t('Camera','कैमरा')}<select id="sb-focus"><option value="sun">${name(0)}</option><option value="body">${t('Follow selection','चुना पिंड')}</option></select></label></div>
  <p role="status"></p>
  </div><div>
@@ -65,10 +79,11 @@ export function mountSandbox(root,prev={}){
  <p></p><small>${t('Each edit restarts the experiment from the same initial positions and velocities. The dashed trail shows the original Earth.','हर बदलाव उसी शुरुआती स्थिति और गति से प्रयोग फिर शुरू करता है। टूटी रेखा मूल पृथ्वी का पथ है।')}</small>
  </div></div>
  <div class="line"><button id="sb-demo">${t('Earth + Mars collision demo','पृथ्वी + मंगल टक्कर डेमो')}</button><button id="sb-replay">${t('Replay last impact','पिछली टक्कर देखें')}</button></div>
+ <div class="line presets"><button id="sb-fast">${t('High speed · 55 km/s','तेज़ टक्कर · 55 km/s')}</button><button id="sb-skim">${t('Grazing · 25 km/s','तिरछी टक्कर · 25 km/s')}</button><button id="sb-chip">${t('Partial breakup · 20 km/s','आंशिक टूटन · 20 km/s')}</button></div>
  <small id="sb-log"></small>
  <details><summary>${t('Physics, scale and limits','भौतिकी, पैमाने और सीमाएँ')}</summary>
  <p>${t('Start at today’s UTC midnight using Astronomy Engine. The Sun and all active bodies accelerate one another in 3D. The top view uses linear distances and enlarged symbols. Earth represents the Earth–Moon barycentre. Shift compares Sun-relative 3D positions at the same time.','आज की UTC मध्यरात्रि पर Astronomy Engine के आँकड़ों से शुरुआत होती है। सूर्य और सभी सक्रिय पिंड एक-दूसरे को तीन आयामों में खींचते हैं। ऊपर से दिखाए गए दृश्य में दूरी रैखिक है और चिह्न बड़े हैं। पृथ्वी का बिंदु पृथ्वी–चंद्रमा का साझा द्रव्यमान केंद्र है। अंतर सूर्य के सापेक्ष मापा जाता है।')}</p>
- <p>${t('Newtonian velocity Verlet with steps up to 3 hours, shortened on close approaches. The companion starts with circular two-body relative velocity. Mass edits keep radii fixed. Contact uses a perfectly inelastic merger. Energy drift resets at each merger. Debris is illustrative. No relativity, tides or individual moons. Long-term results are illustrative.','न्यूटन के नियमों से अधिकतम तीन घंटे के कदम में गणना होती है। पास आने पर कदम घटता है। दूसरा तारा दो-पिंड वृत्तीय गति से शुरू होता है। द्रव्यमान बदलने पर त्रिज्या स्थिर रहती है। संपर्क पर पूर्णतः अप्रत्यास्थ विलय माना गया है। ऊर्जा त्रुटि फिर से गिनी जाती है। मलबा सांकेतिक है। सापेक्षता, ज्वार और अलग चंद्रमा शामिल नहीं हैं।')}</p>
+ <p>${t('Newtonian velocity Verlet with steps up to 3 hours, shortened on close approaches. The companion starts with circular two-body relative velocity. Mass edits keep radii fixed. Impact outcomes use approximate energy and angle thresholds. The inset is illustrative. Up to 24 massive debris bodies gravitate and can rejoin. Secondary fragment impacts, stellar impacts and impacts at the fragment limit use simple merging. Energy drift restarts at contact. No relativity, tides or individual moons. Long-term results are illustrative.','न्यूटन के नियमों से अधिकतम तीन घंटे के कदम में गणना होती है। पास आने पर कदम घटता है। दूसरा तारा दो-पिंड वृत्तीय गति से शुरू होता है। द्रव्यमान बदलने पर त्रिज्या स्थिर रहती है। ऊर्जा और कोण से परिणाम का अनुमान है। छोटा दृश्य सांकेतिक है। 24 तक टुकड़े गुरुत्व से चलते और फिर जुड़ सकते हैं। टुकड़ों व तारों की टक्कर या सीमा भरने पर विलय माना है। संपर्क पर ऊर्जा त्रुटि फिर से गिनी जाती है। सापेक्षता, ज्वार और अलग चंद्रमा शामिल नहीं हैं।')}</p>
  <a class="source-link" href="https://github.com/cosinekitty/astronomy">Astronomy Engine ↗</a></details></section>`);
  const box=root.querySelector('#sandbox-lab'),canvas=box.querySelector('canvas'),c=canvas.getContext('2d');
  const [original,half,noJupiter,binary,play,step,restart,remove,star]=box.querySelectorAll('button');
@@ -92,10 +107,10 @@ export function mountSandbox(root,prev={}){
   c.strokeStyle='#709bc12b';c.lineWidth=1;
   for(let i=1;i<=4;i++){c.beginPath();c.arc(480,340,72.5*i,0,7);c.stroke()}
   for(const id of [...sim.list.map(b=>b.id),10]){
-   c.beginPath();c.strokeStyle=id===10?'#ffffff90':colors[id]+'af';c.lineWidth=2;
+   c.beginPath();c.strokeStyle=id===10?'#ffffff90':(colors[id]||'#ffac68')+'af';c.lineWidth=id>10?1:2;
    c.setLineDash(id===10?[5,8]:[]);
    for(const row of history){
-    const p=row[id],origin=row[centre.id];
+    const p=row[id],origin=row[centre.id];if(!p)continue;
     c.lineTo(480+(p[0]-origin[0])*scale,340-(p[1]-origin[1])*scale);
    }
    c.stroke();
@@ -105,6 +120,9 @@ export function mountSandbox(root,prev={}){
   for(const b of [...sim.list].sort((a,b)=>Number(b===target)-Number(a===target))){
    const x=X(b.p),y=Y(b.p),id=b.id,r=[13,4,6,6,5,10,9,7,7,12][id];
    if(x<0||x>960||y<0||y>680)continue;
+   if(b.debris){
+    c.fillStyle='#ffbd74';c.beginPath();c.arc(x,y,3.5,0,7);c.fill();continue;
+   }
    hits.push({x,y,id});
    const glow=c.createRadialGradient(x,y,0,x,y,r*4);
    glow.addColorStop(0,colors[id]+'af');glow.addColorStop(1,colors[id]+'00');
@@ -124,7 +142,8 @@ export function mountSandbox(root,prev={}){
   stats[2].textContent=target&&target!==sun?fmt(distance(target.v,sun.v)*AU/86400)+' km/s':'—';
   stats[3].textContent=(sim.drift()*100).toExponential(2)+'%';
   stats[4].textContent=target?fmt(Math.hypot(...target.a)*AU*1000/86400**2)+' m/s²':'—';
-  stats[5].textContent=sim.list.length;
+  const count=sim.list.filter(b=>b.debris).length;
+  stats[5].textContent=sim.list.length+(count?t(' · debris ',' · टुकड़े ')+count:'');
   if(effect)impactFilm(c,effect,age/3000);
   status.textContent=!target?t('Removed from simulation','प्रयोग से हटाया गया'):!hits.some(p=>p.id===target.id)?t('Outside view · select Follow or zoom out','दृश्य से बाहर · कैमरा बदलें या ज़ूम घटाएँ'):label(target)+' · '+fmt(target.gm/target.base)+'× '+name(target.id);
  }
@@ -145,7 +164,7 @@ export function mountSandbox(root,prev={}){
    base.advance(sim.days-base.days);sample();
    if(sim.impacts.length>count){
     effect=sim.impacts.at(-1);age=0;pending=0;replay.disabled=false;
-    log.textContent=sim.impacts.map(e=>'+'+e.day.toFixed(3)+' d · '+name(e.id)+' + '+name(e.lost)+' · '+e.speed.toFixed(2)+' km/s').join(' | ')+t(' · Model assumes merger. Debris is illustrative.',' · मॉडल में विलय माना है। मलबा सांकेतिक है।');
+    log.textContent=sim.impacts.map(e=>'+'+e.day.toFixed(3)+' d · '+name(e.id)+' + '+name(e.lost)+' · '+e.speed.toFixed(2)+' km/s · '+e.angle.toFixed(1)+'° · '+outcome(e.mode)+(e.fraction?' · '+(100*e.fraction).toFixed(1)+t('% ejected','% मलबा'):'')).join(' | ');
     for(const b of sim.list)if(b.parts){
      for(const id of b.parts){
       body.options[id].textContent=name(id)+' → '+label(b);
@@ -194,14 +213,15 @@ export function mountSandbox(root,prev={}){
    const earth=list.find(b=>b.id===3),mars=list.find(b=>b.id===4);
    if(earth&&mars){
     mars.p=earth.p.slice();mars.p[0]+=180000/AU;
-    mars.v=earth.v.slice();mars.v[0]-=3*86400/AU;
+    if(demo===25)mars.p[1]+=8500/AU;
+    mars.v=earth.v.slice();mars.v[0]-=demo*86400/AU;
    }else demo=false;
   }
   sim=simulation(list);base=simulation(initial(epoch));sample();
   body.innerHTML=names.map((_,i)=>`<option value="${i}">${name(i)} · ${off.has(i)?t('off','बंद'):weights[i]+'×'}</option>`).join('');
   body.value=id;
   summary.textContent=names.map((_,i)=>off.has(i)?i===9?'':name(i)+' −':weights[i]!==1||i===9?name(i)+' '+weights[i]+'×':'').filter(Boolean).join(' · ')||t('Original system','मूल सौर मंडल');
-  if(demo)summary.textContent=t('Demo · Mars starts 180,000 km from Earth and approaches at 3 km/s.','डेमो · मंगल पृथ्वी से 1,80,000 km दूर से 3 km/s पर आता है।');
+  if(demo)summary.textContent=t('Earth–Mars demo · approach speed ','पृथ्वी–मंगल प्रयोग · शुरुआती गति ')+demo+' km/s · '+t('offset ','विचलन ')+(demo===25?8500:0)+' km';
   select();
  }
  function preset(kind){
@@ -233,9 +253,13 @@ export function mountSandbox(root,prev={}){
   if(frame)return stop();
   last=performance.now();play.textContent=t('Pause','रोकें');frame=requestAnimationFrame(tick);
  };
- demoButton.onclick=()=>{
-  preset(0);demo=true;zoom.value=2.2;focus.value='body';build(3);play.click();
- };
+ function startImpact(speed){
+  preset(0);demo=speed;zoom.value=speed===3?2.2:.1;focus.value='body';build(3);play.click();
+ }
+ demoButton.onclick=()=>startImpact(3);
+ box.querySelector('#sb-fast').onclick=()=>startImpact(55);
+ box.querySelector('#sb-skim').onclick=()=>startImpact(25);
+ box.querySelector('#sb-chip').onclick=()=>startImpact(20);
  replay.onclick=()=>{effect=sim.impacts.at(-1);age=0;draw();if(!frame)play.click()};
  restart.onclick=()=>build();step.onclick=()=>{stop();advance(1)};
  const observer=new IntersectionObserver(([e])=>{if(!e.isIntersecting)stop()});

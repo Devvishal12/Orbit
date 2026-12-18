@@ -24,11 +24,13 @@ export function drop(index,height,mass){
 
 // Relative two-body motion, km and seconds. Keep each body's density fixed
 // when changing its mass. Terminate at first contact or the initial distance.
-export function encounter(a,b,ma,mb,speed,offset){
+export function encounter(a,b,ma,mb,speed,offset,angle=null){
  const first=body(worlds[a][0],ma),second=body(worlds[b][0],mb);
  const ra=first.radius,rb=second.radius,u=first.mu,v=second.mu,mu=u+v,R=ra+rb;
  const giant=(ra>=rb?first:second).giant;
- const share=v/mu,escape=Math.sqrt(2*mu/R),initial=6*R;
+ const share=v/mu,escape=Math.sqrt(2*mu/R),initial=angle===null?6*R:R+1000;
+ // Incoming angle is measured from the inward radius. h = r v sin(theta).
+ if(angle!==null)offset=initial/R*Math.sin(angle*Math.PI/180);
  const angular=R*speed*offset,energy=speed**2/2-mu/initial;
  const ecc=Math.sqrt(Math.max(0,1+2*energy*(angular/mu)**2));
  const peri=angular**2/(mu*(1+ecc));
@@ -50,7 +52,7 @@ export function encounter(a,b,ma,mb,speed,offset){
   return {x,y};
  }
  const origin=point(begin);
- const angle=Math.atan2(origin.y,origin.x),cos=Math.cos(angle),sin=Math.sin(angle);
+ const rotation=Math.atan2(origin.y,origin.x),cos=Math.cos(rotation),sin=Math.sin(rotation);
  const samples=sampleConic(begin,finish,chi=>{
   const {x,y}=point(chi);
   return {x:x*cos+y*sin,y:y*cos-x*sin,time:elapsed(chi)-epoch,speed:Math.sqrt(2*(energy+mu/Math.hypot(x,y)))};
@@ -61,7 +63,7 @@ export function encounter(a,b,ma,mb,speed,offset){
  // Leinhardt & Stewart 2012, eqs. 23 and 28. Head-on fluid-planet
  // approximation only. Use SI units and the paper's reference density.
  let threshold=null;
- if(hit&&!first.giant&&!second.giant&&offset===0){
+ if(hit&&!first.giant&&!second.giant&&angular===0){
   const G=6.67430e-11,rho=1000,gamma=Math.min(u,v)/Math.max(u,v);
   const rc=Math.cbrt(3*(mu*1e9/G)/(4*Math.PI*rho));
   const correction=((1+gamma)**2/(4*gamma))**(2/(3*.36)-1);
@@ -69,17 +71,18 @@ export function encounter(a,b,ma,mb,speed,offset){
  }
  // V∞ and the asymptotic deflection apply only to an unbound miss.
  const unbound=energy>1e-10;
- const flyby=hit?null:{
-  eccentricity:ecc,closestTime:samples.time/2,
   // u and v are GM in km³/s². Convert acceleration to SI before F = ma.
-  pull(distance){
+  function pull(distance){
    const a=1000*v/distance**2,b=1000*u/distance**2;
    return {a,b,force:u/6.67430e-20*a,relative:(initial/distance)**2};
-  },
+  }
+ const flyby=hit?null:{
+  eccentricity:ecc,closestTime:samples.time/2,
+  pull,
   excess:unbound?Math.sqrt(2*energy):null,
   turn:unbound?360/Math.PI*Math.asin(Math.min(1,1/ecc)):null
  };
- return {flyby,threshold,pair:first.giant&&second.giant,giant,peri,incidence,grazing,specific,energy,mu,angular,ra,rb,share,hit,peak,escape,joules,gap:closest-R,...samples,bound:energy<0};
+ return {flyby,pull,initial,threshold,pair:first.giant&&second.giant,giant,peri,incidence,grazing,specific,energy,mu,angular,ra,rb,share,hit,peak,escape,joules,gap:closest-R,...samples,bound:energy<0};
 }
 
 // Equal and opposite prescribed impulses at periapsis, in the relative frame.
@@ -152,7 +155,7 @@ function markup(collision){
  const title=collision?t('Planet collision simulator','ग्रहों की टक्कर सिम्युलेटर'):t('Gravity simulator','गुरुत्वाकर्षण सिम्युलेटर');
  const slider=(name,label,min,max,step,value)=>`<label>${label}<output id="${id}-${name}-out"></output><input type="range" id="${id}-${name}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
  const select=(name,label,initial)=>`<label>${label}<select id="${id}-${name}">${worlds.map(([en,hi],i)=>`<option value="${i}" ${i===initial?'selected':''}>${t(en,hi)}</option>`).join('')}</select></label>`;
- const presets=collision?t(['Head-on','Grazing','Flyby'],['सीधी','किनारे पर','पास से']):t(['Earth / Moon','Mars / Jupiter','Same world'],['पृथ्वी / चंद्रमा','मंगल / बृहस्पति','एक ही ग्रह']);
+ const presets=collision?t(['Head-on','Grazing','Flyby','Earth + Mars · 1,000 km'],['सीधी','किनारे पर','पास से','पृथ्वी + मंगल · 1,000 km']):t(['Earth / Moon','Mars / Jupiter','Same world'],['पृथ्वी / चंद्रमा','मंगल / बृहस्पति','एक ही ग्रह']);
  return `<section class="lab-panel atlas-surface" id="${id}-lab">
  <span class="kicker">${collision?'02 / TWO-BODY':'01 / FREE FALL'}</span><h3>${title}</h3>
  ${collision?`<div class="line presets"><button id="collision-pair">${t("Jupiter + Saturn","बृहस्पति + शनि")}</button><button id="collision-jovian">${t('Earth → Jupiter','पृथ्वी → बृहस्पति')}</button><button id="collision-rocky">${t('Earth + Mars','पृथ्वी + मंगल')}</button></div>`:''}
@@ -176,7 +179,9 @@ function markup(collision){
  <p id="${id}-insight"></p></div>
  <div><div class="line">${select('a',t('World A','ग्रह A'),0)}${select('b',t('World B','ग्रह B'),collision?5:1)}</div>
  <div class="line presets">${presets.map((name,i)=>`<button data-case="${i}">${name}</button>`).join('')}</div>
- ${collision?`<label>${t('Flyby experiment','फ़्लाइबाय प्रयोग')}<select id="collision-capture">
+ ${collision?`<label>${t('Initial separation','शुरुआती दूरी')}<select id="collision-start"><option value="0">${t('Centres · 6 R','केंद्र · 6 R')}</option><option value="1">${t('Surface gap · 1,000 km','सतहों का अंतर · 1,000 km')}</option></select></label>
+ ${slider('angle',t('Angle from head-on','सीधी टक्कर से कोण'),0,89.9,.1,85)}
+ <label>${t('Flyby experiment','फ़्लाइबाय प्रयोग')}<select id="collision-capture">
  <option value="off">${t('Gravity only','केवल गुरुत्व')}</option>
  <option value="hold">${t('Capture · brake at closest pass','कक्षा में बाँधें · गति घटाएँ')}</option>
  <option value="release">${t('Temporary · restore speed after one orbit','अस्थायी · एक चक्कर बाद गति लौटाएँ')}</option>
@@ -184,7 +189,7 @@ function markup(collision){
  ${collision?slider('ma',t('Mass A','द्रव्यमान A'),.25,3,.05,1)+slider('mb',t('Mass B','द्रव्यमान B'),.25,3,.05,1)+slider('speed',t('Relative speed','सापेक्ष गति'),1,90,.5,12)+slider('offset',t('Aim offset','मार्ग का विचलन'),0,4,.01,0):slider('height',t('Drop height','ऊँचाई'),1,1000,1,100)+slider('mass',t('Object mass','वस्तु का द्रव्यमान'),1,250,1,70)}
  <strong role="status" id="${id}-status"></strong><div class="readings" id="${id}-stats"></div></div></div>
  ${collision?`<details><summary>${t('Data & evidence','आँकड़े और वैज्ञानिक स्रोत')}</summary>
- <p>${t('Gravity-only flyby starts and ends six combined radii apart. The gold dash marks the closest gap. V∞ and the turn between the two asymptotes (2 asin(1/e)) refer to infinity, beyond the replay. A near miss can still cause tidal stripping or capture outside this two-body model.','केवल गुरुत्व वाले फ़्लाइबाय की शुरुआत और अंत में केंद्रों की दूरी संयुक्त त्रिज्या की छह गुना है। सुनहरी रेखा न्यूनतम अंतर दिखाती है। V∞ और कुल मोड़ (2 asin(1/e)) अनंत दूरी के लिए हैं। ज्वारीय प्रभाव से वास्तविक रास्ता बदल सकता है।')}</p>
+ <p>${t('The default gravity-only flyby starts and ends six combined radii apart. The gold dash marks the closest gap. V∞ and the turn between the two asymptotes (2 asin(1/e)) refer to infinity, beyond the replay. A near miss can still cause tidal stripping or capture outside this two-body model.','डिफ़ॉल्ट फ़्लाइबाय की शुरुआत और अंत में केंद्रों की दूरी संयुक्त त्रिज्या की छह गुना है। सुनहरी रेखा न्यूनतम अंतर दिखाती है। V∞ और कुल मोड़ (2 asin(1/e)) अनंत दूरी के लिए हैं। ज्वारीय प्रभाव से वास्तविक रास्ता बदल सकता है।')}</p>
  <p><a class="source-link" href="https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/">NASA · Gravity assist ↗</a> · <a class="source-link" href="https://orbital-mechanics.space/the-orbit-equation/hyperbolic-trajectories/">Hyperbolic trajectories ↗</a></p>
  <p>${t('Gravity uses individual JPL DE440 GM values. Qᵣ is centre-of-mass kinetic energy divided by total mass. Grazing means sin(angle) exceeds the larger radius divided by the sum of the radii. This geometric test is not a disruption threshold.','गुरुत्व के लिए JPL DE440 के अलग-अलग GM मान हैं। Qᵣ द्रव्यमान केंद्र में गतिज ऊर्जा और कुल द्रव्यमान का अनुपात है। किनारे का संपर्क ज्यामिति से तय होता है, इससे विखंडन तय नहीं होता।')}</p>
  <p>${t('Q* uses the strengthless planet fit (equations 23 and 28, c* = 1.9, μ̄ = 0.36). Shown only for head-on rocky collisions. Composition, spin and internal structure can change the result.','Q* के लिए समीकरण 23 और 28 में c* = 1.9 और μ̄ = 0.36 हैं। अनुमान केवल सीधी चट्टानी टक्कर के लिए है। संरचना और घूर्णन परिणाम बदल सकते हैं।')}</p>
@@ -194,7 +199,7 @@ function markup(collision){
  <p>${t('Li et al. simulated near-parabolic encounters between planets of one and two Jupiter masses. Direct collisions merged rapidly in those runs. We use binding energy and the unperturbed closest distance to choose an illustration. Neither the final radius nor gas loss is a quantitative prediction for Jupiter and Saturn or ice giants.','Li और सहयोगियों ने बृहस्पति के एक और दो गुना द्रव्यमान वाले ग्रहों की लगभग परवलयाकार मुलाकातों में सीधी टक्कर पर तेज़ विलय पाया। यहाँ ऊर्जा और अनुमानित न्यूनतम दूरी से दृश्य चुना जाता है। अंतिम आकार और गैस की हानि सांकेतिक हैं।')} <a class="source-link" href="https://doi.org/10.1093/mnras/staa3779">Li et al. · MNRAS ↗</a></p>
  <p>${t('The animation is conceptual. The paper below models an impact on young Jupiter, a different scenario from Earth striking Jupiter today.','दृश्य सांकेतिक है। नीचे का शोध शुरुआती बृहस्पति पर टक्कर का मॉडल है। आज की पृथ्वी और बृहस्पति की टक्कर की परिस्थितियाँ अलग हैं।')} <a class="source-link" href="https://www.nature.com/articles/s41586-019-1470-2">Liu et al. · Nature (2019) ↗</a></p></details>`:''}
  <details><summary>${t('Experiment guide & assumptions','प्रयोग की जानकारी और मान्यताएँ')}</summary><p>${collision?
- t('Mass multipliers preserve density. The centres start six combined radii apart. Offset is the unbent path’s miss distance in combined radii. Mutual gravity bends both paths around their shared centre of mass. A bound pair may return. The calculated path ends at first contact or when the initial separation is regained. After contact, the replay shows a possible outcome with a changing camera scale. Energy is relative kinetic energy at contact, not an explosion yield. Actual outcomes depend on composition, speed and angle. The animation does not predict the final body or elapsed time.','द्रव्यमान बदलने पर घनत्व स्थिर रहता है। शुरुआती दूरी दोनों त्रिज्याओं के योग की छह गुना है। विचलन इसी योग की इकाइयों में बिना गुरुत्व के मार्ग की न्यूनतम दूरी है। दोनों ग्रह साझा द्रव्यमान केंद्र के चारों ओर मुड़ते हैं। बंधे हुए ग्रह वापस आ सकते हैं। गणना पहले संपर्क या शुरुआती दूरी पर रुकती है। इसके बाद कैमरा पास आता है और एक संभावित परिणाम दिखाता है। ऊर्जा संपर्क पर सापेक्ष गतिज ऊर्जा है। वास्तविक परिणाम संरचना, गति और कोण पर निर्भर है।'):
+ t('Mass multipliers preserve density. By default the centres start six combined radii apart. Offset is the unbent path’s miss distance in combined radii. Mutual gravity bends both paths around their shared centre of mass. A bound pair may return. The calculated path ends at first contact or when the initial separation is regained. After contact, the replay shows a possible outcome with a changing camera scale. Energy is relative kinetic energy at contact, not an explosion yield. Actual outcomes depend on composition, speed and angle. The animation does not predict the final body or elapsed time.','द्रव्यमान बदलने पर घनत्व स्थिर रहता है। डिफ़ॉल्ट शुरुआती दूरी दोनों त्रिज्याओं के योग की छह गुना है। विचलन इसी योग की इकाइयों में बिना गुरुत्व के मार्ग की न्यूनतम दूरी है। दोनों ग्रह साझा द्रव्यमान केंद्र के चारों ओर मुड़ते हैं। बंधे हुए ग्रह वापस आ सकते हैं। गणना पहले संपर्क या शुरुआती दूरी पर रुकती है। इसके बाद कैमरा पास आता है और एक संभावित परिणाम दिखाता है। ऊर्जा संपर्क पर सापेक्ष गतिज ऊर्जा है। वास्तविक परिणाम संरचना, गति और कोण पर निर्भर है।'):
  t('Drop both objects from rest in vacuum. Double the mass, then repeat. Weight doubles but landing time stays the same. Gravitational force = GMm/r². Acceleration increases as distance r to the centre decreases. A freely falling scale would read zero. Giant planets use a reference level. Air resistance and rotation are excluded.','दोनों वस्तुओं को निर्वात में विराम से गिराएँ। द्रव्यमान दोगुना करने पर भार दोगुना होगा, गिरने का समय समान रहेगा। गुरुत्व बल = GMm/r²। केंद्र की दूरी घटने पर त्वरण बढ़ता है। साथ गिरता तराज़ू शून्य दिखाएगा। विशाल ग्रहों के लिए संदर्भ स्तर है। हवा और घूर्णन शामिल नहीं हैं।')}</p><a class="source-link" href="https://ssd.jpl.nasa.gov/planets/phys_par.html">NASA / JPL ↗</a></details></section>`;
 }
 
@@ -264,8 +269,14 @@ function mount(root,collision,prev){
   };
  }
  function collisionScene(a,b){
+  const close=val('start')===1;
+  q('speed').min=close?0:1;
+  if(!close&&val('speed')<1)q('speed').value=1;
   const speed=val('speed'),offset=val('offset');
-  const m=capture(encounter(a,b,val('ma'),val('mb'),speed,offset),q('capture').value);
+  q('angle').parentElement.style.display=close?'':'none';
+  q('offset').parentElement.style.display=close?'none':'';
+  out('angle',val('angle')+'°');
+  const m=capture(encounter(a,b,val('ma'),val('mb'),speed,offset,close?val('angle'):null),q('capture').value);
   const cap=m.capture,local=q('local');
   const {path,ra,rb,share,hit}=m;
   duration=m.time;
@@ -273,7 +284,7 @@ function mount(root,collision,prev){
   contact=illustrate ? .55 : 1;
   q('mode').disabled=!hit;
   checkpoint=hit?contact:m.flyby.closestTime/duration;
-  q('gravity').hidden=hit;
+  q('gravity').hidden=hit&&!close;
   const vectors=q('vectors'),accA=q('accA'),accB=q('accB'),force=q('force'),factor=q('factor');
   const accel=value=>Number(value.toPrecision(4))+' m/s²';
   q('nameA').textContent='A · '+t(...worlds[a])+t(' acceleration',' का त्वरण');
@@ -351,6 +362,12 @@ function mount(root,collision,prev){
   const tides=!hit&&ratio>=10&&m.peri<roche;
   if(!hit&&ratio>=10)extra(t('Fluid Roche estimate','अनुमानित रोश सीमा'),unit(roche)+' km');
   if(tides)q('insight').textContent+=' '+t('Possible tidal stripping. Stretch and debris are illustrative. The orbit assumes intact masses.','ज्वारीय टूटन संभव है। खिंचाव और मलबा सांकेतिक हैं। गणना में द्रव्यमान स्थिर हैं।');
+  if(close){
+   extra(t('Initial gap','शुरुआती अंतर'),'1,000 km');
+   extra(t('Initial centre distance','केंद्रों की शुरुआती दूरी'),unit(m.initial)+' km');
+   if(hit)extra(t('Time to contact','टक्कर तक समय'),unit(m.time)+' s');
+   q('insight').textContent=t('0° aims directly inward. Near 90° the motion is mostly sideways. At this distance tides can deform the planets. Contact assumes spherical bodies. ','0° पर दोनों सीधे पास आते हैं। 90° के करीब गति अधिकतर बगल की ओर है। ज्वारीय बल ग्रहों का आकार बदल सकते हैं। गणना दोनों को गोल मानती है। ')+q('insight').textContent;
+  }
   extra(t('Mass ratio · heavier / lighter','द्रव्यमान अनुपात · भारी / हल्का'),unit(ratio)+' : 1');
   extra(t('Mean radii · A / B','औसत त्रिज्या · A / B'),unit(Math.round(ra))+' / '+unit(Math.round(rb))+' km');
   if(hit)extra(t('Contact / escape speed','संपर्क / पलायन गति'),(m.peak/m.escape).toFixed(3)+'×');
@@ -359,6 +376,7 @@ function mount(root,collision,prev){
   if(m.threshold)extra(t('Disruption scale Q*','विखंडन सीमा Q*'),m.threshold.toExponential(3)+' J/kg');
   if(hit)extra(t('Specific impact energy Qᵣ','प्रति कुल द्रव्यमान ऊर्जा Qᵣ'),m.specific.toExponential(3)+' J/kg');
   return elapsed=>{
+   if(close&&hit)q('gravity').hidden=illustrate&&fraction>=contact;
    if(illustrate&&fraction>=contact){
     const u=(fraction-contact)/(1-contact);
     const stage=film(uncertainRock?u*.37:u);
@@ -378,12 +396,14 @@ function mount(root,collision,prev){
     return;
    }
    const {x,y,index:lo,speed:currentSpeed}=m.state(elapsed);
-   if(!hit){
+   if(!hit||close){
     local.textContent=unit(Math.sqrt(2*m.mu/Math.hypot(x,y)))+" km/s";
-    const pull=m.flyby.pull(Math.hypot(x,y));
+    const pull=m.pull(Math.hypot(x,y));
     accA.textContent=accel(pull.a);accB.textContent=accel(pull.b);
     force.textContent=pull.force.toExponential(3)+' N';
     factor.textContent=pull.relative.toFixed(2)+'×';
+   }
+   if(!hit){
     const closest=path[360];
     c.save();c.setLineDash([6,6]);c.strokeStyle='#ffdc90';c.lineWidth=2;c.beginPath();
     for(const [i,k] of factors.entries()){
@@ -417,9 +437,9 @@ function mount(root,collision,prev){
     }else planet(i,px,py,r);
    });
    c.fillStyle='#ffffffaa';c.fillRect(cx-9,cy-1,18,2);c.fillRect(cx-1,cy-9,2,18);
-   if(!hit&&vectors.getAttribute('aria-pressed')==='true'){
+   if((!hit||close)&&vectors.getAttribute('aria-pressed')==='true'){
     const d=Math.hypot(x,y);
-    const length=Math.min(d*scale*.4,23+46*m.peri/d);
+    const length=Math.min(d*scale*.4,23+46*(hit?ra+rb:m.peri)/d);
     c.save();c.translate(cx,cy);c.rotate(Math.atan2(-y,x));
     c.lineJoin='round';c.lineCap='round';
     factors.forEach((k,i)=>{
@@ -485,17 +505,23 @@ function mount(root,collision,prev){
  progress.oninput=()=>{fraction=progress.value/1000;pause();draw()};
  q('reset').onclick=()=>{controls.forEach((el,i)=>el.value=defaults[i]);update()};
  if(collision)q('pair').onclick=()=>{
-  q('a').value=5;q('b').value=6;q('ma').value=q('mb').value=1;
+  q('start').value=0;q('a').value=5;q('b').value=6;q('ma').value=q('mb').value=1;
   q('speed').value=14;q('offset').value=0;update();
  };
  if(collision)for(const [id,index] of [['jovian',5],['rocky',2]])q(id).onclick=()=>{
-  q('a').value=0;q('b').value=index;q('ma').value=q('mb').value=1;
+  q('start').value=0;q('a').value=0;q('b').value=index;q('ma').value=q('mb').value=1;
   q('speed').value=12;q('offset').value=0;update();
  };
  for(const button of root.querySelectorAll('[data-case]'))button.onclick=()=>{
   const i=Number(button.dataset.case);
   if(collision){
    q('offset').value=0;
+   q('start').value=i===3?1:0;
+   if(i===3){
+    q('a').value=0;q('b').value=2;q('ma').value=q('mb').value=1;
+    q('capture').value='off';q('mode').value='physics';
+    q('speed').value=5;q('angle').value=85;update();return;
+   }
    if(i===0){update();return}
    const m=encounter(val('a'),val('b'),val('ma'),val('mb'),10,0);
    if(i===2){

@@ -71,10 +71,10 @@ export function mountGalaxy(root,prev={}){
  <div class="line"><button class="run"></button><button>${t('Reset','रीसेट')}</button>
  <select id="gal-rate" aria-label="${t('Playback speed','गति')}"><option value=".25">0.25×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select></div></div>
  <div><label>${t('Sideways speed at the start','शुरुआती पार्श्व गति')}<select id="gal-case"><option value="30">${t('Merger','विलय')} · 30 km/s</option><option value="100">${t('Wide pass','दूर से गुज़रना')} · 100 km/s</option></select></label>
- <div class="readings"><div>${t('Simulated year','सिमुलेशन वर्ष')}<strong></strong></div><div>${t('Core separation','केंद्रों की दूरी')}<strong></strong></div></div>
+ <div class="readings"><div>${t('Elapsed time','बीता समय')}<strong></strong></div><div>${t('Core separation','केंद्रों की दूरी')}<strong></strong></div></div>
  <h4></h4><p></p>
  <div class="line presets"><button>${t('First pass','पहली मुलाकात')}</button><button></button></div>
- <small>${t('1× advances 250 million years per second. The timeline spans 10 billion years.','1× पर हर सेकंड 25 करोड़ साल बीतते हैं। समयरेखा 10 अरब साल की है।')}</small></div></div>
+ <small>${t('1× advances 250 million years per second. The timeline spans 10 billion years.','1× पर हर सेकंड 250 मिलियन साल बीतते हैं। समयरेखा 10 बिलियन साल की है।')}</small></div></div>
  <details><summary>${t('How the simulation works','गणना का आधार')}</summary>
  <p>${t('These are possible scenarios. A real merger is uncertain. The centres start 770 kpc apart, approaching at 110 km/s. The model assumes a combined mass of 2.5 trillion Suns, softened gravity and approximate drag. Cores within 3 kpc moving below 240 km/s are treated as merged. The camera tracks the pair. Star sizes, rotation and tidal tails are illustrative.','ये संभावित परिदृश्य हैं। वास्तविक विलय अनिश्चित है। केंद्र 770 kpc दूर से 110 km/s पर पास आते हैं। मॉडल में कुल द्रव्यमान 25 खरब सूर्य, केंद्र के पास नरम किया गया गुरुत्व और अनुमानित घर्षण है। 3 kpc के अंदर 240 km/s से कम गति पर विलय माना है। कैमरा साथ घूमता है। आकार, घूर्णन और ज्वारीय धाराएँ सांकेतिक हैं।')}</p></details></section>`);
  const box=root.querySelector('#galaxy-lab'),draw=renderer(box.querySelector('canvas'));
@@ -82,12 +82,17 @@ export function mountGalaxy(root,prev={}){
  for(const el of [time,rate,mode])if(el.id in prev)el.value=prev[el.id];
  const [play,reset,first,end]=box.querySelectorAll('button'),[year,gap]=box.querySelectorAll('strong');
  const title=box.querySelector('h4'),note=box.querySelector('p'),elapsed=box.querySelector('output');
- const base=new Date().getUTCFullYear(),fmt=new Intl.NumberFormat('en-US');
+ // Timeline units are millions of years. Keep the unit stable until the boundary.
+ const formatTime=myr=>myr<1000
+  ? Math.floor(myr*100)/100+t(' Million',' मिलियन')
+  : Math.floor(myr)/1000+t(' Billion',' बिलियन');
  let model,frame=0,last,phase=-1;
  function update(){
-  const now=+time.value,years=Math.round(now*1e6),distance=draw(model,now,'+'+fmt.format(years)+t(' years',' वर्ष'));
-  elapsed.textContent='+'+fmt.format(years);
-  year.textContent=fmt.format(base+years);
+  const now=+time.value,label=formatTime(now),duration=label+t(' years',' वर्ष');
+  const distance=draw(model,now,'+'+duration);
+  elapsed.textContent='+'+label;
+  year.textContent=duration;
+  time.setAttribute('aria-valuetext',duration);
   gap.textContent=distance.toFixed(1)+' kpc';
   const next=model.merged>=0&&now>=model.merged?3:now<model.first?0:model.merged<0?1:2;
   if(next===phase)return;
@@ -111,7 +116,7 @@ export function mountGalaxy(root,prev={}){
  function seek(v){time.value=v;stop();update()}
  function load(){
   model=orbit(+mode.value);
-  end.textContent=model.merged<0?t('10 billion years','10 अरब साल'):t('Merger','विलय');
+  end.textContent=model.merged<0?t('10 billion years','10 बिलियन साल'):t('Merger','विलय');
   seek(time.value);
  }
  first.onclick=()=>seek(model.first);end.onclick=()=>seek(model.merged<0?10000:model.merged);

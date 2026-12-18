@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
   <script type="module" src="space-lab.js"></script>
+  <link rel="stylesheet" href="full-catalog.css">
+  <script type="module" src="full-catalog.js"></script>
   <style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){::view-transition-group(*){animation:none}}</style>
 <link rel="stylesheet" href="navigation.css">
 <style>
@@ -139,6 +141,7 @@ body.immersive #system .map-frame{position:fixed;inset:0;z-index:1000;width:100%
   <main>
     <button id="orbit-language" class="filter" type="button">हिन्दी</button>
     <section id="explore" class="section explorer shell" aria-labelledby="explore-heading">
+      <div id="full-catalog"></div>
       <div class="section-kicker"><span></span> THE CELESTIAL ATLAS</div>
       <div class="section-heading">
         <h2 id="explore-heading">Explore the system<span>.</span></h2>

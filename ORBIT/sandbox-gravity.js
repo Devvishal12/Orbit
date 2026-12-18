@@ -36,6 +36,7 @@ function gravity(list){
   if(r<=a.r+b.r)contact=[a,b];
   if(!r)continue;
   const cube=r*r*r;
+  if(r<1.2*(a.r+b.r))limit=Math.min(limit,Math.max(.00005,(r-a.r-b.r)/r*.8)*r/distance(a.v,b.v));
   // Resolve both free fall and fast hyperbolic crossings.
   limit=Math.min(limit,.012*Math.sqrt(cube/(a.gm+b.gm)),.025*r/distance(a.v,b.v));
   for(let k=0;k<3;k++){
@@ -78,4 +79,19 @@ export function simulation(list){
    return days;
   }
  };
+}
+
+// Start at four combined radii. Energy gives the expected contact speed;
+// conservation of angular momentum fixes the transverse velocity.
+export function aim(a,b,speed,degrees){
+ const R=a.r+b.r,boost=1.5*(a.gm+b.gm)/R;
+ const sine=Math.sin(degrees*Math.PI/180);
+ const min=Math.ceil(Math.sqrt(boost/(16-sine*sine))*sine*AU/86400*10)/10;
+ const v=Math.max(speed,min)*86400/AU,contact=Math.sqrt(v*v+boost);
+ const vt=contact*sine/4,vr=Math.sqrt(Math.max(0,v*v-vt*vt));
+ const dx=a.p[0]-b.p[0],dy=a.p[1]-b.p[1],phi=Math.atan2(dy,dx);
+ const x=Math.cos(phi),y=Math.sin(phi);
+ return {min,contact:contact*AU/86400,scale:5*R,pace:R/contact,
+  p:[b.p[0]+4*R*x,b.p[1]+4*R*y,b.p[2]],
+  v:[b.v[0]-vr*x-vt*y,b.v[1]-vr*y+vt*x,b.v[2]]};
 }

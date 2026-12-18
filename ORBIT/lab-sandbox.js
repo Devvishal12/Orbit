@@ -1,5 +1,5 @@
 import {tr as t} from './lab-language.js';
-import {AU,initial,simulation,companion,distance} from './sandbox-gravity.js';
+import {aim,AU,initial,simulation,companion,distance} from './sandbox-gravity.js';
 
 const names=['Sun','Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune','Companion'];
 const hindi=['सूर्य','बुध','शुक्र','पृथ्वी','मंगल','बृहस्पति','शनि','अरुण','वरुण','दूसरा तारा'];
@@ -64,6 +64,7 @@ export function mountSandbox(root,prev={}){
  <span class="kicker">08 / N-BODY</span><h3>Solar System Sandbox</h3>
  <div class="line presets"><button>${t('Original','मूल सिस्टम')}</button><button>${t('Half-mass Sun','आधा सौर द्रव्यमान')}</button><button>${t('No Jupiter','बिना बृहस्पति')}</button><button>${t('Binary stars','दो तारे')}</button></div>
  <div class="layout"><div>
+ <small>${t('Drag a planet onto another to set up an impact ↓','टक्कर सेट करने के लिए एक ग्रह को दूसरे पर खींचें ↓')}</small>
  <canvas width="960" height="680" role="img" aria-label="${t('Top view of simulated solar system','सौर मंडल का ऊपरी दृश्य')}"></canvas>
  <div class="line playback"><button class="run"></button><button>+1 ${t('day','दिन')}</button><button>${t('Restart','फिर से')}</button>
  <select id="sb-rate" aria-label="Days per second"><option value="1">1 d/s</option><option value="30">30 d/s</option><option selected value="120">120 d/s</option><option value="365">365 d/s</option><option value="1000">1000 d/s</option></select></div>
@@ -80,6 +81,14 @@ export function mountSandbox(root,prev={}){
  </div></div>
  <div class="line"><button id="sb-demo">${t('Earth + Mars collision demo','पृथ्वी + मंगल टक्कर डेमो')}</button><button id="sb-replay">${t('Replay last impact','पिछली टक्कर देखें')}</button></div>
  <div class="line presets"><button id="sb-fast">${t('High speed · 55 km/s','तेज़ टक्कर · 55 km/s')}</button><button id="sb-skim">${t('Grazing · 25 km/s','तिरछी टक्कर · 25 km/s')}</button><button id="sb-chip">${t('Partial breakup · 20 km/s','आंशिक टूटन · 20 km/s')}</button></div>
+ <div id="sb-aim" style="border-top:1px solid var(--line);padding-top:12px">
+ <strong>${t('Custom collision','अपनी टक्कर बनाएँ')}</strong>
+ <div class="line"><label>${t('Drag from','किस ग्रह को खींचें')}<select id="sb-from"></select></label><label>${t('Drop onto','लक्ष्य ग्रह')}<select id="sb-to"></select></label></div>
+ <label>${t('Initial relative speed','शुरुआती सापेक्ष गति')}<output></output><input id="sb-speed" type="range" min="1" max="120" value="25" step="0.1"></label>
+ <label>${t('Target impact angle · 0° head-on','टक्कर का कोण · 0° सीधा')}<output></output><input id="sb-angle" type="range" min="0" max="85" value="30"></label>
+ <small></small><div class="line"><button class="run">${t('Launch collision','टक्कर शुरू करें')}</button></div>
+ <div>${t('Drag one planet onto another or use the menus. Launch restarts the system and places the first planet four combined radii from its target. Close-up playback slows automatically.','एक ग्रह को दूसरे पर खींचें या सूची से चुनें। प्रयोग फिर शुरू होगा और पहला ग्रह लक्ष्य से संयुक्त त्रिज्या की चार गुना दूरी पर रखा जाएगा। पास का दृश्य धीमा चलेगा।')}</div>
+ </div>
  <small id="sb-log"></small>
  <details><summary>${t('Physics, scale and limits','भौतिकी, पैमाने और सीमाएँ')}</summary>
  <p>${t('Start at today’s UTC midnight using Astronomy Engine. The Sun and all active bodies accelerate one another in 3D. The top view uses linear distances and enlarged symbols. Earth represents the Earth–Moon barycentre. Shift compares Sun-relative 3D positions at the same time.','आज की UTC मध्यरात्रि पर Astronomy Engine के आँकड़ों से शुरुआत होती है। सूर्य और सभी सक्रिय पिंड एक-दूसरे को तीन आयामों में खींचते हैं। ऊपर से दिखाए गए दृश्य में दूरी रैखिक है और चिह्न बड़े हैं। पृथ्वी का बिंदु पृथ्वी–चंद्रमा का साझा द्रव्यमान केंद्र है। अंतर सूर्य के सापेक्ष मापा जाता है।')}</p>
@@ -171,7 +180,7 @@ export function mountSandbox(root,prev={}){
       if(+body.value===id)body.value=b.id;
      }
     }
-    select();return;
+    choices();select();return;
    }
   }
   draw();
@@ -182,6 +191,15 @@ export function mountSandbox(root,prev={}){
   if(effect){
    age+=elapsed;
    if(age>=3000)effect=null;
+  }
+  if(closeTime){
+   advance(closeTime*elapsed/1000*1.6);
+   if((sim.impacts.length||sim.days>closeTime*40)&&!effect){
+    closeTime=0;
+    if(zoom.selectedOptions[0]?.dataset.auto)zoom.value=.1;
+   }
+   if(frame)frame=requestAnimationFrame(tick);
+   return;
   }
   pending+=elapsed/1000*(effect?Math.min(1,+rate.value):+rate.value);
   // Keep integration intervals independent of display refresh rate.
@@ -209,6 +227,18 @@ export function mountSandbox(root,prev={}){
    other.v[1]=Math.sqrt((other.gm+list[0].gm)/+dist.value);
    list.push(other);
   }
+  closeTime=0;zoom.querySelector('[data-auto]')?.remove();
+  if(!zoom.value)zoom.value=7;
+  if(shot){
+   const a=list.find(b=>b.id===shot.a),b=list.find(b=>b.id===shot.b);
+   if(a&&b){
+    const plan=aim(a,b,shot.speed,shot.angle);
+    shot.speed=Math.max(shot.speed,plan.min);a.p=plan.p;a.v=plan.v;closeTime=plan.pace;
+    const option=document.createElement('option');option.dataset.auto='1';
+    option.value=plan.scale;option.textContent=t('Impact view','टक्कर दृश्य');
+    zoom.append(option);zoom.value=option.value;
+   }else shot=null;
+  }
   if(demo){
    const earth=list.find(b=>b.id===3),mars=list.find(b=>b.id===4);
    if(earth&&mars){
@@ -221,11 +251,13 @@ export function mountSandbox(root,prev={}){
   body.innerHTML=names.map((_,i)=>`<option value="${i}">${name(i)} · ${off.has(i)?t('off','बंद'):weights[i]+'×'}</option>`).join('');
   body.value=id;
   summary.textContent=names.map((_,i)=>off.has(i)?i===9?'':name(i)+' −':weights[i]!==1||i===9?name(i)+' '+weights[i]+'×':'').filter(Boolean).join(' · ')||t('Original system','मूल सौर मंडल');
+  choices();
+  if(shot)summary.textContent=name(shot.a)+' → '+name(shot.b)+' · '+shot.speed+' km/s · '+shot.angle+'°';
   if(demo)summary.textContent=t('Earth–Mars demo · approach speed ','पृथ्वी–मंगल प्रयोग · शुरुआती गति ')+demo+' km/s · '+t('offset ','विचलन ')+(demo===25?8500:0)+' km';
   select();
  }
  function preset(kind){
-  demo=false;weights.fill(1);off.clear();off.add(9);focus.value='sun';zoom.value=7;dist.value=8;
+  shot=null;demo=false;weights.fill(1);off.clear();off.add(9);focus.value='sun';zoom.value=7;dist.value=8;
   if(kind===1){weights[0]=.5;zoom.value=2.2}
   if(kind===2)off.add(5);
   if(kind===3){off.delete(9);zoom.value=15}
@@ -242,13 +274,78 @@ export function mountSandbox(root,prev={}){
  mass.oninput=()=>{stop();out.textContent=mass.value+'×'};
  mass.onchange=()=>{weights[+body.value]=+mass.value;build()};
  body.onchange=select;zoom.onchange=focus.onchange=draw;
- canvas.onclick=e=>{
+ const tools=box.querySelector('#sb-aim');
+ const [from,to,speed,angle]=tools.querySelectorAll('select,input');
+ const [speedText,angleText]=tools.querySelectorAll('output');
+ const launch=tools.querySelector('button'),prediction=tools.querySelector('small');
+ let shot=null,closeTime=0,drag=null;
+ function preview(){
+  const a=sim.list.find(b=>b.id===+from.value),b=sim.list.find(b=>b.id===+to.value);
+  launch.disabled=!a||!b||a===b;
+  speed.min=1;
+  if(!launch.disabled){
+   const result=aim(a,b,+speed.value,+angle.value);
+   speed.min=Math.max(1,result.min);
+   if(+speed.value<result.min)speed.value=result.min;
+   prediction.textContent=t('Expected contact ≈ ','अनुमानित टक्कर ≈ ')+result.contact.toFixed(2)+' km/s · '+t('Minimum entry ','न्यूनतम शुरुआती गति ')+speed.min+' km/s';
+  }else prediction.textContent=t('Choose two different planets.','दो अलग ग्रह चुनें।');
+  speedText.textContent=speed.value+' km/s';angleText.textContent=angle.value+'°';
+ }
+ function choices(){
+  const planets=sim.list.filter(b=>b.id>0&&b.id<9);
+  for(const el of [from,to]){
+   const old=el.value||String(el===from?4:3);
+   el.innerHTML=planets.map(b=>`<option value="${b.id}">${label(b)}</option>`).join('');
+   if(planets.some(b=>b.id===+old))el.value=old;
+  }
+  if(from.value===to.value&&planets.length>1)to.value=planets.find(b=>b.id!==+from.value).id;
+  preview();
+ }
+ for(const el of [from,to,speed,angle])el.oninput=preview;
+ launch.onclick=()=>{
+  demo=false;
+  shot={a:+from.value,b:+to.value,speed:+speed.value,angle:+angle.value};
+  focus.value='body';build(shot.b);canvas.scrollIntoView?.({block:'nearest'});play.click();
+ };
+ function point(e){
   const rect=canvas.getBoundingClientRect();
   const x=(e.clientX-rect.left)*960/rect.width,y=(e.clientY-rect.top)*680/rect.height;
   const d=p=>Math.hypot(p.x-x,p.y-y);
-  const hit=hits.sort((a,b)=>d(a)-d(b))[0];
-  if(hit&&d(hit)<30){body.value=hit.id;select()}
+  const hit=hits.slice().sort((a,b)=>d(a)-d(b))[0];
+  return {x,y,hit:hit&&d(hit)<30?hit:null};
+ }
+ const planet=p=>p&&p.id>0&&p.id<9;
+ canvas.style.touchAction='none';
+ canvas.style.cursor='grab';
+ canvas.onpointerdown=e=>{
+  if(drag||e.button!==0)return;
+  const {hit}=point(e);if(!hit)return;
+  drag={...hit,pointer:e.pointerId,running:!!frame};
+  canvas.setPointerCapture(e.pointerId);stop();canvas.style.cursor='grabbing';
  };
+ canvas.onpointermove=e=>{
+  if(!drag||drag.pointer!==e.pointerId||!planet(drag))return;
+  const {x,y,hit}=point(e);draw();
+  c.save();c.strokeStyle='#80ebff';c.setLineDash([6,5]);c.lineWidth=3;c.beginPath();
+  c.moveTo(drag.x,drag.y);c.lineTo(x,y);c.stroke();
+  c.fillStyle=colors[drag.id];c.beginPath();c.arc(x,y,11,0,7);c.fill();
+  const valid=planet(hit)&&hit.id!==drag.id;
+  if(valid){c.beginPath();c.arc(hit.x,hit.y,25,0,7);c.stroke()}
+  c.fillStyle='white';c.fillText(name(drag.id)+(valid?' → '+name(hit.id):''),30,80);c.restore();
+ };
+ function finish(e){
+  if(!drag||drag.pointer!==e.pointerId)return;
+  const start=drag;drag=null;canvas.style.cursor='grab';
+  const hit=e.type==='pointerup'?point(e).hit:null;
+  if(planet(start)&&planet(hit)&&hit.id!==start.id){
+   from.value=start.id;to.value=hit.id;preview();draw();
+   status.textContent=name(start.id)+' → '+name(hit.id)+t(' · Set speed and angle, then launch.',' · गति और कोण सेट करके टक्कर शुरू करें।');
+   tools.scrollIntoView?.({block:'nearest'});return;
+  }
+  if(hit?.id===start.id){body.value=start.id;select()}else draw();
+  if(start.running)play.click();
+ }
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=finish;
  play.onclick=()=>{
   if(frame)return stop();
   last=performance.now();play.textContent=t('Pause','रोकें');frame=requestAnimationFrame(tick);

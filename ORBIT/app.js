@@ -5,7 +5,6 @@ import { moonEstimateBase, moonFacts, moonOrbitSource, moonPhysicalSource } from
 import { planetDetails, planetFactSource } from './planets.js';
 import { smallBodyDetails, smallBodyOrbitSource } from './small-bodies.js';
 import { solarComposition, solarLayers, solarMissions, solarSources } from './sun.js';
-import { initOrbitMap } from './orbits.js';
 import { initPlanetExplorer } from './planet-explorer.js';
 
 const catalog = document.querySelector('#catalog');
@@ -579,8 +578,6 @@ search.addEventListener('close', () => {
 });
 details.addEventListener('close', () => detailReturn?.focus({ preventScroll: true }));
 moonDetail.addEventListener('close', () => moonDetailReturn?.focus({ preventScroll: true }));
-
-initOrbitMap(compactMoonText);
 
 document.querySelector('#notes-list').innerHTML = notes.map(([question, answer]) =>
   `<details class="atlas-surface"><summary>${question}</summary><p>${answer}</p></details>`

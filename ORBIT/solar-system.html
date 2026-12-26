@@ -9,6 +9,8 @@
   <title>3D Solar System — ORBIT</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="viewer-build/viewer.css">
+  <script type="module" src="viewer-launch.js"></script>
   <script type="module">
     import {initLanguage} from './lab-language.js';
     initLanguage();
@@ -50,115 +52,34 @@
     loadLab();
   </script>
   <link rel="stylesheet" href="full-catalog.css">
-  <script type="module" src="full-catalog.js"></script>
+  <script type="module">
+    let catalog;
+    function openCatalog() {
+      if (location.hash !== '#explore' || catalog) return;
+      catalog = import('./full-catalog.js').catch(error => {
+        catalog = null;
+        console.error(error);
+      });
+    }
+    window.addEventListener('hashchange', openCatalog);
+    openCatalog();
+  </script>
   <style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){::view-transition-group(*){animation:none}}</style>
 <link rel="stylesheet" href="navigation.css">
 <style>
 main > section:not(#system):not(:target):not(:has(:target)),
 body:not(:has(main > section:not(#system):target,main > section:not(#system) :target)) > footer,
 main:has(> section:not(#system):target,> section:not(#system) :target) > #system{display:none}
-.visit-tools{padding:14px;border-bottom:1px solid #ffffff26}
-.visit-tools form,.tour-row{display:flex;gap:7px;flex-wrap:wrap}
-.visit-tools :is(input[type=search],button,select),.visit button{background:#202a3b;color:#fff;border:1px solid #ffffff32;padding:9px 13px;border-radius:18px;font:500 14px var(--body)}
-.visit-tools input[type=search]{flex:1;min-width:120px;width:125px}
-.visit-tools label{display:inline-flex;align-items:center;gap:6px;margin:14px 12px 12px 0;font-size:14px}
-.visit-tools input{accent-color:#ffb07a}
-.visit-tools select{max-width:44%;margin:10px 0}
-.visit-tools output{display:block;font:13px/1.6 var(--mono);color:#ffd2a8}
-#system .visit-tools summary{display:inline-block}
-#system .with-labels .map-world:has(.lit-world)::after{content:attr(data-name);position:absolute;top:calc(50% + 2.4vmin);left:50%;translate:-50% 0;color:white;background:#070c19bf;border-radius:6px;padding:2px 5px;pointer-events:none;font:12px var(--body)}
-.distance-line{position:absolute;left:0;top:0;height:2px;width:1px;background:#ffc184;transform-origin:left;pointer-events:none}
-#system .map-scene{overflow:hidden}
-#system .orbit-map{transition:transform .65s cubic-bezier(.3,.6,.2,1),transform-origin .65s ease}
-.visit{position:absolute;inset:0;z-index:8;isolation:isolate;overflow:hidden;color:#fff;background:#040711ad;transition:background .55s}
-.visit.returning{background:transparent}
-.visit .leave{position:absolute;top:14px;left:16px;z-index:4;font-size:24px;line-height:1;width:44px;height:44px}
-.visit button:hover{border-color:#ffbe89}
-.destination{position:absolute;left:calc(50% - 186px);top:50%;translate:-50% -50%;width:min(54%,59vh,550px);aspect-ratio:1;pointer-events:none}
-.destination>img,.destination canvas,.satellites{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.satellites img{position:absolute;width:7%;top:50%;left:50%;translate:-50% -50%;animation:moon-flight var(--period) linear infinite}
-@keyframes moon-flight{
- from{transform:rotate(-14deg) rotateX(68deg) rotate(0deg) translateX(var(--radius)) rotate(0deg) rotateX(-68deg);z-index:2}
- 50%{z-index:2}
- 51%{z-index:-1}
- to{transform:rotate(-14deg) rotateX(68deg) rotate(360deg) translateX(var(--radius)) rotate(-360deg) rotateX(-68deg);z-index:-1}
-}
-.visit aside{position:absolute;inset:16px 16px 16px auto;width:350px;overflow:auto;overscroll-behavior:contain;background:#101722f7;border:1px solid #ffffff24;border-radius:24px;padding:24px;animation:profile-in .24s ease-out}
-.visit aside small,.companions{color:#ffc18e;font:12px/1.5 var(--mono)}
-.visit aside h2{font:600 40px var(--display);letter-spacing:-.04em;margin:10px 0}
-.visit aside p{color:#cbd4df;font-size:15px}
-.visit dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0;font-size:14px}
-.visit dt{color:#b8c4d6}
-.visit dd{margin:0;text-align:right}
-.visit .profile-link{margin:14px 0}
-.visit .tour-row{position:sticky;bottom:0;background:#101722;padding:8px 0;justify-content:space-between}
-@keyframes profile-in{from{opacity:0;transform:translateY(12px)}}
-@media(max-width:880px) and (orientation:portrait){
- .visit aside{inset:47% 8px 8px;width:auto;padding:17px}
- .destination{left:50%;top:24%;width:min(70%,37vh)}
- .visit aside h2{font-size:30px}
-}
-@media(orientation:landscape) and (max-width:880px){
- .visit aside{width:45%;inset:8px 8px 8px auto;padding:14px}
- .destination{left:26%;width:min(40%,70vh)}
-}
-@media(prefers-reduced-motion:reduce){
- #system .orbit-map,.visit{transition:none}
- .visit aside,.satellites img{animation:none}
- .satellites{display:flex;align-items:end;justify-content:space-evenly}
- .satellites img{position:static;translate:none}
-}
 #system{padding:0;border:0;background:#04060c;color:#f3f5fb;--text:#f3f5fb;--muted:#c5cbd8;--accent:#ffc597;--line:#ffffff29;color-scheme:dark}
 #system>.shell{width:100%;max-width:none;padding:0}
 #system .section-heading,#system .section-kicker{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
 #system .map-frame{height:max(480px,calc(100svh - 137px));border:0;border-radius:0;isolation:isolate;background:#04060c}
-#system .map-layout,#system .map-scene,#system .orbit-map{display:block;width:100%;height:100%;padding:0;margin:0;max-width:none;max-height:none;border-radius:0}
-#system .orbit-map{background:radial-gradient(ellipse at 50% 50%,#361e1977,transparent 32%),linear-gradient(157deg,#05070e 18%,#0e1425 47%,#060913 58%,#020308);aspect-ratio:auto}
-.deep-sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#system .flight-bar,#system .object-list,#system .map-camera-controls,#system .map-camera-help,#system .map-note{position:absolute;z-index:3;margin:0}
-.flight-bar,.object-list{top:16px}
-.flight-bar{left:16px;display:flex;gap:8px}
-.object-list{right:16px}
-#system summary,#expand-map,#system .map-camera-controls,.flight-panel,#system .map-roster{background:#0e1421ea;border:1px solid #ffffff30;color:#edf2fc;border-radius:16px;box-shadow:0 5px 25px #0003}
-#system summary,#expand-map{display:block;cursor:pointer;list-style:none;font:600 13px var(--body);padding:11px 16px;border-radius:30px}
-#system summary::-webkit-details-marker{display:none}
-#system [open]>summary,#expand-map:hover,#system summary:hover{color:#ffc597;border-color:#ffc59799}
-.flight-panel,#system .map-roster{position:absolute;top:50px;overflow:auto;overscroll-behavior:contain;max-height:calc(100svh - 290px)}
-.flight-panel{width:min(444px,calc(100vw - 32px));left:0}
-#system .map-roster{width:min(300px,calc(100vw - 32px));right:0}
-#system .map-legend{max-height:none}
-#system .map-camera-controls{bottom:58px;left:50%;transform:translateX(-50%);padding:8px 12px;width:max-content;max-width:95%}
-#system .map-camera-help,#system .map-note{bottom:29px;width:100%;left:0;text-align:center;font:11px var(--body);color:#c1cada;padding:0 8px;pointer-events:none}
-#system .map-note{bottom:9px;color:#a7b0c3;border:0;background:transparent}
-#system .map-note a{pointer-events:auto}
-#system .map-world{grid-template-columns:100%;grid-template-rows:100%}
-#system .map-world .lit-world{grid-area:1/1;justify-self:center;align-self:center;width:clamp(14px,var(--size),5.8vmin);position:relative;pointer-events:none}
-.lit-world canvas{position:absolute;inset:-50%;width:200%;height:200%;pointer-events:none}
-#system .center .lit-world{width:58px}
-#system .center[data-track=sun] .map-world-dot{width:clamp(38px,7.2vmin,82px);position:relative}
-#system .center[data-track=sun] img{filter:brightness(1.22) drop-shadow(0 0 8px #ff9e28)}
-.center[data-track=sun] .map-world-dot:before,.center[data-track=sun] .map-world-dot:after{content:'';position:absolute;border-radius:50%;pointer-events:none}
-.center[data-track=sun] .map-world-dot:before{inset:-140%;background:radial-gradient(#ffec96,#ff963c55 24%,#ff6c1815 44%,transparent 70%);animation:corona 5s infinite ease-in-out alternate}
-.center[data-track=sun] .map-world-dot:after{inset:-14%;background:repeating-conic-gradient(#ffbd52aa 0deg,transparent 2deg 13deg,#ff9c51aa 16deg,transparent 20deg 29deg);mask-image:radial-gradient(transparent 49%,black 55%,transparent 70%);animation:flare 32s linear infinite}
-@keyframes corona{to{transform:scale(1.12);opacity:.78}}
-@keyframes flare{to{transform:rotate(360deg)}}
 body.immersive{overflow:hidden}
 body.immersive #system .map-frame{position:fixed;inset:0;z-index:1000;width:100%;height:100dvh}
-.immersive #system .flight-panel,.immersive #system .map-roster{max-height:calc(100dvh - 170px)}
 @media(max-width:760px),(max-height:630px){
  #system .map-frame{height:max(450px,calc(100svh - 60px))}
- #system .map-note{position:static;pointer-events:auto;padding:10px}
- #system .map-frame{overflow:visible;margin-bottom:76px}
- #system .map-note{background:#090b13;min-height:76px}
- #system .map-camera-controls{bottom:36px}
- #system .map-camera-help{bottom:8px}
- #system .flight-panel,#system .map-roster{max-height:max(190px,calc(100svh - 255px))}
- #system summary,#expand-map{font-size:12px;padding:10px}
- #system .map-world .lit-world{width:clamp(11px,calc(var(--size)*.7),7vmin)}
- body.immersive #system .map-note{display:none}
- body.immersive #system .map-frame{min-height:0;overflow:hidden;margin:0}
+ body.immersive #system .map-frame{height:100dvh}
 }
-@media(prefers-reduced-motion:reduce){#system .map-world-dot:before,#system .map-world-dot:after{animation:none}}
 </style>
 <script type="module" src="navigation.js"></script>
 </head>
@@ -225,83 +146,10 @@ body.immersive #system .map-frame{position:fixed;inset:0;z-index:1000;width:100%
         <div class="section-kicker"><span></span> THE 3D ORBIT MAP</div>
         <div class="section-heading">
           <h2 id="system-heading">Everything in motion<span>.</span></h2>
-          <p>Rotate and zoom through the Solar System in 3D. Select an object to open its profile.</p>
+          <p>Rotate and zoom through the Solar System in 3D. Select an object to focus on it or open its profile.</p>
         </div>
         <div class="map-frame atlas-surface">
-          <div class="flight-bar">
-            <details id="flight-controls"><summary>☷ &nbsp; Controls</summary><div class="flight-panel">
-          <div class="map-head"><span><i class="status-dot"></i> <span id="map-view-label">SUN-CENTERED VIEW</span></span><button class="play-button" id="toggle-motion" type="button" aria-pressed="true">Ⅱ &nbsp; Pause motion</button></div>
-          <form id="map-time-form" class="map-time-controls">
-            <button id="map-live" class="filter" type="button" aria-pressed="true" data-hi="अभी">Live now</button>
-            <label for="map-date" data-hi="तारीख और समय (UTC)">Date and time (UTC)</label>
-            <input id="map-date" type="datetime-local" min="1900-01-01T00:00:00" max="2100-12-31T23:59:59" step="1" required>
-            <button id="map-show-date" class="filter" type="submit" aria-pressed="false" data-hi="तारीख दिखाएँ">Show date</button>
-            <button id="map-timelapse" class="filter" type="button" aria-pressed="false" data-hi="समय-क्रम">Time-lapse</button>
-            <button id="map-demo" class="filter" type="button" aria-pressed="false" data-hi="प्रदर्शन">Demo motion</button>
-            <div class="map-time-readout">
-              <time id="map-epoch"></time>
-              <span id="map-ephemeris-status" aria-live="polite"></span>
-            </div>
-          </form>
-          <section id="map-timeline" class="map-timeline" aria-label="Time-lapse timeline" hidden>
-            <form id="map-timeline-form" class="map-timeline-form">
-              <label class="map-timeline-date" for="map-start">Start (UTC)
-                <input id="map-start" type="datetime-local" min="1900-01-01T00:00:00" max="2100-12-31T23:59:59" step="1" required>
-              </label>
-              <label class="map-timeline-date" for="map-end">End (UTC)
-                <input id="map-end" type="datetime-local" min="1900-01-01T00:00:00" max="2100-12-31T23:59:59" step="1" required>
-              </label>
-              <button class="filter" type="submit" data-hi="सीमा सेट करें">Set range</button>
-              <p id="map-timeline-error" role="alert"></p>
-            </form>
-            <div class="map-timeline-slider">
-              <label for="map-scrub">Timeline</label>
-              <input id="map-scrub" type="range" min="0" max="10000" step="1" value="0" aria-describedby="map-timeline-help">
-              <output id="map-timeline-progress" for="map-scrub" aria-label="Timeline progress" aria-live="off">0%</output>
-            </div>
-            <div class="map-timeline-dates"><time id="map-timeline-start"></time><time id="map-timeline-end"></time></div>
-            <div class="map-timeline-footer"><p id="map-timeline-help">1× plays the full range in 20 seconds. Moons from JPL Horizons play as sampled positions.</p></div>
-          </section>
-          <div id="map-filters" class="map-filters filters" role="group" aria-label="Orbit map filters"></div>
-          <div id="map-moon-tools" class="map-moon-tools" hidden>
-            <label>Parent world <select id="map-moon-parent"></select></label>
-            <label>Find a moon <input type="search" id="map-moon-query" placeholder="Name or designation" autocomplete="off"></label>
-            <div class="map-pages">
-              <button id="map-prev" type="button" class="play-button" data-hi="पिछला">Previous</button>
-              <span id="map-range" aria-live="polite"></span>
-              <button id="map-next" type="button" class="play-button" data-hi="अगला">Next</button>
-            </div>
-          </div>
-            </div></details>
-            <button type="button" id="expand-map" aria-pressed="false">⛶ &nbsp; Full screen</button>
-          </div>
-          <div class="map-layout">
-            <div class="map-scene">
-              <div class="map-camera-controls" role="group" aria-label="3D map controls">
-                <div class="map-zoom-control" role="group" aria-label="Zoom">
-                  <button id="map-zoom-out" class="play-button" type="button" aria-label="Zoom out">−</button>
-                  <output id="map-zoom-value" aria-label="Zoom level">100%</output>
-                  <button id="map-zoom-in" class="play-button" type="button" aria-label="Zoom in">+</button>
-                </div>
-                <label class="map-speed-control" for="map-speed">Speed
-                  <input id="map-speed" type="range" min="0.25" max="4" step="0.25" value="1" aria-label="Animation speed" aria-valuetext="1×">
-                  <output id="map-speed-value" for="map-speed">1×</output>
-                </label>
-                <button id="map-reset-view" class="play-button" type="button" data-hi="दृश्य रीसेट करें">Reset view</button>
-              </div>
-              <div id="orbit-map" class="orbit-map" tabindex="0" role="group" aria-label="Interactive 3D orbit map" aria-describedby="map-camera-help">
-                <canvas id="orbit-paths" aria-hidden="true"></canvas>
-                <div id="orbit-markers"></div>
-              </div>
-              <p id="map-camera-help" class="map-camera-help">Drag or use arrow keys to rotate. Scroll, pinch, or use + and − to zoom.</p>
-            </div>
-            <details class="object-list"><summary>Objects</summary><div class="map-roster">
-              <div class="map-roster-heading"><h3>Objects in view</h3><span id="map-count" aria-live="polite"></span></div>
-              <div id="map-legend" class="map-legend"></div>
-            </div>
-            </details>
-          </div>
-          <p id="map-position-note" class="map-note">Distances are compressed. Sizes, sunlight, flares and asteroid dust are illustrative. Paths are orbital guides. Positions use <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> and <a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a>. Small-body estimates use <a href="https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html">JPL orbital elements</a>.</p>
+          <div id="solar-flight-viewer"><p class="fly-message">Loading the 3D map…</p></div>
         </div>
       </div>
     </section>
@@ -347,45 +195,6 @@ body.immersive #system .map-frame{position:fixed;inset:0;z-index:1000;width:100%
         for(let i=0;i<bodies.length&&!card()&&!more.hidden;i++)more.click();
         card()?.click();
       }
-    }
-  </script>
-  <script type="module">
-    const mapSection=document.querySelector('#system');
-    const expand=document.querySelector('#expand-map');
-    const controls=document.querySelector('#flight-controls');
-    const roster=document.querySelector('.object-list');
-    for(const panel of [controls,roster])panel.ontoggle=()=>{
-      if(panel.open && innerWidth<920)(panel===controls?roster:controls).open=false;
-    };
-    function immersive(active){
-      document.body.classList.toggle('immersive',active);
-      expand.setAttribute('aria-pressed',active);
-      expand.textContent=active?'↙ Exit':'⛶ Full screen';
-    }
-    expand.onclick=async()=>{
-      if(document.body.classList.contains('immersive')){
-        immersive(false);
-        if(document.fullscreenElement)await document.exitFullscreen();
-      }else{
-        immersive(true);
-        try{await document.documentElement.requestFullscreen?.()}catch{}
-      }
-    };
-    document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)immersive(false)});
-    document.addEventListener('keydown',e=>{
-      if(e.key==='Escape'&&!document.fullscreenElement&&!document.querySelector('dialog[open]'))immersive(false);
-    });
-    window.addEventListener('hashchange',()=>{if(location.hash!=='#system')immersive(false)});
-
-    const params=new URLSearchParams(location.search);
-    const mode=params.get('mode');
-    if(mode||location.hash==='#map-timeline')controls.open=true;
-    if(mode==='demo')document.querySelector('#map-demo').click();
-    if(mode==='date')document.querySelector('#map-date').focus({preventScroll:true});
-    if(mode==='timeline'||location.hash==='#map-timeline'){
-      const control=document.querySelector('#map-timelapse');
-      if(control.getAttribute('aria-pressed')!=='true')control.click();
-      mapSection.scrollIntoView();
     }
   </script>
 </body>

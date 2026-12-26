@@ -1,0 +1,292 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(fly);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(fly);
+@source "./src.jsx";
+
+#solar-flight-viewer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #050711;
+  font: 13px var(--body, system-ui);
+  color: #edf3ff;
+}
+#solar-flight-viewer canvas:focus-visible { outline: 2px solid #ffc597; outline-offset: -3px }
+#solar-flight-viewer .fly-tools { position: absolute; top: 16px; left: 16px; display: grid; gap: 8px; justify-items: start }
+#solar-flight-viewer .fly-controls {
+  border: 1px solid #839bc54d;
+  background: #0b1221ed;
+  color: #edf3ff;
+  padding: 9px 12px;
+  box-shadow: 0 4px 18px #0005;
+}
+#solar-flight-viewer :is(button, select) {
+  border: 1px solid #6479a35c;
+  border-radius: 7px;
+  padding: 4px 8px;
+  background: #141f34;
+  color: inherit;
+  font: inherit;
+}
+#solar-flight-viewer button, #solar-flight-viewer summary { cursor: pointer }
+#solar-flight-viewer button[aria-pressed="true"], #solar-flight-viewer button:hover { color: #ffe2c0; border-color: #ffc597 }
+#solar-flight-viewer :focus-visible { outline: 2px solid #ffc597; outline-offset: 2px }
+#solar-flight-viewer select { margin-inline: 4px }
+#solar-flight-viewer input { accent-color: #ffc597 }
+#system #solar-flight-viewer summary { padding: 0; box-shadow: none; background: transparent; border: 0 }
+#solar-flight-viewer details > div { padding-top: 12px }
+.fly-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden }
+#solar-flight-viewer .fly-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  padding: 2px 6px;
+  background: #090e1bd0;
+  border-color: #7186ad45;
+  font-size: 11px;
+}
+#solar-flight-viewer .fly-label[hidden] { display: none }
+#solar-flight-viewer .fly-label[data-selected="true"] { color: #ffd5af; border-color: #ffc597 }
+#solar-flight-viewer .fly-details {
+  position: absolute;
+  top: 66px;
+  right: 0;
+  width: min(280px, 58%);
+  border-radius: 12px 0 0 12px;
+  animation: fly-slide 220ms ease-out;
+}
+@keyframes fly-slide { from { transform: translateX(100%) } }
+#solar-flight-viewer .fly-details h3 { margin: 0 }
+#solar-flight-viewer .fly-details dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; margin: 10px 0 }
+#solar-flight-viewer .fly-details dt { color: #bbc8df }
+#solar-flight-viewer .fly-details dd { margin: 0; text-align: right }
+#solar-flight-viewer .fly-time {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  transform: translateX(-50%);
+  text-align: center;
+}
+#solar-flight-viewer time { display: block; margin-bottom: 6px; font-variant-numeric: tabular-nums }
+.fly-time-buttons { display: flex; justify-content: center; gap: 4px; flex-wrap: wrap }
+.fly-rate { display: grid; grid-template-columns: auto 1fr 60px; align-items: center; gap: 7px; margin-top: 6px }
+.fly-rate input { width: 100%; min-width: 0 }
+.fly-message { padding: 100px 20px 0; text-align: center }
+@media (max-width: 500px) {
+  #solar-flight-viewer .fly-tools { left: 8px; top: 8px }
+  #solar-flight-viewer .fly-controls { padding: 5px }
+  #solar-flight-viewer .fly-tools :is(label, button, select) { font-size: 11px }
+  #solar-flight-viewer .fly-tools select { max-width: 78px }
+}
+@media (prefers-reduced-motion: reduce) {
+  #solar-flight-viewer .fly-details { animation: none }
+}
+
+#solar-flight-viewer .fly-measure {
+  border-radius: 12px;
+  width: min(274px, calc(100vw - 32px));
+}
+.fly-measure-fields, .fly-measure-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px }
+.fly-measure-fields label { display: flex; align-items: center; flex: 1; gap: 3px }
+#solar-flight-viewer .fly-measure-fields select { flex: 1; min-width: 0; max-width: none; margin: 0 }
+.fly-measure-actions { margin-top: 7px }
+.fly-measure-actions label { margin-left: auto }
+.fly-measure p { margin: 6px 0 0; color: #bbc8df; font-size: 11px }
+.fly-measure dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; margin: 8px 0 0 }
+.fly-measure dt { color: #bbc8df }
+.fly-measure dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums }
+#solar-flight-viewer button:disabled { opacity: .45; cursor: default }
+.fly-measure-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  padding: 4px 8px;
+  border: 1px solid #83cde188;
+  border-radius: 7px;
+  background: #0b1221ed;
+  color: #d9f5ff;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 620px) {
+  #solar-flight-viewer .fly-tools:has(.fly-measure) { z-index: 2 }
+  #solar-flight-viewer .fly-tools:has(.fly-measure) ~ .fly-details { top: auto; bottom: 115px; z-index: 1 }
+}
+
+
+#solar-flight-viewer .fly-canvas { position: absolute; inset: 0 }
+#solar-flight-viewer .fly-fullscreen { position: absolute; z-index: 3; top: 16px; right: 16px; padding: 7px 10px }
+#solar-flight-viewer .fly-tools {
+  z-index: 2;
+  max-height: calc(100% - 132px);
+  max-width: calc(100% - 20px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#solar-flight-viewer .fly-map-panel { border-radius: 12px; max-width: min(340px, calc(100vw - 36px)) }
+#solar-flight-viewer .fly-map-panel[open] { width: 318px }
+.fly-map-panel label { display: block; margin: 7px 0 }
+.fly-map-panel p { font-size: 11px; color: #bbc8df; margin: 6px 0 0 }
+.fly-map-panel input:not([type="range"]) { max-width: 100%; background: #141f34; color: #edf3ff; border: 1px solid #6479a35c; border-radius: 6px; padding: 3px 5px }
+.fly-map-panel input[type="range"] { max-width: 100% }
+#solar-flight-viewer .fly-map-panel select { max-width: 100% }
+.fly-date-form { margin: 8px 0 }
+.fly-date-form input { display: block; margin-top: 3px }
+.fly-map-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 5px 0 }
+.fly-object-list { max-height: 220px; overflow: auto; overscroll-behavior: contain }
+.fly-object-list > div { display: flex; justify-content: space-between; gap: 4px; margin-bottom: 3px }
+#solar-flight-viewer .fly-object-list button { text-align: left }
+#solar-flight-viewer .fly-map-panel .fly-scrub { display: flex; align-items: center; gap: 5px }
+.fly-scrub input { min-width: 0; flex: 1 }
+#solar-flight-viewer .fly-moon-status { margin: 0; max-width: 260px }
+#solar-flight-viewer .fly-time { z-index: 3 }
+@media (max-width: 620px) {
+  #solar-flight-viewer .fly-fullscreen { top: 8px; right: 8px; font-size: 11px; padding: 4px }
+  #solar-flight-viewer .fly-tools:has(.fly-map-panel[open]) ~ .fly-details { top: auto; bottom: 115px; z-index: 1 }
+}
+
+.fly-hud-root { position: absolute; inset: 0 }
+#solar-flight-viewer .fly-rail {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  width: 40px;
+  gap: 5px;
+  z-index: 5;
+}
+#solar-flight-viewer .fly-rail button {
+  min-height: 35px;
+  padding: 2px 0;
+  background: #101a2c;
+  border-color: #536b96;
+  font-size: 19px;
+  line-height: 1;
+}
+#solar-flight-viewer .fly-rail button[aria-expanded="true"] { border-color: #ffc597; color: #ffe2c0; background: #273049 }
+#solar-flight-viewer .fly-instruments {
+  position: absolute;
+  z-index: 4;
+  right: 66px;
+  top: 16px;
+  width: min(310px, calc(100% - 80px));
+  max-height: calc(100% - 150px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+}
+.fly-instruments header, .fly-explore header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.fly-instruments h2, .fly-explore h2 { font: 600 17px var(--body, system-ui); margin: 0 }
+.fly-instruments label { display: block; margin: 7px 0 }
+.fly-instruments p, .fly-explore p { color: #c3d0e6; margin: 8px 0 2px; font-size: 12px }
+.fly-instruments a, .fly-explore a { color: #a9d6ff }
+.fly-instruments fieldset { padding: 5px 0; margin: 7px 0; border: 0; border-top: 1px solid #8499bd40 }
+.fly-instruments legend { padding-right: 6px; color: #d0dbed }
+.fly-instrument-tabs, .fly-tool-actions { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 }
+.fly-compare { margin-top: 12px }
+.fly-compare-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 5px }
+.fly-compare-fields > label { min-width: 0 }
+#solar-flight-viewer .fly-compare-fields select { width: 100%; margin: 3px 0 0; padding: 4px }
+.fly-compare-worlds { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 12px; margin-top: 8px }
+.fly-compare-worlds > div { display: grid; justify-items: center; align-content: end; min-height: 110px; gap: 3px }
+.fly-compare-worlds span { color: #bbc8df }
+.fly-compare-disc {
+  width: var(--disc-size);
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fff5, transparent 55%, #0009), var(--disc-color);
+  background-position: center;
+  background-size: cover;
+}
+#solar-flight-viewer .fly-explore {
+  position: absolute;
+  z-index: 4;
+  top: 16px;
+  left: 15px;
+  right: 66px;
+  max-height: calc(100% - 148px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+}
+.fly-explore input { color: inherit; background: #131d32; border: 1px solid #536b96; padding: 5px 7px; border-radius: 6px; max-width: 100% }
+.fly-explore-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; margin-top: 13px }
+.fly-explore-grid section { border-top: 1px solid #8499bd40; display: flex; flex-direction: column; align-items: start; gap: 5px }
+.fly-explore-grid h3 { margin: 7px 0 3px; font-size: 13px; color: #ffd7b8 }
+#solar-flight-viewer .fly-explore-grid button { text-align: left; white-space: normal }
+.fly-reticle {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  width: min(54vmin, 360px);
+  aspect-ratio: 1;
+  border: 1px solid #98d7eeaa;
+  border-radius: 50%;
+  box-shadow: 0 0 0 100vmax #01040c85;
+}
+.fly-reticle::before, .fly-reticle::after { content: ""; display: block; position: absolute; top: 50%; left: 50%; background: #ade7f8bb; transform: translate(-50%,-50%) }
+.fly-reticle::before { width: 20px; height: 1px }
+.fly-reticle::after { width: 1px; height: 20px }
+#solar-flight-viewer .fly-restore { position: absolute; z-index: 7; right: 12px; top: 12px }
+#solar-flight-viewer .fly-hud-root[data-ui-hidden="true"] > :is(.fly-rail, .fly-instruments, .fly-labels, .fly-measure-badge, .fly-tools, .fly-details, .fly-time, .fly-explore) { display: none }
+.fly-map-dot { width: 5px; height: 5px; margin: 0 3px 1px 0; border-radius: 50%; background: var(--body-color); display: inline-block }
+#solar-flight-viewer .fly-details { right: 65px }
+@media (max-width: 700px) {
+  #solar-flight-viewer .fly-rail { right: 7px; top: 8px; width: 32px; gap: 4px }
+  #solar-flight-viewer .fly-rail button { min-height: 29px; font-size: 16px }
+  #solar-flight-viewer .fly-instruments { right: 46px; top: 8px; width: min(300px, calc(100% - 54px)) }
+  #solar-flight-viewer .fly-explore { right: 46px; left: 8px; top: 8px }
+  #solar-flight-viewer .fly-details { right: 45px; top: 46px }
+  #solar-flight-viewer .fly-instruments h2, #solar-flight-viewer .fly-explore h2 { font-size: 15px }
+}
+
+@media (min-width: 860px) {
+  #solar-flight-viewer .fly-instruments ~ .fly-details { right: 387px; }
+}
+.fly-result-icon {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 6px;
+  border: 1px solid var(--body-color);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.fly-map-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--body-color);
+  background: transparent;
+}
+
+.fly-constellation-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
+.fly-constellation-labels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  color: #77a6df;
+  font-size: clamp(10px, 1.7svh, 19px);
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 5px #02050d;
+  opacity: 0.8;
+}
+#solar-flight-viewer .fly-hud-root[data-ui-hidden="true"] > .fly-constellation-labels { display: none }

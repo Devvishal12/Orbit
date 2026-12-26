@@ -28,3 +28,5 @@ module.exports=async function record(req,res){
    res.json({description:clean(text),facts:clean(facts)});
  }catch{res.status(503).json({})}
 };
+
+module.exports = require('../server/public-cache.cjs').cachePublic('mission-record', module.exports);

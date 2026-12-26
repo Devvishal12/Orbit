@@ -20,3 +20,5 @@ module.exports=async function encounters(req,res){
  res.setHeader('Cache-Control','public, s-maxage=900, stale-while-revalidate=120');
  res.status(data.passes||data.risk?200:503).json(data);
 };
+
+module.exports = require('../server/public-cache.cjs').cachePublic('encounters', module.exports);

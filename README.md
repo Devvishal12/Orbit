@@ -2,6 +2,34 @@
 
 ORBIT is an interactive Solar System atlas and astronomy lab. Explore rotating worlds, follow planets and moons through time, and see how a solar or lunar eclipse would look from a selected city.
 
+## 3D flight view
+
+Open **The System** to explore the Solar System. Select a world on the map or in **Locate** to follow it. Up close, a planet spins in place at an inspection speed. **Pause planet spin** stops that preview independently of the time bar. Drag to orbit the target, scroll to zoom, or focus the canvas and use W/S (Shift for faster zoom). **True Scale** shows distances and mean radii in AU. **Objects** opens the searchable, paginated catalog and its profiles. **Date & time-lapse** opens UTC date selection, demo motion, and a range scrubber. **Camera & tour** includes zoom, reset, range speed, and guided planet visits.
+
+The flight view uses Astronomy Engine for heliocentric positions and samples 180 positions per orbit. Planetary tilts and signed sidereal rotation periods drive the spinning globes and rings. Moon tracks fade in near their parent planet. Earth’s Moon and the Galilean moons use Astronomy Engine. Titan, Enceladus, Rhea and Dione use approximate Keplerian orbits initialized from [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) at J2000. Catalog moons beyond those built into the viewer load through the existing JPL Horizons API. Small-body positions use the atlas’s JPL orbital elements. The asteroid belt is illustrative. Use the time bar to step by a day, play forward or backward, or return to live UTC.
+
+Open **Measure Distance** or use **Measure from here** on a body. Select the endpoints on the map or in the **From** and **To** controls. The line follows the rendered bodies. The distance and one-way light time use the unscaled coordinates, including when **True Scale** is off.
+
+The right-hand tool rail opens **Explore**, **Layers**, **Lighting**, and the inspection panels. **Toolbox** contains size comparison, the distance tool, and telescope mode. **View Options** includes Nearby, System, and Follow cameras, local Earth layers, and texture quality. Yesterday’s Earth texture comes from NASA GIBS when imagery is available. Voyager 1 and 2, New Horizons, Europa Clipper, and Webb use interpolated JPL Horizons samples over the dates bundled in the viewer. Historical transfers and Earth orbiter examples are illustrative.
+
+The 3D viewer loads when the map is visible. Its overview uses low-detail geometry and loads the selected planet’s texture on demand. Explore uses small static markers and pauses 3D drawing while open. Orbit rings and trails are on by default. Spacecraft show a finite past trajectory where samples exist. Earth satellite examples keep their own orbit rings.
+
+The Python launcher serves the bundled viewer. To rebuild after editing the React source, run the following from the repository root.
+
+```sh
+cd viewer
+npm ci
+npm run build
+```
+
+## Optional Redis cache
+
+The app runs with its usual local behavior when Redis is absent. Set `REDIS_URL` in the server environment when a connection is available. Use `rediss://` when your Redis provider requires TLS. Keep the connection string on the server.
+
+- For the Python launcher, install the optional client with `python -m pip install -r ORBIT/requirements.txt`. Successful Horizons moon queries use Redis for up to 24 hours and retain the existing in-process fallback.
+- For the Node API deployment, install dependencies from `ORBIT/package.json` and set the same environment variable. Public feed responses honor their API cache lifetimes. Failed requests, authenticated requests, and the atomic clock are excluded.
+- Planet positions computed on the device, textures, and static pages do not require Redis. The viewer’s lazy loading is available immediately.
+
 ## What you can explore
 
 | Feature | What you can do |

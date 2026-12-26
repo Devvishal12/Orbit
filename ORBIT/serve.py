@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import urlopen
 
 from atomic_time import utc_sample
+from redis_cache import shared_cache
 
 ROOT = Path(__file__).resolve().parent
 CATALOG = json.loads((ROOT / "ephemeris-targets.json").read_text())
@@ -96,6 +97,17 @@ class OrbitHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    def send_head(self):
+        # Keep local environment files and implementation modules outside the public site.
+        relative = Path(self.translate_path(self.path)).relative_to(ROOT)
+        if any(part.startswith(".") or part in {"node_modules", "__pycache__", "server"} for part in relative.parts):
+            self.send_error(404)
+            return None
+        if relative.suffix == ".py" or relative.name in {"package.json", "package-lock.json", "requirements.txt"}:
+            self.send_error(404)
+            return None
+        return super().send_head()
+
     def do_GET(self):
         request = urlsplit(self.path)
         if request.path == "/api/atomic-time":
@@ -131,20 +143,31 @@ class OrbitHandler(SimpleHTTPRequestHandler):
 
         if target is None:
             return self.send_json(200, {"status": "unavailable"})
-        try:
-            with HORIZONS_LOCK:
-                state = moon_timeline(parent, target, dates) if timeline else moon_samples(parent, target, interval)
-        except (URLError, TimeoutError, ValueError, OSError) as error:
-            self.log_error("Horizons request failed: %s", error)
-            return self.send_json(502, {"status": "retry"})
-        return self.send_json(200, state)
+        coordinates = dates if timeline else interval
+        key = shared_cache.key("moon-timeline" if timeline else "moon-state", [parent, target, coordinates])
+        with HORIZONS_LOCK:
+            cached = shared_cache.get(key)
+            if isinstance(cached, dict) and cached.get("status") == "ready":
+                state, cache_status = cached, "HIT"
+            else:
+                try:
+                    state = moon_timeline(parent, target, dates) if timeline else moon_samples(parent, target, interval)
+                except (URLError, TimeoutError, ValueError, OSError) as error:
+                    self.log_error("Horizons request failed: %s", error)
+                    return self.send_json(502, {"status": "retry"})
+                if state.get("status") == "ready":
+                    shared_cache.put(key, state, ttl=86400)
+                cache_status = "MISS" if shared_cache.client else "BYPASS"
+        return self.send_json(200, state, cache_status=cache_status)
 
-    def send_json(self, status, data, *, cache_control=None):
+    def send_json(self, status, data, *, cache_control=None, cache_status=None):
         payload = json.dumps(data).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", cache_control or ("public, max-age=86400" if status == 200 else "no-store"))
+        if cache_status:
+            self.send_header("X-Orbit-Cache", cache_status)
         self.end_headers()
         try:
             self.wfile.write(payload)

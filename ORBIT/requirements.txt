@@ -1,0 +1,2 @@
+# Optional. Required when REDIS_URL is configured.
+redis>=5,<8

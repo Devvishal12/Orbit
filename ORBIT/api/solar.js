@@ -46,3 +46,5 @@ module.exports=async function solar(req,res){
  res.setHeader('Cache-Control','public, s-maxage=300, stale-while-revalidate=600');
  res.status(data.image||data.flux?200:503).json(data);
 };
+
+module.exports = require('../server/public-cache.cjs').cachePublic('solar', module.exports);

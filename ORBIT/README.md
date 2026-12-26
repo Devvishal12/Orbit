@@ -29,7 +29,7 @@ python3 serve.py --host 127.0.0.1 --port 3000
 
 If the port is busy, replace `3000` with a free port in both the command and the browser URL. Press **Ctrl+C** in the terminal to stop the server. If the Windows Python launcher is unavailable, use `python` in place of `py -3`.
 
-The project uses HTML, CSS, JavaScript and Python’s standard library. To use the complete app, start `serve.py`, which serves both the pages and the moon-data API. The planet textures and other site assets are bundled. JPL Horizons moon queries require an internet connection, and some moons have limited date coverage. Dates entered in the orbit map use UTC.
+The project uses HTML, CSS, JavaScript and Python’s standard library. To use the complete app, start `serve.py`, which serves both the pages and the moon-data API. The planet textures and other site assets are bundled. JPL Horizons moon queries require an internet connection, and some moons have limited date coverage. Dates entered in the orbit map use UTC. The optional Redis cache uses the server-side `REDIS_URL` environment variable. See the [repository setup](../README.md#optional-redis-cache).
 
 The Space Lab clock displays UTC and IST. It estimates UTC from NIST time.gov over HTTPS and uses device time if the reference is unavailable.
 
@@ -39,7 +39,7 @@ The Space Lab clock displays UTC and IST. It estimates UTC from NIST time.gov ov
 | --- | --- |
 | `index.html`, `styles.css`, `app.js` | Page, styles, navigation, search and object profiles |
 | `planet-explorer.js`, `planet-renderer.js`, `landmarks.js` | Rotating 3D globes, zoom and planetary surface landmarks |
-| `orbits.js`, `ephemeris*.js`, `ephemeris-targets.json` | Orbit map, date selection and time-lapse |
+| `../viewer/`, `viewer-build/`, `ephemeris*.js`, `ephemeris-targets.json` | 3D orbit map, object catalog, date selection and time-lapse |
 | `space-lab.js`, `lab-missions.js`, `lab-language.js` | Space Lab, mission journeys and language controls |
 | `lab-eclipses.js`, `eclipse-catalog-worker.js` | Eclipse and transit simulator and long-range eclipse calculations |
 | `eclipse-world-map.js`, `eclipse-map-grid.js`, `eclipse-diagram.js`, `eclipse-phase-details.js`, `eclipse-local-view.js`, `eclipse-observation.js`, `*-eclipse-map-worker.js`, `solar-eclipse-geometry.js` | Solar and lunar eclipse maps, visibility, diagrams and time-lapse |

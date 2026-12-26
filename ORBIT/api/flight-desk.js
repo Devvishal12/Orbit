@@ -63,3 +63,5 @@ module.exports=async(req,res)=>{
    res.json({data,checked:Date.now()});
  }catch{res.status(503).json({})}
 };
+
+module.exports = require('../server/public-cache.cjs').cachePublic('flight-desk', module.exports);

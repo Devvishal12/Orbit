@@ -1,0 +1,20 @@
+{
+  "name": "viewer",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "esbuild src.jsx --bundle --minify --format=esm --outfile=../ORBIT/viewer-build/viewer.js --legal-comments=linked && tailwindcss -i viewer.css -o ../ORBIT/viewer-build/viewer.css --minify"
+  },
+  "private": true,
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "astronomy-engine": "^2.1.19",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  }
+}

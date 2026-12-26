@@ -41,3 +41,5 @@ module.exports=async function news(req,res){
   res.setHeader('Cache-Control','public, max-age=0, s-maxage=600, stale-while-revalidate=60');
   res.json({articles,checked:Date.now(),partial:results.some(r=>!r.value?.length)});
 };
+
+module.exports = require('../server/public-cache.cjs').cachePublic('sun-news', module.exports);

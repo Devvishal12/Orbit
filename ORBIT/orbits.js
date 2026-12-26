@@ -172,6 +172,7 @@ export function initOrbitMap(normalizeMoon) {
   const drawBelt=setupSky(map);
   let beltScale,projectBelt;
   const mapFrame = map.closest('.map-frame');
+  const classicFrame = map.closest('#classic-orbit-map') ?? mapFrame;
   const canvas = document.querySelector('#orbit-paths');
   const ctx = canvas.getContext('2d');
   const markers = document.querySelector('#orbit-markers');
@@ -925,12 +926,12 @@ export function initOrbitMap(normalizeMoon) {
       cancelTimelineRequest();
     }
     updateMotion();
-  }).observe(mapFrame);
+  }).observe(classicFrame);
   setInterval(() => {
     if (mode === 'live' && inView && !document.hidden) refreshPositions();
   }, 5000);
 
-  visits=mountVisits(mapFrame,map,legend,{
+  visits=mountVisits(classicFrame,map,legend,{
     paths(value){pathsVisible=value;drawPaths()},
     epoch(){return mode==='timeline'?timelineInstant():mode==='date'?selectedTime:new Date()},
     demo(){return mode==='demo'},

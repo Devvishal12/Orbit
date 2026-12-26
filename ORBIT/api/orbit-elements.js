@@ -17,3 +17,5 @@ module.exports=async(req,res)=>{
  }
  res.status(503).json({});
 };
+
+module.exports = require('../server/public-cache.cjs').cachePublic('orbit-elements', module.exports);

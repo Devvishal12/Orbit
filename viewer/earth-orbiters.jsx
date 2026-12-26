@@ -7,7 +7,7 @@ import { earthSatellites, satellitePosition } from './earth-satellites.mjs';
 const sampleCount = 80;
 const earthKm = 6371;
 
-function orbitVector(ecliptic, earthRadius, trueScale) {
+export function orbitVector(ecliptic, earthRadius, trueScale) {
   const [x, y, z] = ecliptic;
   const vector = new THREE.Vector3(x, z, -y);
   const distance = vector.length();
@@ -15,7 +15,7 @@ function orbitVector(ecliptic, earthRadius, trueScale) {
   return vector.setLength(radius);
 }
 
-function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, orbits, selected, onSelect, ground }) {
+function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, orbits, selected, onSelect, ground, modelVisible }) {
   const group = useRef(), marker = useRef(), track = useRef();
   const last = useRef(null);
   const positions = useMemo(() => new Float32Array((sampleCount + 1) * 3), []);
@@ -23,12 +23,14 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, or
     const earth = frame.current?.earth;
     if (!earth) return;
     const date = frame.current.date;
-    const show = camera.position.distanceTo(earth) < earthRadius * 32;
+    const show = selected || camera.position.distanceTo(earth) < earthRadius * 32;
     const position = show ? satellitePosition(elements, date) : null;
     group.current.visible = Boolean(position);
     if (!position) return;
     group.current.position.copy(earth);
     marker.current.position.copy(orbitVector(position.ecliptic, earthRadius, trueScale));
+    marker.current.visible = !modelVisible && (!frame.current.horizon
+      || marker.current.position.clone().add(earth).sub(camera.position).dot(frame.current.horizon) >= 0);
     if (track.current) {
       const key = Math.floor(+date / 120000);
       const node = track.current;
@@ -64,7 +66,7 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, or
       <lineBasicMaterial color={color} transparent opacity={selected ? 0.8 : 0.31} depthWrite={false} />
     </line>}
     <mesh ref={marker} onClick={event => {
-      if (!group.current.visible) return;
+      if (!group.current.visible || !event.object.visible) return;
       event.stopPropagation();
       onSelect(satellite);
     }}>
@@ -74,7 +76,7 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, or
   </group>;
 }
 
-export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, orbits, active, onSelect }) {
+export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, orbits, active, onSelect, modelId }) {
   const ground = useRef(new THREE.Vector3());
   const groundDot = useRef();
   const frame = useRef();
@@ -84,6 +86,7 @@ export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, o
       earth: relative.relative.Earth,
       date: relative.date,
       globe: relative.globe,
+      horizon: relative.horizon,
       groundVisible: false,
     } : null;
   }, -0.55);
@@ -98,7 +101,7 @@ export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, o
     {earthSatellites.filter(satellite => elements[satellite.id]).map(satellite => <SatelliteOrbit
       key={satellite.id} satellite={satellite} elements={elements[satellite.id]} frame={frame}
       trueScale={trueScale} earthRadius={earthRadius} orbits={orbits} selected={active?.id === satellite.id}
-      onSelect={onSelect} ground={ground} />)}
+      onSelect={onSelect} ground={ground} modelVisible={modelId === (satellite.id === 20580 ? 'Hubble Space Telescope' : 'sat-' + satellite.id)} />)}
     <mesh ref={groundDot} visible={false} raycast={() => null}>
       <sphereGeometry args={[earthRadius * 0.033, 12, 8]} />
       <meshBasicMaterial color="#ffc580" />

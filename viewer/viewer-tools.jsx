@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { au, bodies } from './ephemeris.mjs';
+import { catalogMissions, CELESTIAL_REGISTRY } from './celestial-registry.mjs';
 import { objectName } from './map-controls.jsx';
 import { earthSatellites, satellitePosition } from './earth-satellites.mjs';
-import { constellations, constellationInfo, missions, positionOnMission } from './scene-overlays.jsx';
+import { constellations, constellationInfo, positionOnMission } from './scene-overlays.jsx';
 
 export const lightingModes = [
   ['Natural', 'Natural Lighting', 'Sunlight with a little ambient fill.'],
@@ -49,10 +50,10 @@ const exploreGroups = [
     ['Spaceflight milestones', 'missions.html#chronicle'],
     ['Mission gallery', 'solar-system.html#space-lab'],
   ]],
-  ['Planets & Moons', bodies.filter(body => (body.layer === 'Planets' && body.id !== 'Sun') || body.parent)],
+  ['Planets & Moons', bodies.filter(body => body.layer === 'Planets' || body.parent)],
   ['Dwarf Planets & Asteroids', bodies.filter(body => ['Dwarf Planets','Asteroids'].includes(body.layer))],
   ['Comets', bodies.filter(body => body.layer === 'Comets')],
-  ['Spacecraft', missions],
+  ['Spacecraft', catalogMissions],
   ['Earth Satellites', earthSatellites],
   ['Constellations', constellations.map(constellation => ({ ...constellation, skyFigure: true }))],
 ];
@@ -68,7 +69,7 @@ export function ExploreCatalog({ choose, showMission, showSatellite, showConstel
     <label>Search Explore <input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
     <div className="fly-explore-grid">
       {exploreGroups.map(([heading, entries]) => {
-        const matches = entries.filter(entry => ((entry.earthSatellite || entry.skyFigure) ? entry.name : entry.id ? objectName(entry.id) : entry.name ?? entry[0]).toLowerCase().includes(term));
+        const matches = entries.filter(entry => ((entry.earthSatellite || entry.skyFigure) ? entry.name : entry.id ? (CELESTIAL_REGISTRY.get(entry.id)?.name ?? objectName(entry.id)) : entry.name ?? entry[0]).toLowerCase().includes(term));
         return <section key={heading}>
           <h3>{heading}</h3>
           {matches.length === 0 && <p>No matches</p>}
@@ -78,8 +79,8 @@ export function ExploreCatalog({ choose, showMission, showSatellite, showConstel
             ? <button type="button" key={entry.id} onClick={() => showSatellite(entry)}>{entry.name}</button>
             : entry.id
             ? <button type="button" key={entry.id} onClick={() => choose(entry.id)}><span className="fly-result-icon" style={{ '--body-color': entry.color }} aria-hidden="true" />
-                {objectName(entry.id)}</button>
-            : entry.waypoints
+                {CELESTIAL_REGISTRY.get(entry.id)?.name ?? objectName(entry.id)}</button>
+            : entry.waypoints || entry.modeled
               ? <button type="button" key={entry.name} onClick={() => showMission(entry)}>{entry.name}</button>
               : <a key={entry[1]} href={entry[1]}>{entry[0]} ↗</a>)}
           {heading === 'Planets & Moons' && <a href="solar-system.html#moon-directory">Moon directory ↗</a>}

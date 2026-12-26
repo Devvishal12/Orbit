@@ -1,0 +1,11 @@
+# Close-up scene assets
+
+The app scales each craft model independently for the map close-up. The placement and distance readouts still use the catalog trajectory. The spacecraft geometry and its archive photograph are separate assets.
+
+- Hubble, Webb, Voyager, Pioneer, Parker Solar Probe, ISS, Juno, Cassini, Landsat 8, Perseverance, and Mars Reconnaissance Orbiter use geometry from [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models). The Voyager and Pioneer pairs share their respective mission-family models.
+- The textured small-body geometry comes from NASA’s [Bennu model](https://science.nasa.gov/resource/bennu-3d-model/) and [Vesta model](https://science.nasa.gov/resource/vesta-3d-model/).
+- NASA Science also provides the geometry for [Europa Clipper](https://science.nasa.gov/resource/europa-clipper-3d-model/), [New Horizons](https://science.nasa.gov/resource/new-horizons-3d-model/), [Curiosity](https://science.nasa.gov/resource/curiosity-3d-model/), and [InSight](https://science.nasa.gov/resource/insight-3d-model/). Some textures were resized and models recompressed for the viewer.
+- The [Ryugu photograph](https://www.hayabusa2.jaxa.jp/topics/20180625je/) was taken by the Hayabusa2 ONC-T imaging team.
+- The Halley photograph is the [Giotto encounter image from 1986](https://images.nasa.gov/details/PIA17485). The interactive nucleus is a modeled illustration. The [Apophis picture](https://images.nasa.gov/details/PIA24168) is a radar observation.
+- Archive spacecraft photographs are credited in the inspector. Image records include [Voyager 1](https://images.nasa.gov/details/101-KSC-77P-229), [Voyager 2](https://images.nasa.gov/details/PIA21743), [Hubble](https://images.nasa.gov/details/PIA18165), [Webb](https://images.nasa.gov/details/GSFC_20161102_2016-21507_012), [Juno](https://images.nasa.gov/details/KSC-2011-3835), [Europa Clipper](https://images.nasa.gov/details/PIA24784), [New Horizons](https://images.nasa.gov/details/KSC-05pd2578), [MRO](https://images.nasa.gov/details/05pd0865), [Perseverance](https://images.nasa.gov/details/PIA24542), and [ISS](https://images.nasa.gov/details/sts098-706-004).
+- The [Draco decoder](https://github.com/google/draco) runs in a worker and loads only when a compressed model is requested. See the included Apache 2.0 license.

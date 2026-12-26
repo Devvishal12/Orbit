@@ -78,7 +78,7 @@ export function constellationInfo(constellation) {
   };
 }
 
-export function ConstellationBoundaries() {
+export function ConstellationBoundaries({ visibility, tracking }) {
   const [edges, setEdges] = useState(null);
   const shape = useRef();
   useEffect(() => {
@@ -91,7 +91,13 @@ export function ConstellationBoundaries() {
   }, []);
   const geometry = useMemo(() => edges ? new THREE.BufferGeometry().setFromPoints(edges.flatMap(edge => edge.map(toSkyPoint))) : null, [edges]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
-  useFrame(({ camera }) => shape.current?.position.copy(camera.position));
+  useFrame(({ camera }) => {
+    if (!shape.current) return;
+    shape.current.position.copy(camera.position);
+    shape.current.quaternion.copy(tracking.sky);
+    shape.current.material.opacity = 0.22 * visibility.current;
+    shape.current.visible = visibility.current > 0.01;
+  });
   return geometry && <lineSegments ref={shape} geometry={geometry} frustumCulled={false} raycast={() => null}>
     <lineBasicMaterial color="#7791b5" opacity={0.22} transparent depthWrite={false} />
   </lineSegments>;
@@ -103,7 +109,7 @@ export function ConstellationLabels({ labels }) {
   </div>;
 }
 
-export function Constellations({ labels }) {
+export function Constellations({ labels, visibility, tracking }) {
   const sky = useRef();
   const { lines, stars, anchors, projected, ahead } = useMemo(() => {
     const points = new Map();
@@ -141,20 +147,27 @@ export function Constellations({ labels }) {
   useFrame(({ camera, size }) => {
     if (!sky.current) return;
     sky.current.position.copy(camera.position);
+    sky.current.quaternion.copy(tracking.sky);
+    const opacity = visibility.current;
+    lines.visible = opacity > 0.01;
+    lines.material.opacity = 0.7 * opacity;
     camera.getWorldDirection(ahead);
     const occupied = [];
     for (const [id, name, anchor] of anchors) {
       const label = labels.current[id];
       if (!label) continue;
-      projected.copy(anchor).add(camera.position).project(camera);
+      projected.copy(anchor).applyQuaternion(tracking.sky);
+      const facing = ahead.dot(projected) > 0;
+      projected.add(camera.position).project(camera);
       const x = (projected.x + 1) * size.width / 2;
       const y = (1 - projected.y) * size.height / 2;
       const halfWidth = name.length * Math.min(6, Math.max(3.5, size.height * 0.007));
-      label.hidden = ahead.dot(anchor) <= 0 || x < halfWidth || x > size.width - halfWidth
+      label.hidden = opacity < 0.01 || !facing || x < halfWidth || x > size.width - halfWidth
         || y < 12 || y > size.height - 12
         || occupied.some(place => Math.abs(place.y - y) < 21 && Math.abs(place.x - x) < place.halfWidth + halfWidth + 8);
       if (!label.hidden) {
         occupied.push({ x, y, halfWidth });
+        label.style.opacity = opacity;
         label.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
       }
     }
@@ -237,22 +250,17 @@ export function positionOnMission(route, time) {
   const b = resolveWaypoint(route.waypoints[index]);
   return spacecraftVector(a, b, (time - a.time) / (b.time - a.time));
 }
-function SpacecraftPath({ register }) {
-  const colors = useMemo(() => Float32Array.from(Array.from({ length: spacecraftTrailPoints }, (_, i) => {
-    const k = 0.13 + 0.87 * i / (spacecraftTrailPoints - 1);
-    return [0.24 * k, 0.68 * k, 0.75 * k];
-  }).flat()), []);
+function SpacecraftPath({ register, color, opacity }) {
   const positions = useMemo(() => new Float32Array(spacecraftTrailPoints * 3), []);
   return <line ref={register} frustumCulled={false} visible={false} raycast={() => null}>
     <bufferGeometry>
       <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-      <bufferAttribute attach="attributes-color" args={[colors, 3]} />
     </bufferGeometry>
-    <lineBasicMaterial vertexColors transparent opacity={0.68} depthWrite={false} />
+    <lineBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} />
   </line>;
 }
 
-export function Spacecraft({ stateRef, relativeRef, trueScale, toSpace, icons, trails, activeMission, selectMission, labels }) {
+export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stateRef, relativeRef, trueScale, toSpace, icons, trails, activeMission, selectMission, labels, modelId }) {
   const nodes = useRef({});
   const paths = useRef({});
   const lastDrawn = useRef({});
@@ -262,18 +270,22 @@ export function Spacecraft({ stateRef, relativeRef, trueScale, toSpace, icons, t
     if (!frame) return;
     const occupied = [];
     const time = +stateRef.current.date.current;
-    for (const route of missions) {
+    for (const route of routes) {
       const marker = nodes.current[route.name];
       if (!marker) continue;
       const label = labels.current[route.name];
       if (label) label.hidden = true;
       const line = paths.current[route.name];
-      const point = positionOnMission(route, time);
-      marker.visible = icons && Boolean(point);
+      const point = frame.vectors[route.name];
+      const position = frame.relative[route.name];
+      const aboveHorizon = !frame.horizon || (position && projected.copy(position).sub(camera.position).dot(frame.horizon) >= 0);
+      marker.visible = icons && Boolean(position) && aboveHorizon && modelId !== route.name;
       if (line) line.visible = Boolean(point);
       if (!point) continue;
-      marker.position.copy(toSpace(point, trueScale)).add(frame.sun);
-      marker.scale.setScalar(Math.max(0.000001, camera.position.distanceTo(marker.position) * 0.007));
+      marker.position.copy(position);
+      marker.quaternion.copy(camera.quaternion);
+      marker.scale.setScalar(Math.max(0.000000003,
+        camera.position.distanceTo(marker.position) * (activeMission === route.name ? 0.04 : 0.007)));
       if (line) {
         line.position.copy(frame.sun);
         const attribute = line.geometry.attributes.position;
@@ -289,7 +301,7 @@ export function Spacecraft({ stateRef, relativeRef, trueScale, toSpace, icons, t
             attribute.setXYZ(i, x, y, z);
           }
         }
-        const end = toSpace(point, trueScale);
+        const end = projected.copy(position).sub(frame.sun);
         attribute.setXYZ(spacecraftTrailPoints - 1, end.x, end.y, end.z);
         attribute.needsUpdate = true;
       }
@@ -307,12 +319,19 @@ export function Spacecraft({ stateRef, relativeRef, trueScale, toSpace, icons, t
       }
     }
   });
-  return missions.map(route => <group key={route.name}>
-    {trails && <SpacecraftPath register={node => { paths.current[route.name] = node; }} />}
+  return routes.map(route => <group key={route.name}>
+    {trails && route.waypoints && <SpacecraftPath color={trailFor(route.name)}
+      opacity={activeMission === route.name || hovered === route.name ? 0.86 : 0.34} register={node => { paths.current[route.name] = node; }} />}
     <mesh ref={node => { nodes.current[route.name] = node; }} visible={false}
+      onPointerOver={event => { if (event.object.visible) onHover(route.name); }}
+      onPointerOut={() => onHover(null)}
       onClick={event => { if (event.object.visible) { event.stopPropagation(); selectMission(route); } }}>
-      <octahedronGeometry args={[1]} />
-      <meshBasicMaterial color={activeMission === route.name ? '#ffe2a9' : '#85e4e6'} />
+      <circleGeometry args={[1, 12]} />
+      <meshBasicMaterial colorWrite={false} depthWrite={false} />
+      <mesh raycast={() => null}>
+        <ringGeometry args={[0.70, 1, 6]} />
+        <meshBasicMaterial color={activeMission === route.name ? '#ffe2a9' : '#85e4e6'} />
+      </mesh>
     </mesh>
   </group>);
 }

@@ -1,6 +1,6 @@
 import { positionsAt } from '../ORBIT/ephemeris.js';
 import { smallBodyEpochs } from '../ORBIT/ephemeris-elements.js';
-import { Body, GeoMoonState, HelioState, JupiterMoons, MakeTime, RotateState, RotateVector, RotationAxis, Rotation_EQJ_ECL } from 'astronomy-engine';
+import { Body, GeoMoonState, HelioState, JupiterMoons, MakeTime, RotateState, RotateVector, RotationAxis, Rotation_EQD_ECL, Rotation_EQJ_ECL, SiderealTime, Vector } from 'astronomy-engine';
 
 export const day = 86400000;
 export const au = 149597870.7;
@@ -26,6 +26,58 @@ const saturnMoons = {
   Dione: [377652.9, 0.0029306, 1.31166, 358.8229, 164.88562, 332.15317],
 };
 
+// JPL Horizons osculating satellite elements at J2000, ecliptic reference plane.
+const modeledMoons = {
+  "Charon": [
+    0.0001309895785919306,
+    0.0001610672790944719,
+    112.8908097641467,
+    227.3916867008565,
+    172.5855027165132,
+    148.6651344828103
+  ],
+  "Phobos": [
+    6.269213782629399e-05,
+    0.01469841851969655,
+    26.05670195883539,
+    84.81514244056581,
+    342.7848642391356,
+    189.8224342278868
+  ],
+  "Titania": [
+    0.002916436400823477,
+    0.002479000317146799,
+    97.818368383812,
+    167.6178145945835,
+    202.1167721066045,
+    74.41677554285916
+  ],
+  "Deimos": [
+    0.0001568082647289548,
+    0.0003299624878237082,
+    27.56936980386812,
+    83.66926662588133,
+    211.8947925261645,
+    5.093950813525924
+  ],
+  "Oberon": [
+    0.003900790441203894,
+    0.0005523244847399845,
+    97.87585296035932,
+    167.7555265636234,
+    254.006725206052,
+    93.49629094330373
+  ],
+  "Triton": [
+    0.002371464648964025,
+    0.0001461079095879048,
+    130.2614060073336,
+    215.8591103702256,
+    91.17138119399802,
+    343.4606712122722
+  ]
+};
+
 export const bodies = [
   ['Sun', 695700, 0, '#fff2be'],
   ['Mercury', 2439.7, 87.97, '#ac9c90'],
@@ -46,18 +98,26 @@ export const bodies = [
   ['Enceladus', 252.1, 1.370, '#e0edf4', 'Saturn'],
   ['Rhea', 763.8, 4.518, '#bcb6b2', 'Saturn'],
   ['Dione', 561.4, 2.737, '#c6c4c0', 'Saturn'],
+  ['Phobos', 11.27, 0.31891, '#b99680', 'Mars'],
+  ['Deimos', 6.2, 1.26244, '#c3a789', 'Mars'],
+  ['Titania', 788.4, 8.70587, '#b8bab2', 'Uranus'],
+  ['Oberon', 761.4, 13.46324, '#9b8990', 'Uranus'],
+  ['Triton', 1353.4, 5.87685, '#d8bdad', 'Neptune'],
+  ['Charon', 606, 6.38723, '#a8999c', 'Pluto'],
   ['Ceres', 469.7, 0, '#b6ada2', null, 'Dwarf Planets'],
   ['Haumea', 780, 0, '#ccc5bb', null, 'Dwarf Planets'],
   ['Makemake', 715, 0, '#d2a790', null, 'Dwarf Planets'],
   ['Eris', 1163, 0, '#e5e2dd', null, 'Dwarf Planets'],
   ['Vesta', 262.7, 0, '#a49684', null, 'Asteroids'],
+  ['Pallas', 256, 0, '#bd9b83', null, 'Asteroids'],
+  ['Apophis', 0.185, 0, '#bcaa9c', null, 'Asteroids'],
   ['Bennu', 0.246, 0, '#80726b', null, 'Asteroids'],
   ['Ryugu', 0.448, 0, '#89807d', null, 'Asteroids'],
   ['Psyche', 111.5, 0, '#a89887', null, 'Asteroids'],
   ['Halley', 5.5, 0, '#a9a8a6', null, 'Comets'],
   ['67P', 2, 0, '#ada69c', null, 'Comets'],
 ].map(([id, radius, period, color, parent, layer]) => ({
-  id, radius, period: period || (layer ? 360 / smallBodyEpochs[id.toLowerCase()][7] : 0), color, parent, smallBody: Boolean(layer),
+  id, radius, period: period || (layer ? 360 / smallBodyEpochs[id.toLowerCase()][7] : 0), color, parent, smallBody: Boolean(layer), modeled: Boolean(modeledMoons[id]),
   layer: layer ?? (parent ? 'Major Moons' : id === 'Pluto' ? 'Dwarf Planets' : 'Planets'),
 }));
 
@@ -73,7 +133,7 @@ export function axialOrientation(id) {
   const longitude = Math.atan2(y, x) + (hours < 0 ? Math.PI : 0);
   const angle = tilt * radians;
   const pole = [Math.sin(angle) * Math.cos(longitude), Math.sin(angle) * Math.sin(longitude), Math.cos(angle)];
-  return { pole, hours, phase: primeMeridian * radians };
+  return { pole, tilt, hours, phase: primeMeridian * radians };
 }
 
 export const orientations = Object.fromEntries(Object.keys(spins).map(id => [id, axialOrientation(id)]));
@@ -110,11 +170,61 @@ function ecliptic(state) {
 export function positionOf(body, time, jovian, smallBodies) {
   if (body.smallBody) return (smallBodies ?? positionsAt(time.date)).state({ id: body.id.toLowerCase() }).position.map(value => value / au);
   if (body.id === 'Sun') return [0, 0, 0];
+  if (body.modeled) {
+    const [axis, eccentricity, inclination, node, periapsis, epochAnomaly] = modeledMoons[body.id];
+    const mean = epochAnomaly * radians + tau * (time.tt % body.period) / body.period;
+    let eccentric = mean;
+    for (let i = 0; i < 5; i++) {
+      eccentric -= (eccentric - eccentricity * Math.sin(eccentric) - mean) / (1 - eccentricity * Math.cos(eccentric));
+    }
+    const x = axis * (Math.cos(eccentric) - eccentricity);
+    const y = axis * Math.sqrt(1 - eccentricity ** 2) * Math.sin(eccentric);
+    const a = periapsis * radians, n = node * radians, i = inclination * radians;
+    const u = x * Math.cos(a) - y * Math.sin(a), v = x * Math.sin(a) + y * Math.cos(a);
+    return [u * Math.cos(n) - v * Math.cos(i) * Math.sin(n),
+      u * Math.sin(n) + v * Math.cos(i) * Math.cos(n), v * Math.sin(i)];
+  }
   if (body.id === 'Moon') return ecliptic(GeoMoonState(time));
   if (body.parent === 'Saturn') return saturnMoonPosition(body, time);
   // JupiterMoons already includes the orientation of Jupiter's equator in EQJ.
   if (body.parent === 'Jupiter') return ecliptic((jovian ?? JupiterMoons(time))[body.id.toLowerCase()]);
   return ecliptic(HelioState(Body[body.id], time));
+}
+
+const dateRotators = new Set(['Mercury', 'Venus', 'Earth', 'Moon', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']);
+
+// Directions are body-fixed Greenwich and north expressed in the viewer's J2000 ecliptic frame.
+export function observerAxes(id, date) {
+  if (!dateRotators.has(id)) return null;
+  const time = MakeTime(date);
+  const axis = RotationAxis(Body[id], time);
+  const transform = id === 'Earth' ? Rotation_EQD_ECL(time) : rotation;
+  const ra = (axis.ra * 15 + 90) * radians;
+  const w = (id === 'Earth' ? SiderealTime(time) * 15 : axis.spin) * radians;
+  const north = id === 'Earth' ? new Vector(0, 0, 1, time) : axis.north;
+  const x = id === 'Earth' ? 1 : Math.cos(ra), y = id === 'Earth' ? 0 : Math.sin(ra);
+  const tangent = [-north.z * y, north.z * x, north.x * y - north.y * x];
+  const greenwich = new Vector(x * Math.cos(w) + tangent[0] * Math.sin(w),
+    y * Math.cos(w) + tangent[1] * Math.sin(w), tangent[2] * Math.sin(w), time);
+  const convert = vector => {
+    const rotated = RotateVector(transform, vector);
+    return [rotated.x, rotated.z, -rotated.y];
+  };
+  return { greenwich: convert(greenwich), north: convert(north) };
+}
+
+export function orbitalTangent(body, jd, step) {
+  const before = positionOf(body, MakeTime(jd - j2000 - step));
+  const after = positionOf(body, MakeTime(jd - j2000 + step));
+  return after.map((coordinate, index) => coordinate - before[index]);
+}
+
+export function heliocentricPosition(body, jd, parent) {
+  const time = MakeTime(jd - j2000);
+  const local = positionOf(body, time);
+  if (!parent) return local;
+  const origin = positionOf(parent, time);
+  return local.map((value, index) => value + origin[index]);
 }
 
 export function ephemerisAt(jd) {

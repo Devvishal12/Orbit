@@ -70,10 +70,10 @@
 main > section:not(#system):not(:target):not(:has(:target)),
 body:not(:has(main > section:not(#system):target,main > section:not(#system) :target)) > footer,
 main:has(> section:not(#system):target,> section:not(#system) :target) > #system{display:none}
-#system{padding:0;border:0;background:#04060c;color:#f3f5fb;--text:#f3f5fb;--muted:#c5cbd8;--accent:#ffc597;--line:#ffffff29;color-scheme:dark}
+#system{padding:0;border:0;background:#000;color:#f3f5fb;--text:#f3f5fb;--muted:#c5cbd8;--accent:#ffc597;--line:#ffffff29;color-scheme:dark}
 #system>.shell{width:100%;max-width:none;padding:0}
 #system .section-heading,#system .section-kicker{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
-#system .map-frame{height:max(480px,calc(100svh - 137px));border:0;border-radius:0;isolation:isolate;background:#04060c}
+#system .map-frame{height:max(480px,calc(100svh - 137px));border:0;border-radius:0;isolation:isolate;background:#000}
 body.immersive{overflow:hidden}
 body.immersive #system .map-frame{position:fixed;inset:0;z-index:1000;width:100%;height:100dvh}
 @media(max-width:760px),(max-height:630px){

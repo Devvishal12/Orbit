@@ -1,8 +1,11 @@
-import { Heliosphere } from './heliosphere.jsx';
-import React, { useEffect, useMemo, useRef } from 'react';
+import { createTrackingFrame, flyToTarget, startTargetFlight, trackTarget } from './target-tracking.mjs';
+import { positionOnMission } from './scene-overlays.jsx';
+import { auToSceneUnits, heliosphereAxis, Heliosphere, voyagerScenePosition } from './heliosphere.jsx';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CloseupModel } from './closeup-model.jsx';
 
 export const outlookSteps = [
   { id: 'system', name: 'Solar System' },
@@ -17,10 +20,11 @@ const sunGalacticAngle = 0.56; // Orientation of the illustrated spiral, indepen
 const galacticSun = new THREE.Vector3(
   Math.cos(sunGalacticAngle) * sunGalacticRadius, 0.065, Math.sin(sunGalacticAngle) * sunGalacticRadius,
 );
-const galaxyColor = '#060915';
 const galaxyCamera = [22, 98, 115];
-const cloudCamera = [19, 41, 79];
-const helioCamera = [53, 22, 29];
+const cloudCamera = [0, 15, 140];
+const side = new THREE.Vector3(1, 0.16, 0).projectOnPlane(heliosphereAxis).normalize();
+const helioCamera = heliosphereAxis.clone().multiplyScalar(0.5)
+  .addScaledVector(side, Math.sqrt(0.75)).multiplyScalar(89).toArray();
 
 function randomSource(seed) {
   return () => {
@@ -52,15 +56,28 @@ const pointFragment = `
 #include <logdepthbuf_pars_fragment>
 varying vec3 vTint;
 varying float vOpacity;
+uniform float uLayerOpacity;
 void main() {
   float radius = length(gl_PointCoord - vec2(0.5)) * 2.0;
   if (radius > 1.0) discard;
   #include <logdepthbuf_fragment>
+  #ifdef SKY_DOME
+    gl_FragDepth = 1.0;
+  #endif
   float falloff = exp(-5.5 * radius * radius) * (1.0 - smoothstep(0.6, 1.0, radius));
-  gl_FragColor = vec4(vTint, vOpacity * falloff);
+  gl_FragColor = vec4(vTint, vOpacity * falloff * uLayerOpacity);
 }`;
 
-function PointField({ count, generate }) {
+function PointField({ count, generate, cloudPreview = false, cloudActive = false, sky = false }) {
+  const uniforms = useMemo(() => ({ uLayerOpacity: { value: 1 } }), []);
+  useFrame(({ camera }) => {
+    if (cloudPreview) {
+      const au = camera.position.length() / auToSceneUnits(1);
+      uniforms.uLayerOpacity.value = THREE.MathUtils.smoothstep(au, 1200, 2200) * 0.46;
+    } else if (cloudActive) {
+      uniforms.uLayerOpacity.value = 0.92 + 0.08 * THREE.MathUtils.smoothstep(camera.position.length(), 36, 99);
+    }
+  });
   const geometry = useMemo(() => {
     const position = new Float32Array(count * 3);
     const color = new Float32Array(count * 3);
@@ -80,28 +97,78 @@ function PointField({ count, generate }) {
     return geometry;
   }, [count, generate]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  return <points geometry={geometry} raycast={() => null}>
-    <shaderMaterial vertexColors vertexShader={pointVertex} fragmentShader={pointFragment}
+  return <points geometry={geometry} frustumCulled={false} renderOrder={sky ? -100 : 0} raycast={() => null}>
+    <shaderMaterial vertexColors defines={sky ? { SKY_DOME: 1 } : undefined} uniforms={uniforms} vertexShader={pointVertex} fragmentShader={pointFragment}
       transparent depthWrite={false} blending={THREE.AdditiveBlending} />
   </points>;
 }
 
 const cloudRadius = au => 4 + Math.log10(Math.max(1, au) + 1) * 7.4;
-const cloudCount = 8000;
-function buildCloud(write) {
-  const random = randomSource(77391);
-  for (let index = 0; index < cloudCount; index++) {
-    const distance = 2000 * 50 ** random();
-    const radius = cloudRadius(distance);
-    const latitude = random() * 2 - 1;
-    const longitude = random() * Math.PI * 2;
-    const equatorial = Math.sqrt(1 - latitude * latitude);
-    const flattening = THREE.MathUtils.lerp(0.51, 1, Math.min(1, (distance - 2000) / 30000));
-    const ice = random();
-    write(index, radius * equatorial * Math.cos(longitude), radius * latitude * flattening,
-      radius * equatorial * Math.sin(longitude), 0.38 + ice * 0.29, 0.64 + ice * 0.22, 1,
-      0.9 + random() ** 6 * 3.1, 0.19 + random() * 0.42);
+const outerCloudRadius = cloudRadius(100000);
+const discCount = 10000, shellCount = 18000, rimCount = 5000;
+
+function gaussian(random) {
+  return Math.sqrt(-2 * Math.log(Math.max(1e-9, random()))) * Math.cos(2 * Math.PI * random());
+}
+
+function rgb(hex) {
+  const color = new THREE.Color(hex);
+  return color.getRGB({}, THREE.SRGBColorSpace);
+}
+
+function buildHillsDisc(write) {
+  const random = randomSource(29184);
+  const inner = rgb('#d8f3ff'), mist = rgb('#8fb2c9'), dust = rgb('#a89f96');
+  for (let i = 0; i < discCount; i++) {
+    const rNorm = random() ** 1.24;
+    const r = outerCloudRadius * THREE.MathUtils.lerp(0.06, 0.58, rNorm);
+    const angle = 2 * Math.PI * random();
+    const y = gaussian(random) * 0.045 * outerCloudRadius * (0.35 + 0.65 * rNorm);
+    const fraction = THREE.MathUtils.smoothstep(rNorm, 0, 0.71);
+    const rim = THREE.MathUtils.smoothstep(rNorm, 0.62, 1);
+    const tint = name => THREE.MathUtils.lerp(THREE.MathUtils.lerp(inner[name], mist[name], fraction), dust[name], rim * 0.62);
+    write(i, r * Math.cos(angle), y, r * Math.sin(angle), tint('r'), tint('g'), tint('b'),
+      1.3 + random() ** 7 * 3.4 + (1 - rNorm) * 0.9, (0.23 + random() * 0.54) * (1 - rNorm * 0.66));
   }
+}
+
+function buildOuterShell(write) {
+  const random = randomSource(77391);
+  const deep = rgb('#7d9eb2'), ice = rgb('#b7cfde');
+  for (let i = 0; i < shellCount;) {
+    const r = 0.90 + random() * 0.10;
+    const polar = random() * 2 - 1;
+    const theta = 2 * Math.PI * random();
+    const horizontal = r * Math.sqrt(1 - polar * polar);
+    const x = horizontal * Math.cos(theta), y = r * polar, z = horizontal * Math.sin(theta);
+    // Two ellipsoids extend through the front and back of the illustrative cutaway.
+    const cavity = (x / 0.56) ** 2 + ((Math.abs(y) - 0.46) / 0.36) ** 2 + (z / 1.9) ** 2;
+    const density = THREE.MathUtils.smoothstep(cavity, 0.73, 1.18);
+    if (random() > 0.07 + density * 0.93) continue;
+    const tone = random();
+    write(i++, x * outerCloudRadius, y * outerCloudRadius, z * outerCloudRadius,
+      THREE.MathUtils.lerp(deep.r, ice.r, tone), THREE.MathUtils.lerp(deep.g, ice.g, tone),
+      THREE.MathUtils.lerp(deep.b, ice.b, tone), 0.9 + random() ** 5 * 1.63,
+      (0.17 + random() * 0.46) * (0.19 + density * 0.81));
+  }
+}
+
+function buildCloudRim(write) {
+  const random = randomSource(81137);
+  const ice = rgb('#a8c8dc');
+  for (let i = 0; i < rimCount; i++) {
+    const r = outerCloudRadius * (0.97 + random() * 0.03);
+    const zRatio = random() < 0.82 ? THREE.MathUtils.clamp(gaussian(random) * 0.17, -0.75, 0.75) : 2 * random() - 1;
+    const azimuth = 2 * Math.PI * random();
+    const projectedRadius = r * Math.sqrt(1 - zRatio * zRatio);
+    write(i, projectedRadius * Math.cos(azimuth), projectedRadius * Math.sin(azimuth), r * zRatio,
+      ice.r, ice.g, ice.b, 0.95 + random() ** 6 * 1.9, 0.19 + random() * 0.43);
+  }
+}
+
+function buildCloudLights(write) {
+  write(0, 0, 0, 0, 0.52, 0.78, 1, 15, 0.88);
+  write(1, 0, 0, 0, 0.96, 0.97, 1, 7, 1);
 }
 
 const galaxyCount = 42600;
@@ -139,24 +206,41 @@ function buildGalaxy(write) {
   }
 }
 
-const backdropCount = 1800;
+const starCount = 5600;
+const bandCount = 6200;
+const stellarColors = [[0.75, 0.84, 1], [0.98, 0.98, 1], [1, 0.9, 0.74]];
+// Galactic north in J2000 equatorial coordinates, rotated to the viewer's ecliptic basis.
+const galacticNorth = new THREE.Vector3(-0.868, -0.198, 0.456).normalize()
+  .applyAxisAngle(new THREE.Vector3(1, 0, 0), -23.4393 * Math.PI / 180);
+galacticNorth.set(galacticNorth.x, galacticNorth.z, -galacticNorth.y);
+const bandOrientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), galacticNorth);
+
 function buildBackdrop(write) {
   const random = randomSource(419);
-  for (let i = 0; i < backdropCount; i++) {
-    const latitude = random() * 2 - 1;
+  const point = new THREE.Vector3();
+  for (let i = 0; i < starCount + bandCount; i++) {
+    const band = i >= starCount;
+    const latitude = band ? spread(random) * 0.17 : random() * 2 - 1;
     const longitude = 2 * Math.PI * random();
-    const radius = 248;
+    const radius = 135;
     const radial = Math.sqrt(1 - latitude * latitude) * radius;
-    const tint = random();
-    write(i, radial * Math.cos(longitude), radius * latitude, radial * Math.sin(longitude),
-      0.55 + tint * 0.35, 0.67 + tint * 0.22, 1, 1.05 + random() ** 9 * 3.6, 0.15 + random() ** 2 * 0.51);
+    point.set(radial * Math.cos(longitude), radius * latitude, radial * Math.sin(longitude));
+    if (band) point.applyQuaternion(bandOrientation);
+    const tint = stellarColors[Math.floor(random() * stellarColors.length)];
+    write(i, point.x, point.y, point.z, ...tint,
+      band ? 1.2 + random() * 1.1 : 1.08 + random() ** 11 * 2.8,
+      band ? 0.025 + random() * 0.105 : 0.20 + random() ** 2 * 0.60);
   }
 }
 
-function DistantStars() {
+export function DistantStars({ tracking }) {
   const field = useRef();
-  useFrame(({ camera }) => field.current?.position.copy(camera.position));
-  return <group ref={field}><PointField count={backdropCount} generate={buildBackdrop} /></group>;
+  useFrame(({ camera }) => {
+    if (!field.current) return;
+    field.current.position.copy(camera.position);
+    if (tracking) field.current.quaternion.copy(tracking.sky);
+  }, -1);
+  return <group ref={field}><PointField count={starCount + bandCount} generate={buildBackdrop} sky /></group>;
 }
 
 function Ring({ radius, color, opacity, tilted = false }) {
@@ -191,18 +275,17 @@ const sunAnchors = [
 ];
 const galaxyAnchors = [['Galactic center', origin], ['Sun · Orion Spur', galacticSun]];
 
-function OortCloud() {
-  return <>
-    <PointField count={cloudCount} generate={buildCloud} />
-    <Ring radius={cloudRadius(45)} color="#cfb09a" opacity={0.37} />
-    <Ring radius={cloudRadius(2000)} color="#72a1db" opacity={0.27} />
-    <Ring radius={cloudRadius(100000)} color="#72a1db" opacity={0.32} />
-    <Ring radius={cloudRadius(100000)} color="#72a1db" opacity={0.14} tilted />
-    <mesh position={origin}>
-      <sphereGeometry args={[0.72, 18, 12]} />
-      <meshBasicMaterial color="#ffd898" toneMapped={false} />
-    </mesh>
-  </>;
+function OortCloud({ preview = false }) {
+  return <group scale={preview ? 3.7 : 1}>
+    <PointField count={discCount} generate={buildHillsDisc} cloudPreview={preview} cloudActive={!preview} />
+    <PointField count={shellCount} generate={buildOuterShell} cloudPreview={preview} cloudActive={!preview} />
+    <PointField count={rimCount} generate={buildCloudRim} cloudPreview={preview} cloudActive={!preview} />
+    {!preview && <>
+      <Ring radius={cloudRadius(45)} color="#cfb09a" opacity={0.14} />
+      <PointField count={2} generate={buildCloudLights} />
+      <mesh><sphereGeometry args={[0.27, 12, 8]} /><meshBasicMaterial color="#fff2d3" toneMapped={false} /></mesh>
+    </>}
+  </group>;
 }
 
 function MilkyWay() {
@@ -217,16 +300,24 @@ function MilkyWay() {
   </>;
 }
 
-export function CosmicScene({ scale, command, onScale, labels, dateRef, voyagerLabels, motion }) {
+export function CosmicScene({ scale, command, onScale, labels, dateRef, voyagerLabels, voyager, selectVoyager, layers, stateRef, motion }) {
   const { camera, gl } = useThree();
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl]);
   const processed = useRef(null);
+  const tracking = useMemo(createTrackingFrame, []);
+  const probe = useMemo(() => ({
+    id: null, origin: new THREE.Vector3(), previous: new THREE.Vector3(), flight: null, active: false, idleUntil: 0,
+  }), []);
   const transitioned = useRef(false);
+  const cloudPreview = useRef();
+  const spacecraft = useRef();
+  const voyagerModelRadius = 0.16;
   const projected = useMemo(() => new THREE.Vector3(), []);
+  const [showCloudPreview, setCloudPreview] = useState(false);
   const galaxy = scale === 'galaxy';
   const helio = scale === 'heliosphere';
   const min = galaxy ? 42 : helio ? 2.5 : 24;
-  const max = galaxy ? 230 : helio ? 240 : 145;
+  const max = galaxy ? 230 : helio ? 240 : 180;
   const current = outlookSteps.findIndex(step => step.id === scale);
   const name = outlookSteps[current].name;
 
@@ -244,17 +335,24 @@ export function CosmicScene({ scale, command, onScale, labels, dateRef, voyagerL
       const key = event.key.toLowerCase();
       if (['w', '+', '=', 's', '-'].includes(key)) {
         event.preventDefault();
+        probe.flight = null;
         controls[['w', '+', '='].includes(key) ? 'dollyIn' : 'dollyOut'](1 / 1.22);
       }
     };
+    const start = () => { probe.flight = null; probe.active = true; };
+    const end = () => { probe.active = false; probe.idleUntil = performance.now() + 900; };
+    controls.addEventListener('start', start);
+    controls.addEventListener('end', end);
     element.addEventListener('pointerdown', focus);
     element.addEventListener('keydown', keyZoom);
     return () => {
+      controls.removeEventListener('start', start);
+      controls.removeEventListener('end', end);
       controls.dispose();
       element.removeEventListener('pointerdown', focus);
       element.removeEventListener('keydown', keyZoom);
     };
-  }, [controls, name, gl, min, max]);
+  }, [controls, name, gl, min, max, probe]);
 
   useEffect(() => {
     transitioned.current = false;
@@ -266,22 +364,62 @@ export function CosmicScene({ scale, command, onScale, labels, dateRef, voyagerL
     controls.update();
   }, [camera, command, controls, galaxy, helio]);
 
-  useFrame(({ size }) => {
+  useFrame(({ size }, delta) => {
+    const time = +dateRef.current;
+    const position = helio && voyager ? positionOnMission(voyager, time) : null;
+    const id = position ? voyager.name : null;
+    if (spacecraft.current) spacecraft.current.visible = Boolean(id) && layers.Spacecraft;
+    if (position) voyagerScenePosition(position, probe.origin);
+    else probe.origin.set(0, 0, 0);
+    if (id !== probe.id) {
+      camera.position.add(probe.previous).sub(probe.origin);
+      probe.flight = id ? startTargetFlight(camera.position,
+        camera.position.clone().normalize().multiplyScalar(voyagerModelRadius * 3.9)) : null;
+      probe.id = id;
+    }
+    probe.previous.copy(probe.origin);
+    controls.minDistance = id ? voyagerModelRadius * 1.6 : min;
+    controls.target.set(0, 0, 0);
+    if (probe.flight && !flyToTarget(probe.flight, camera.position, delta)) probe.flight = null;
+    trackTarget(tracking, {
+      id, time, delta, camera, idle: layers['Gentle Star Drift'] && !probe.active && performance.now() >= probe.idleUntil, flight: probe.flight, revision: stateRef.current.seekRevision,
+      reducedMotion: stateRef.current.reducedMotion,
+      sample: () => {
+        const before = positionOnMission(voyager, time - 3600000);
+        const after = positionOnMission(voyager, time + 3600000);
+        return before && after ? after.map((value, index) => value - before[index]) : null;
+      },
+    });
     if (command.current !== processed.current) {
       processed.current = command.current;
       const direction = processed.current?.direction;
-      if (direction === 'in' || direction === 'out') controls[direction === 'in' ? 'dollyIn' : 'dollyOut'](1 / 1.22);
+      if (direction === 'in' || direction === 'out') {
+        probe.flight = null;
+        controls[direction === 'in' ? 'dollyIn' : 'dollyOut'](1 / 1.22);
+      }
     }
     controls.update();
+    const fov = 48 + (1 - THREE.MathUtils.clamp(size.width / Math.max(1, size.height) / 1.2, 0.38, 1)) * 34;
+    const near = id ? Math.max(0.0001, camera.position.length() / 160) : 0.05;
+    if (camera.fov !== fov || camera.near !== near) {
+      camera.fov = fov;
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
     camera.updateMatrixWorld();
     const distance = camera.position.length();
-    if (!transitioned.current) {
+    if (helio) {
+      if (cloudPreview.current) cloudPreview.current.position.copy(probe.origin).negate();
+      const enteredCloudRange = projected.copy(camera.position).add(probe.origin).length() >= auToSceneUnits(1190);
+      if (enteredCloudRange !== showCloudPreview) setCloudPreview(enteredCloudRange);
+    }
+    if (!transitioned.current && !id) {
       if (distance <= min * 1.005) {
         transitioned.current = true;
-        onScale(outlookSteps[current - 1].id);
+        onScale(galaxy ? 'oort' : 'system');
       } else if (!galaxy && distance >= max * 0.995) {
         transitioned.current = true;
-        onScale(outlookSteps[current + 1].id);
+        onScale(helio ? 'oort' : 'galaxy');
       }
     }
     for (const [name, point] of galaxy ? galaxyAnchors : helio ? [] : sunAnchors) {
@@ -294,12 +432,23 @@ export function CosmicScene({ scale, command, onScale, labels, dateRef, voyagerL
         node.style.transform = `translate3d(${(projected.x + 1) * size.width / 2}px,${(1 - projected.y) * size.height / 2}px,0)`;
       }
     }
-  });
+  }, -2);
 
   return <>
-    <color attach="background" args={[galaxyColor]} />
-    <DistantStars />
-    {galaxy ? <MilkyWay /> : helio ? <Heliosphere dateRef={dateRef} labels={voyagerLabels} motion={motion} /> : <OortCloud />}
+    <color attach="background" args={['#000']} />
+    <DistantStars tracking={tracking} />
+    {galaxy ? <MilkyWay /> : helio ? <>
+      {showCloudPreview && layers['Oort Cloud'] && <group ref={cloudPreview}><OortCloud preview /></group>}
+      {voyager && <group ref={spacecraft} name="heliosphere-spacecraft" scale={voyagerModelRadius} visible={false}
+        onClick={event => {
+          if (spacecraft.current?.visible) { event.stopPropagation(); selectVoyager(voyager); }
+        }}>
+        <CloseupModel id={voyager.name} type="spacecraft" />
+      </group>}
+      {voyager && <><hemisphereLight intensity={1.25} color="#e3edff" groundColor="#54493a" />
+        <directionalLight position={[4, 6, 3]} intensity={2.1} /></>}
+      <Heliosphere modelId={voyager?.name} onSelect={selectVoyager} showShell={layers.Heliosphere} showMarkers={layers.Spacecraft} showLabels={layers.Labels} trackingOrigin={probe.origin} dateRef={dateRef} labels={voyagerLabels} motion={motion} />
+    </> : layers['Oort Cloud'] && <OortCloud />}
   </>;
 }
 
@@ -319,7 +468,7 @@ export function OutlookCard({ scale, onScale }) {
     <dl><dt>Bow distance</dt><dd>~120 AU</dd><dt>Illustrated tail</dt><dd>~650 AU</dd></dl>
     <p>The blue shell is an illustrative heliopause model. Voyager markers use JPL Horizons positions for the selected date.</p>
     <a href="https://science.nasa.gov/heliophysics/focus-areas/heliosphere/" target="_blank" rel="noreferrer">NASA heliosphere guide ↗</a>
-    <div className="fly-outlook-actions"><button type="button" onClick={() => onScale('oort')}>Beyond the heliosphere</button></div>
+    <div className="fly-outlook-actions"><button type="button" onClick={() => onScale('system')}>Back to Sun</button></div>
   </aside>;
   return <aside className="fly-controls fly-outlook-card" aria-label={galaxy ? 'Milky Way facts' : 'Oort Cloud facts'}>
     <p className="fly-outlook-kicker">{galaxy ? 'Galactic view' : 'Beyond the planets'}</p>
@@ -333,12 +482,11 @@ export function OutlookCard({ scale, onScale }) {
     </> : <>
       <dl><dt>Inner edge</dt><dd>~2,000–5,000 AU</dd>
         <dt>Outer edge</dt><dd>~10,000–100,000 AU</dd></dl>
-      <p>The ice cloud is inferred from long-period comets. Distances here use a compressed scale.</p>
+      <p>The bright disc illustrates the Hills Cloud. Keep zooming out to see the Milky Way.</p>
       <a href="https://science.nasa.gov/solar-system/oort-cloud/" target="_blank" rel="noreferrer">NASA Oort Cloud guide ↗</a>
     </>}
     <div className="fly-outlook-actions">
       <button type="button" onClick={() => onScale(galaxy ? 'oort' : 'system')}>{galaxy ? 'Back to Oort Cloud' : 'Back to Solar System'}</button>
-      {!galaxy && <button type="button" onClick={() => onScale('galaxy')}>See Milky Way</button>}
     </div>
   </aside>;
 }

@@ -1,3 +1,5 @@
+import { VoyagerLabels } from './heliosphere.jsx';
+import { simulationRate, TimeArc } from './time-arc.jsx';
 import { CosmicLabels, CosmicScene, OutlookCard, outlookSteps } from './cosmic-outlook.jsx';
 import { constellationAim, ConstellationBoundaries, ConstellationLabels, Constellations, missions, OrbitTrails, positionOnMission, Spacecraft, trailDate } from './scene-overlays.jsx';
 import { EarthOrbiters } from './earth-orbiters.jsx';
@@ -16,8 +18,6 @@ import { au, bodies, day, distancesAt, ephemerisAt, j2000, julianDate, measureDi
 
 const atlasIds = new Set(atlasBodies.map(body => body.id));
 const layersDefault = { Planets: true, 'Dwarf Planets': true, 'Major Moons': true, Asteroids: true, Comets: true, Constellations: true, 'Constellation boundaries': false, Spacecraft: true, Trails: true, Orbits: true, Labels: true, Icons: true, 'Earth Orbiters': true };
-const rates = [1, 60, 3600, day / 1000, 7 * day / 1000, 30 * day / 1000, 365.25 * day / 1000, 3 * 365.25 * day / 1000];
-const rateNames = ['Real rate', '1 min/s', '1 hr/s', '1 day/s', '1 week/s', '30 days/s', '1 year/s', '3 years/s'];
 const startDate = Date.UTC(1900, 0, 1);
 const endDate = Date.UTC(2100, 11, 31, 23, 59, 59);
 const clampDate = time => Math.min(endDate, Math.max(startDate, time));
@@ -565,7 +565,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     controls.update();
     if (!enteredOutlook.current && camera.position.distanceTo(controls.target) >= controls.maxDistance * 0.999) {
       enteredOutlook.current = true;
-      stateRef.current.enterOutlook?.('oort');
+      stateRef.current.enterOutlook?.('heliosphere');
     }
     if (zoomReadout.current) {
       const reference = focused && selected ? selectedRadius * 7 : overview.length();
@@ -690,9 +690,6 @@ class ViewerBoundary extends React.Component {
   }
 }
 
-const utc = new Intl.DateTimeFormat('en-GB', {
-  dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC',
-});
 const formatAu = value => value.toLocaleString('en', { maximumSignificantDigits: 5 });
 const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
 function lightTime(seconds) {
@@ -702,13 +699,17 @@ function lightTime(seconds) {
 }
 
 const parameters = new URLSearchParams(location.search);
+const startOutlook = outlookSteps.find(step => step.id === parameters.get('view'))?.id ?? 'system';
 const deepMode = parameters.get('mode') ?? (location.hash === '#map-timeline' ? 'timeline' : '');
 const initialMode = ['timeline', 'date', 'demo'].includes(deepMode) ? deepMode : '';
 const defaultRange = date => ({ start: +date, end: clampDate(+date + day * 365) });
 
 function Viewer() {
-  const [outlookScale, setOutlookScale] = useState('system');
+  const [outlookScale, setOutlookScale] = useState(startOutlook);
   const cosmicLabels = useRef({});
+  const voyagerLabels = useRef({});
+  const [voyager, setVoyager] = useState(null);
+  const helioView = outlookScale === 'heliosphere';
   const cosmicCommand = useRef(null);
   const localView = outlookScale === 'system';
   const [simDate, setSimDate] = useState(() => new Date());
@@ -877,7 +878,7 @@ function Viewer() {
     if (!playing) return;
     const range = mode === 'timeline' ? timeline : null;
     const signedRate = range ? (range.end - range.start) / 20000 * speed
-      : (Math.sign(rate) || 1) * rates[Math.abs(rate)] * (mode === 'demo' ? speed : 1);
+      : simulationRate(rate) * (mode === 'demo' ? speed : 1);
     const start = performance.now();
     const initial = +date.current;
     let lastReadout = start;
@@ -1001,6 +1002,7 @@ function Viewer() {
     cosmicCommand.current = null;
     stateRef.current.cameraCommand = null;
     setOutlookScale(target);
+    setVoyager(null);
     setInstrument(null);
     setTelescope(false);
     choose('');
@@ -1119,6 +1121,7 @@ function Viewer() {
     setMode('');
     setLive(false);
     setRate(value);
+    setPlaying(true);
   }
 
   function goLive() {
@@ -1149,7 +1152,8 @@ function Viewer() {
           missionNote={missionNote} selectMission={showMission} spacecraftLabels={spacecraftLabels} constellationLabels={constellationLabels}
           earthElements={earthElements} activeSatellite={activeSatellite} selectSatellite={showSatellite} />
           : <CosmicScene key={outlookScale} scale={outlookScale} command={cosmicCommand}
-            onScale={switchOutlook} labels={cosmicLabels} />}
+            onScale={switchOutlook} labels={cosmicLabels} dateRef={date} voyagerLabels={voyagerLabels}
+            motion={playing && !matchMedia('(prefers-reduced-motion: reduce)').matches} />}
       </Canvas>
     </ViewerBoundary>
     </div>
@@ -1157,8 +1161,13 @@ function Viewer() {
       {outlookSteps.map(step => <button key={step.id} type="button" aria-current={step.id === outlookScale ? 'true' : undefined}
         onClick={() => switchOutlook(step.id)}>{step.name}</button>)}
     </nav>
-    {!localView && <><CosmicLabels scale={outlookScale} labels={cosmicLabels} />
+    {!localView && <>{helioView ? <VoyagerLabels labels={voyagerLabels} selected={voyager} onSelect={setVoyager} />
+      : <CosmicLabels scale={outlookScale} labels={cosmicLabels} />}
       <OutlookCard scale={outlookScale} onScale={switchOutlook} /></>}
+    {helioView && voyager && <aside className="fly-controls fly-voyager-details" aria-label="Voyager profile">
+      <button type="button" className="fly-voyager-close" onClick={() => setVoyager(null)} aria-label="Close Voyager profile">×</button>
+      <SpacecraftDetails mission={voyager} date={simDate} earth={distancesAt(simDate).Earth} fullDistance />
+    </aside>}
     {layers.Constellations && layers.Labels && !telescope && <ConstellationLabels labels={constellationLabels} />}
     <div className="fly-labels" aria-hidden="true">
       {sceneBodies.map(body => <button key={body.id} type="button" tabIndex={-1} className="fly-label"
@@ -1353,28 +1362,12 @@ function Viewer() {
       {' '}<button type="button" onClick={() => { setEndpoint(0, selected.id); setMeasuring(true); }}>Measure from here</button>
       </div>
     </aside>}
-    <div className="fly-time fly-controls fly:rounded-xl" role="group" aria-label="Simulation time" ref={timeBar}>
-      <div className="fly-time-header">
-        <time dateTime={simDate.toISOString()}>{utc.format(simDate)} UTC</time>
-        <button className="fly-live" type="button" aria-pressed={live} onClick={goLive}>LIVE</button>
-      </div>
-      <div className="fly-time-buttons">
-        <button type="button" onClick={() => step(-1)} aria-label="Step backward one day">−1 day</button>
-        <button className="fly-play" type="button" onClick={() => {
-          if (playing) setLive(false);
-          else if (mode === 'timeline' && timeline && +date.current >= timeline.end) seek(timeline.start);
-          setPlaying(!playing);
-        }}>{playing ? 'Pause' : 'Play'}</button>
-        <button type="button" onClick={() => step(1)} aria-label="Step forward one day">+1 day</button>
-        <button type="button" aria-pressed={rate === 0} onClick={() => setRateControl(0)}>Real Rate</button>
-      </div>
-      <label className="fly-rate">Rate
-        <input type="range" min="-7" max="7" step="1" value={rate}
-          aria-valuetext={(rate < 0 ? 'Reverse ' : '') + rateNames[Math.abs(rate)]}
-          onChange={event => setRateControl(Number(event.target.value))} />
-        <output>{rate < 0 ? '−' : ''}{rateNames[Math.abs(rate)]}</output>
-      </label>
-    </div>
+    <TimeArc barRef={timeBar} date={simDate} live={live} playing={playing} rate={rate} mode={mode} speed={speed}
+      onLive={goLive} onRate={setRateControl} onStep={step} onPlay={() => {
+        if (playing) setLive(false);
+        else if (mode === 'timeline' && timeline && +date.current >= timeline.end) seek(timeline.start);
+        setPlaying(!playing);
+      }} />
   </div>;
 }
 

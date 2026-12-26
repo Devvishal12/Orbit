@@ -129,9 +129,11 @@ export function SatelliteDetails({ satellite, elements, date, loading }) {
   </section>;
 }
 
-export function SpacecraftDetails({ mission, date, earth }) {
+export function SpacecraftDetails({ mission, date, earth, fullDistance = false }) {
   const position = positionOnMission(mission, +date);
   const distance = position && Math.hypot(...position.map((value, index) => value - earth[index]));
+  const sunDistance = position && Math.hypot(...position);
+  const unitDistance = value => read(value) + ' AU' + (fullDistance ? ' · ' + Math.round(value * au).toLocaleString('en-US') + ' km' : '');
   const first = mission.waypoints[0].time;
   const last = mission.waypoints.at(-1).time;
   const before = Math.max(first, +date - 60000);
@@ -144,10 +146,11 @@ export function SpacecraftDetails({ mission, date, earth }) {
     <p>{mission.samples ? 'JPL Horizons trajectory prediction' : 'Historical transfer illustration'}</p>
     {mission.name.startsWith('Pioneer') && <p>Projected trajectory after the mission ended.</p>}
     {mission.samples && position ? <dl>
-      <dt>Distance from Sun</dt><dd>{read(Math.hypot(...position))} AU</dd>
-      <dt>Distance from Earth</dt><dd>{read(distance)} AU</dd>
+      <dt>Distance from Sun</dt><dd>{unitDistance(sunDistance)}</dd>
+      <dt>Distance from Earth</dt><dd>{unitDistance(distance)}</dd>
       {speed !== null && <><dt>Heliocentric speed</dt><dd>{read(speed)} km/s</dd></>}
-      <dt>One-way light time</dt><dd>{read(distance * au / 299792.458 / 60)} min</dd>
+      <dt>{fullDistance ? 'Light time from Earth' : 'One-way light time'}</dt><dd>{read(distance * au / 299792.458 / 60)} min</dd>
+      {fullDistance && <><dt>Light time from Sun</dt><dd>{read(sunDistance * au / 299792.458 / 60)} min</dd></>}
     </dl> : mission.samples && <p>Position unavailable for this date.</p>}
     <p>Trajectory coverage {utcDate(first)} – {utcDate(last)} UTC</p>
     <a href={mission.href}>Mission details ↗</a>

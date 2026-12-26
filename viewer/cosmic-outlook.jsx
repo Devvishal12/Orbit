@@ -1,3 +1,4 @@
+import { Heliosphere } from './heliosphere.jsx';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -5,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export const outlookSteps = [
   { id: 'system', name: 'Solar System' },
+  { id: 'heliosphere', name: 'Heliosphere' },
   { id: 'oort', name: 'Oort Cloud' },
   { id: 'galaxy', name: 'Milky Way' },
 ];
@@ -18,6 +20,7 @@ const galacticSun = new THREE.Vector3(
 const galaxyColor = '#060915';
 const galaxyCamera = [22, 98, 115];
 const cloudCamera = [19, 41, 79];
+const helioCamera = [53, 22, 29];
 
 function randomSource(seed) {
   return () => {
@@ -214,15 +217,18 @@ function MilkyWay() {
   </>;
 }
 
-export function CosmicScene({ scale, command, onScale, labels }) {
+export function CosmicScene({ scale, command, onScale, labels, dateRef, voyagerLabels, motion }) {
   const { camera, gl } = useThree();
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl]);
   const processed = useRef(null);
   const transitioned = useRef(false);
   const projected = useMemo(() => new THREE.Vector3(), []);
   const galaxy = scale === 'galaxy';
-  const min = galaxy ? 42 : 24;
-  const max = galaxy ? 230 : 145;
+  const helio = scale === 'heliosphere';
+  const min = galaxy ? 42 : helio ? 2.5 : 24;
+  const max = galaxy ? 230 : helio ? 240 : 145;
+  const current = outlookSteps.findIndex(step => step.id === scale);
+  const name = outlookSteps[current].name;
 
   useEffect(() => {
     controls.enableDamping = true;
@@ -232,7 +238,7 @@ export function CosmicScene({ scale, command, onScale, labels }) {
     controls.maxDistance = max;
     const element = gl.domElement;
     element.tabIndex = 0;
-    element.setAttribute('aria-label', (galaxy ? 'Milky Way' : 'Oort Cloud') + ' camera. Drag to rotate; scroll or use W and S to zoom.');
+    element.setAttribute('aria-label', name + ' camera. Drag to rotate; scroll or use W and S to zoom.');
     const focus = () => element.focus({ preventScroll: true });
     const keyZoom = event => {
       const key = event.key.toLowerCase();
@@ -248,17 +254,17 @@ export function CosmicScene({ scale, command, onScale, labels }) {
       element.removeEventListener('pointerdown', focus);
       element.removeEventListener('keydown', keyZoom);
     };
-  }, [controls, galaxy, gl, min, max]);
+  }, [controls, name, gl, min, max]);
 
   useEffect(() => {
     transitioned.current = false;
     processed.current = command.current;
-    camera.position.set(...(galaxy ? galaxyCamera : cloudCamera));
+    camera.position.set(...(galaxy ? galaxyCamera : helio ? helioCamera : cloudCamera));
     camera.far = 700;
     camera.updateProjectionMatrix();
     controls.target.set(0, 0, 0);
     controls.update();
-  }, [camera, command, controls, galaxy]);
+  }, [camera, command, controls, galaxy, helio]);
 
   useFrame(({ size }) => {
     if (command.current !== processed.current) {
@@ -272,13 +278,13 @@ export function CosmicScene({ scale, command, onScale, labels }) {
     if (!transitioned.current) {
       if (distance <= min * 1.005) {
         transitioned.current = true;
-        onScale(galaxy ? 'oort' : 'system');
+        onScale(outlookSteps[current - 1].id);
       } else if (!galaxy && distance >= max * 0.995) {
         transitioned.current = true;
-        onScale('galaxy');
+        onScale(outlookSteps[current + 1].id);
       }
     }
-    for (const [name, point] of galaxy ? galaxyAnchors : sunAnchors) {
+    for (const [name, point] of galaxy ? galaxyAnchors : helio ? [] : sunAnchors) {
       const node = labels.current[name];
       if (!node) continue;
       projected.copy(point).project(camera);
@@ -293,7 +299,7 @@ export function CosmicScene({ scale, command, onScale, labels }) {
   return <>
     <color attach="background" args={[galaxyColor]} />
     <DistantStars />
-    {galaxy ? <MilkyWay /> : <OortCloud />}
+    {galaxy ? <MilkyWay /> : helio ? <Heliosphere dateRef={dateRef} labels={voyagerLabels} motion={motion} /> : <OortCloud />}
   </>;
 }
 
@@ -307,6 +313,14 @@ export function CosmicLabels({ scale, labels }) {
 
 export function OutlookCard({ scale, onScale }) {
   const galaxy = scale === 'galaxy';
+  if (scale === 'heliosphere') return <aside className="fly-controls fly-outlook-card fly-helio-card" aria-label="Heliosphere facts">
+    <p className="fly-outlook-kicker">Solar wind boundary</p>
+    <h2>Heliosphere</h2>
+    <dl><dt>Bow distance</dt><dd>~120 AU</dd><dt>Illustrated tail</dt><dd>~650 AU</dd></dl>
+    <p>The blue shell is an illustrative heliopause model. Voyager markers use JPL Horizons positions for the selected date.</p>
+    <a href="https://science.nasa.gov/heliophysics/focus-areas/heliosphere/" target="_blank" rel="noreferrer">NASA heliosphere guide ↗</a>
+    <div className="fly-outlook-actions"><button type="button" onClick={() => onScale('oort')}>Beyond the heliosphere</button></div>
+  </aside>;
   return <aside className="fly-controls fly-outlook-card" aria-label={galaxy ? 'Milky Way facts' : 'Oort Cloud facts'}>
     <p className="fly-outlook-kicker">{galaxy ? 'Galactic view' : 'Beyond the planets'}</p>
     <h2>{galaxy ? 'Milky Way' : 'Oort Cloud'}</h2>

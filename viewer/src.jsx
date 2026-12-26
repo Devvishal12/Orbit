@@ -1,5 +1,7 @@
-import { ConstellationLabels, Constellations, EarthOrbiters, OrbitTrails, Spacecraft, trailDate } from './scene-overlays.jsx';
-import { ExploreCatalog, lightingModes, SizeComparison, SurfaceSettings } from './viewer-tools.jsx';
+import { constellationAim, ConstellationBoundaries, ConstellationLabels, Constellations, missions, OrbitTrails, positionOnMission, Spacecraft, trailDate } from './scene-overlays.jsx';
+import { EarthOrbiters } from './earth-orbiters.jsx';
+import { earthSatellites, loadEarthSatellite } from './earth-satellites.mjs';
+import { ConstellationDetails, ExploreCatalog, lightingModes, SatelliteDetails, SizeComparison, SpacecraftDetails, SurfaceSettings } from './viewer-tools.jsx';
 import { useEarthImagery } from './surface-map.jsx';
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -12,50 +14,115 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { au, bodies, day, distancesAt, ephemerisAt, j2000, julianDate, measureDistance, orbitSamples, orientations } from './ephemeris.mjs';
 
 const atlasIds = new Set(atlasBodies.map(body => body.id));
-const layersDefault = { Planets: true, 'Dwarf Planets': true, 'Major Moons': true, Asteroids: true, Comets: true, Constellations: true, Spacecraft: true, Trails: true, Orbits: true, Labels: true, Icons: true, 'Earth Orbiters': true };
+const layersDefault = { Planets: true, 'Dwarf Planets': true, 'Major Moons': true, Asteroids: true, Comets: true, Constellations: true, 'Constellation boundaries': false, Spacecraft: true, Trails: true, Orbits: true, Labels: true, Icons: true, 'Earth Orbiters': true };
 const rates = [1, 60, 3600, day / 1000, 7 * day / 1000, 30 * day / 1000, 365.25 * day / 1000, 3 * 365.25 * day / 1000];
 const rateNames = ['Real rate', '1 min/s', '1 hr/s', '1 day/s', '1 week/s', '30 days/s', '1 year/s', '3 years/s'];
 const startDate = Date.UTC(1900, 0, 1);
 const endDate = Date.UTC(2100, 11, 31, 23, 59, 59);
 const clampDate = time => Math.min(endDate, Math.max(startDate, time));
 const overview = new THREE.Vector3(2, 22, 35);
+const skyOverview = overview.clone().multiplyScalar(2.25);
 const zero = new THREE.Vector3();
+const inspectionTurnSeconds = 48;
+function siderealAngle(id, jd) {
+  const { hours, phase } = orientations[id];
+  // Retrograde poles already point in the opposite direction.
+  return phase + ((jd - j2000) * 24 / Math.abs(hours) % 1) * Math.PI * 2;
+}
 const globeDetails = { Earth: { atmosphere: '#6eb4ff' }, Venus: { atmosphere: '#edbb76' }, Mars: { atmosphere: '#d88363' }, Uranus: { atmosphere: '#75dbe8' }, Neptune: { atmosphere: '#5979ff' } };
 const textureNames = ['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 const textureIds = new Set(textureNames);
 const overviewSphere = new THREE.SphereGeometry(1, 12, 8);
 const detailSphere = new THREE.SphereGeometry(1, 48, 32);
 const surfaceTextures = new Map();
+const fallbackTextures = new Map();
+let atlasRequest;
 
-function usePlanetSurface(id, enabled, highDefinition) {
+function fallbackSurface(color) {
+  if (!fallbackTextures.has(color)) {
+    const rgb = new THREE.Color(color).getRGB({}, THREE.SRGBColorSpace);
+    const pixel = Uint8Array.from([rgb.r, rgb.g, rgb.b, 1], channel => Math.round(channel * 255));
+    const texture = new THREE.DataTexture(pixel, 1, 1);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+    fallbackTextures.set(color, texture);
+  }
+  return fallbackTextures.get(color);
+}
+
+function requestSurfacePreviews() {
+  atlasRequest ??= new THREE.ImageLoader().loadAsync('./assets/planet-textures/preview-atlas.webp').then(image => {
+    const width = image.width / 3;
+    const height = image.height / 3;
+    return Object.fromEntries(textureNames.map((name, index) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(image, index % 3 * width, Math.floor(index / 3) * height, width, height, 0, 0, width, height);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return [name, texture];
+    }));
+  }).catch(() => {
+    atlasRequest = null;
+    return {};
+  });
+  return atlasRequest;
+}
+
+function usePlanetSurfaces(id, highDefinition) {
+  const { gl } = useThree();
+  const [previews, setPreviews] = useState({});
   const [loaded, setLoaded] = useState(null);
   useEffect(() => {
-    if (!enabled || !textureIds.has(id)) return;
-    const key = id + ':' + highDefinition;
     let active = true;
-    let task = surfaceTextures.get(key);
-    if (!task) {
-      task = new THREE.TextureLoader().loadAsync('./assets/planet-textures/' + id.toLowerCase() + '.webp').then(texture => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        if (highDefinition) return texture;
-        const canvas = document.createElement('canvas');
-        canvas.width = 768;
-        canvas.height = 384;
-        canvas.getContext('2d').drawImage(texture.image, 0, 0, 768, 384);
-        texture.dispose();
-        const compact = new THREE.CanvasTexture(canvas);
-        compact.colorSpace = THREE.SRGBColorSpace;
-        return compact;
-      }).catch(() => {
-        surfaceTextures.delete(key);
-        return null;
-      });
-      surfaceTextures.set(key, task);
-    }
-    task.then(texture => { if (active) setLoaded({ key, texture }); });
+    requestSurfacePreviews().then(textures => {
+      if (active) setPreviews(textures);
+    });
     return () => { active = false; };
-  }, [id, enabled, highDefinition]);
-  return enabled && loaded?.key === id + ':' + highDefinition ? loaded.texture : null;
+  }, []);
+  useEffect(() => {
+    if (!highDefinition || !textureIds.has(id)) return;
+    let active = true;
+    let cancelUpload;
+    const launch = setTimeout(() => {
+      let task = surfaceTextures.get(id);
+      if (!task) {
+        task = new THREE.TextureLoader().loadAsync('./assets/planet-textures/' + id.toLowerCase() + '.webp').then(texture => {
+          texture.colorSpace = THREE.SRGBColorSpace;
+          return texture;
+        }).catch(() => {
+          surfaceTextures.delete(id);
+          return null;
+        });
+        surfaceTextures.set(id, task);
+      }
+      task.then(texture => {
+        if (!active || !texture) return;
+        const apply = () => {
+          if (!active) return;
+          gl.initTexture(texture);
+          setLoaded({ id, texture });
+        };
+        if (typeof requestIdleCallback === 'function') {
+          const request = requestIdleCallback(apply, { timeout: 900 });
+          cancelUpload = () => cancelIdleCallback(request);
+        } else {
+          const request = setTimeout(apply, 0);
+          cancelUpload = () => clearTimeout(request);
+        }
+      });
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(launch);
+      cancelUpload?.();
+    };
+  }, [id, highDefinition, gl]);
+  return {
+    previews,
+    detail: highDefinition && loaded?.id === id ? loaded.texture : null,
+  };
 }
 
 function spaceVector([x, y, z], trueScale, moon = false) {
@@ -173,7 +240,7 @@ function ReferenceMeridian({ size }) {
 }
 
 function Bodies({ register, radius, select, hover, show, lighting, trueScale, sceneBodies, earthTexture, highDefinition, detailId }) {
-  const detailTexture = usePlanetSurface(detailId, Boolean(detailId), highDefinition);
+  const { previews, detail } = usePlanetSurfaces(detailId, highDefinition);
   const corona = useRef();
   useFrame(({ camera }) => {
     if (corona.current) corona.current.quaternion.copy(camera.quaternion);
@@ -183,7 +250,7 @@ function Bodies({ register, radius, select, hover, show, lighting, trueScale, sc
     const atmosphere = globeDetails[body.id]?.atmosphere;
     const size = radius(body);
     const detailed = detailId === body.id;
-    const texture = detailed ? detailTexture : null;
+    const texture = (detailed ? detail : null) ?? previews[body.id] ?? fallbackSurface(body.color);
     return <group key={body.id} ref={object => register(body.id, object)} visible={show(body)}>
       <group name="axialTiltGroup" quaternion={tilts[body.id]}>
       <group name="siderealSpin">
@@ -193,8 +260,8 @@ function Bodies({ register, radius, select, hover, show, lighting, trueScale, sc
         onPointerOut={() => hover(null)}
       >
         {body.id === 'Sun' || lighting === 'Flood'
-          ? <meshBasicMaterial map={texture} color={texture ? 'white' : body.color} />
-          : <meshStandardMaterial map={texture} color={texture ? 'white' : body.color} roughness={1} />}
+          ? <meshBasicMaterial map={texture} />
+          : <meshStandardMaterial map={texture} roughness={1} />}
       </mesh>
       {detailed && body.id === 'Earth' && earthTexture && <mesh raycast={() => null}>
         <sphereGeometry args={[size * 1.001, 48, 32]} />
@@ -286,7 +353,7 @@ function drawMeasurement(pair, relative, camera, size, line, ticks, badge) {
   }
 }
 
-function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, trailEpoch, telescope, magnification, missionNote, selectMission, spacecraftBadge, constellationLabels }) {
+function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, trailEpoch, telescope, magnification, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite }) {
   const { camera, gl, scene } = useThree();
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl]);
   const nodes = useRef({});
@@ -313,7 +380,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
   const radius = body => visualRadius(body, trueScale);
 
   useEffect(() => {
-    camera.position.copy(overview);
+    camera.position.copy(skyOverview);
     controls.enableDamping = true;
     controls.enablePan = false;
     controls.zoomSpeed = 0.85;
@@ -401,7 +468,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
         .sub(baseOrigin).sub(localOrigin);
       if (body.parent) relative[body.id].add(locals[body.id]);
     }
-    relativeRef.current = { relative, sun: relative.Sun };
+    relativeRef.current = { relative, sun: relative.Sun, date: date.current };
     controls.enablePan = !telescope && stateRef.current.cameraView === 'Nearby';
     const fov = telescope ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(48) / 2) / magnification)) : 48;
     if (camera.fov !== fov) {
@@ -416,13 +483,29 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
       controls.target.add(offset);
     }
     if (scaleChanged && !selected) {
-      camera.position.copy(overview);
+      camera.position.copy(stateRef.current.cameraView === 'Sky' ? skyOverview : overview);
       controls.target.set(0, 0, 0);
     }
     if (focused && selected && (selectionChanged || scaleChanged || !frame.previousFocus)) {
       const bodySize = radius(selectedBody);
       const direction = camera.position.clone().sub(controls.target).normalize();
-      frame.flight = { target: controls.target.clone(), from: camera.position.clone(), to: direction.multiplyScalar(bodySize * 7), time: 0 };
+      // Approach at a shallow elevation so the globe and its equator are readable.
+      direction.y = 0;
+      if (direction.lengthSq() < 1e-8) direction.set(0, 0, 1);
+      direction.normalize();
+      direction.y = 0.22;
+      frame.flight = { target: controls.target.clone(), from: camera.position.clone(),
+        to: direction.normalize().multiplyScalar(bodySize * 7), time: 0, arc: 0 };
+      if (selected !== 'Sun') {
+        const { from, to } = frame.flight;
+        const path = to.clone().sub(from);
+        const nearestAt = THREE.MathUtils.clamp(relative.Sun.clone().sub(from).dot(path) / Math.max(path.lengthSq(), 1e-12), 0, 1);
+        const clearance = radius(bodiesById.Sun) * 3.8;
+        const separation = path.multiplyScalar(nearestAt).add(from).distanceTo(relative.Sun);
+        if (separation < clearance && nearestAt > 0.02 && nearestAt < 0.98) {
+          frame.flight.arc = (clearance - separation) / Math.max(0.2, Math.sin(Math.PI * nearestAt));
+        }
+      }
     } else if (!focused) {
       frame.flight = null;
     }
@@ -432,6 +515,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
       const t = THREE.MathUtils.smootherstep(flight.time, 0, 1);
       controls.target.lerpVectors(flight.target, zero, t);
       camera.position.lerpVectors(flight.from, flight.to, t);
+      camera.position.y += Math.sin(Math.PI * t) * flight.arc;
       if (flight.time === 1) frame.flight = null;
     }
     frame.origin.copy(origin);
@@ -457,9 +541,18 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
         if (command.type === 'center') {
           camera.position.sub(controls.target);
           controls.target.set(0, 0, 0);
-        } else if (command.type === 'reset') {
-          camera.position.copy(overview);
+        } else if (command.type === 'reset' || command.type === 'sky') {
+          camera.position.copy(command.type === 'sky' ? skyOverview : overview);
           controls.target.set(0, 0, 0);
+        } else if (command.type === 'constellation') {
+          camera.position.copy(constellationAim(command.constellation)).multiplyScalar(-skyOverview.length());
+          controls.target.set(0, 0, 0);
+        } else if (command.type === 'spacecraft') {
+          const target = positionOnMission(command.mission, +date.current);
+          if (target) {
+            controls.target.copy(spaceVector(target, trueScale)).add(relative.Sun);
+            camera.position.copy(controls.target).addScaledVector(overview, 0.32);
+          }
         } else if (command.type !== 'center') {
           controls[command.type](1 / 1.22);
         }
@@ -482,15 +575,15 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     scene.getObjectByName('asteroids').visible = layers.Asteroids && ['All objects', 'Planets', 'Asteroids'].includes(category);
 
     const spin = inspection.current;
-    const inspectionBody = focused && orientations[selected] ? selected : null;
+    const inspectionBody = !activeSatellite && focused && orientations[selected] ? selected : null;
     if (spin.body !== inspectionBody) {
       spin.body = inspectionBody;
-      spin.angle = 0;
+      spin.angle = inspectionBody ? siderealAngle(inspectionBody, jd) : 0;
     }
     if (spinPreview && inspectionBody && !frame.flight &&
         camera.position.distanceTo(relative[inspectionBody]) < selectedRadius * 18) {
-      // Show one turn every 18 real seconds while inspecting, independently of simulation time.
-      spin.angle = (spin.angle + Math.min(delta, 0.05) * Math.PI * 2 / 18) % (Math.PI * 2);
+      // Inspection uses its own clock so accelerated orbital playback cannot speed up the close-up.
+      spin.angle = (spin.angle + Math.min(delta, 0.05) * Math.PI * 2 / inspectionTurnSeconds) % (Math.PI * 2);
     }
 
     drawMeasurement(pair, relative, camera, size, connector.current, ticks.current, badge.current);
@@ -502,14 +595,12 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
         node.position.copy(position);
         const orientation = orientations[body.id];
         if (orientation) {
-          const { hours, phase } = orientation;
-          const turns = ((jd - j2000) * 24 / hours) % 1;
-          // The inverted pole already changes the rotation direction in world space.
           const globe = node.children[0].children[0];
           const inspecting = spin.body === body.id;
-          globe.rotation.y = phase + Math.sign(hours) * turns * Math.PI * 2 + (inspecting ? spin.angle : 0);
+          globe.rotation.y = inspecting ? spin.angle : siderealAngle(body.id, jd);
+          if (body.id === 'Earth') relativeRef.current.globe = { spin: globe.quaternion, tilt: globe.parent.quaternion };
           const meridian = globe.getObjectByName('referenceMeridian');
-          if (meridian) meridian.visible = inspecting && (spinPreview || spin.angle !== 0);
+          if (meridian) meridian.visible = inspecting;
         }
       }
       const path = body.catalog ? catalogPath.current : paths.current[body.id];
@@ -540,7 +631,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
         label.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%)`;
       }
     }
-  });
+  }, -2);
 
   return <>
     <color attach="background" args={['#050711']} />
@@ -548,13 +639,15 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     <pointLight ref={light} intensity={3.5} decay={0} />
     <group ref={solarObjects}><Background trueScale={trueScale} /></group>
     {layers.Constellations && <Constellations labels={constellationLabels} />}
+    {layers['Constellation boundaries'] && <ConstellationBoundaries />}
     {layers.Trails && <OrbitTrails trueScale={trueScale} trailEpoch={trailEpoch}
       toSpace={spaceVector} toMoon={toMoonVector} relativeRef={relativeRef} visible={show} />}
     {layers.Spacecraft && <Spacecraft stateRef={stateRef} relativeRef={relativeRef}
       trueScale={trueScale} toSpace={spaceVector} icons={layers.Icons} trails={layers.Trails} activeMission={missionNote?.name}
-      selectMission={selectMission} badge={spacecraftBadge} />}
-    {layers['Earth Orbiters'] && <EarthOrbiters stateRef={stateRef} relativeRef={relativeRef}
-      trueScale={trueScale} earthRadius={radius(bodiesById.Earth)} orbits={layers.Orbits} />}
+      selectMission={selectMission} labels={spacecraftLabels} />}
+    {layers['Earth Orbiters'] && <EarthOrbiters relativeRef={relativeRef} elements={earthElements}
+      trueScale={trueScale} earthRadius={radius(bodiesById.Earth)} orbits={layers.Orbits} active={activeSatellite}
+      onSelect={selectSatellite} />}
     <line ref={connector} visible={false} frustumCulled={false} raycast={() => null} renderOrder={4}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[new Float32Array(6), 3]} />
@@ -633,14 +726,29 @@ function Viewer() {
   const [compare, setCompare] = useState(false);
   const [telescope, setTelescope] = useState(false);
   const [magnification, setMagnification] = useState(3);
-  const [cameraView, setCameraView] = useState('System');
+  const [cameraView, setCameraView] = useState('Sky');
   const [mapVisible, setMapVisible] = useState(true);
   const mapCanvas = useRef();
+  const timeBar = useRef();
+  useEffect(() => {
+    const bar = timeBar.current;
+    if (!bar) return;
+    const hud = bar.closest('.fly-hud-root');
+    const watch = new ResizeObserver(() => {
+      if (bar.offsetHeight) hud?.style.setProperty('--hud-time-height', bar.offsetHeight + 'px');
+    });
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, []);
   const [surface, setSurface] = useState('default');
   const [surfaceStatus, setSurfaceStatus] = useState('');
   const [highDefinition, setHighDefinition] = useState(true);
   const [missionNote, setMissionNote] = useState(null);
-  const spacecraftBadge = useRef();
+  const [skyNote, setSkyNote] = useState(null);
+  const spacecraftLabels = useRef({});
+  const [activeSatellite, setActiveSatellite] = useState(null);
+  const [earthElements, setEarthElements] = useState({});
+  const [orbitLoading, setOrbitLoading] = useState(false);
   const constellationLabels = useRef({});
   const earthTexture = useEarthImagery(surface, highDefinition, setSurfaceStatus);
   useEffect(() => {
@@ -655,6 +763,34 @@ function Viewer() {
     return () => { watch.disconnect(); document.removeEventListener('visibilitychange', update); };
   }, []);
   const [layers, setLayers] = useState(layersDefault);
+  const wantsEarthOrbits = mapVisible && selectedBodyId === 'Earth' && layers['Earth Orbiters'];
+  useEffect(() => {
+    if (!wantsEarthOrbits) return;
+    const controller = new AbortController();
+    let active = true;
+    async function refresh() {
+      setOrbitLoading(true);
+      // A small pool prevents a close-up from starting nine upstream requests at once.
+      const queue = [...earthSatellites];
+      await Promise.all(Array.from({ length: 3 }, async () => {
+        while (queue.length && active) {
+          const { id } = queue.shift();
+          try {
+            const data = await loadEarthSatellite(id, controller.signal);
+            if (data && active) {
+              setEarthElements(previous => ({ ...previous, [id]: data }));
+            }
+          } catch {
+            // Feed failures leave the available satellites intact.
+          }
+        }
+      }));
+      if (active) setOrbitLoading(false);
+    }
+    void refresh();
+    const timer = setInterval(refresh, 30 * 60000);
+    return () => { active = false; clearInterval(timer); controller.abort(); };
+  }, [wantsEarthOrbits]);
   const [measuring, setMeasuring] = useState(false);
   const [pair, setPair] = useState(['', '']);
   const [unit, setUnit] = useState('AU');
@@ -848,12 +984,19 @@ function Viewer() {
   }
 
   function cameraCommand(type) {
-    if (type === 'reset') { choose(''); setTelescope(false); }
+    if (type === 'reset' || type === 'sky') {
+      choose('');
+      if (type === 'sky') setCameraView('Sky');
+      setTelescope(false);
+    }
     stateRef.current.cameraCommand = { type };
   }
 
   function choose(id, tourStep = false) {
     pendingFocus.current = null;
+    setMissionNote(null);
+    setSkyNote(null);
+    setActiveSatellite(null);
     if (!tourStep) setTour(false);
     setSelected(id || null);
     setFocused(Boolean(id));
@@ -876,8 +1019,8 @@ function Viewer() {
   }
 
   function switchCamera(view) {
-    if (view === 'System') {
-      cameraCommand('reset');
+    if (view === 'System' || view === 'Sky') {
+      cameraCommand(view === 'Sky' ? 'sky' : 'reset');
       return;
     }
     if (!selectedBodyId) choose('Earth');
@@ -901,7 +1044,25 @@ function Viewer() {
     setLayers(previous => ({ ...previous, Spacecraft: true, Icons: true }));
     setCategory('All objects');
     cameraCommand('reset');
+    stateRef.current.cameraCommand = { type: 'spacecraft', mission };
     setMissionNote(mission);
+    setInstrument('Info');
+  }
+
+  function showSatellite(satellite) {
+    if (selectedBodyId !== 'Earth') choose('Earth');
+    setMissionNote(null);
+    setSkyNote(null);
+    setActiveSatellite(satellite);
+    setLayers(previous => ({ ...previous, 'Earth Orbiters': true }));
+    setInstrument('Info');
+  }
+
+  function showConstellation(constellation) {
+    cameraCommand('sky');
+    stateRef.current.cameraCommand = { type: 'constellation', constellation };
+    setLayers(previous => ({ ...previous, Constellations: true, Labels: true }));
+    setSkyNote(constellation);
     setInstrument('Info');
   }
 
@@ -950,14 +1111,15 @@ function Viewer() {
   return <div className="fly-hud-root" data-ui-hidden={!interfaceVisible}>
     <div id="orbit-map" className="fly-canvas" ref={mapCanvas}>
     <ViewerBoundary>
-      <Canvas frameloop={mapVisible && instrument !== 'Explore' ? "always" : "never"} dpr={highDefinition && selectedBodyId ? [1, 1.75] : 1} gl={{ antialias: true, logarithmicDepthBuffer: true }}
-        camera={{ fov: 48, near: 0.05, far: 300, position: overview.toArray() }}
+      <Canvas frameloop={mapVisible && instrument !== 'Explore' ? "always" : "never"} dpr={highDefinition ? [1, 1.4] : 1} gl={{ antialias: true, logarithmicDepthBuffer: true }}
+        camera={{ fov: 48, near: 0.05, far: 300, position: skyOverview.toArray() }}
         fallback={<p className="fly-message">WebGL is unavailable. Browse the <a href="#catalog">Solar System atlas</a>.</p>}>
         <Scene stateRef={stateRef} trueScale={trueScale} selected={selectedBodyId} hovered={hovered}
           select={pick} hover={setHovered} layers={layers} lighting={lighting} labels={labels} orbitDate={orbitDate}
           pair={measurement ? pair : []} badge={badge} category={category} zoomReadout={zoomReadout} extra={extra} telescope={telescope} magnification={magnification}
           earthTexture={earthTexture} highDefinition={highDefinition} trailEpoch={trailDate(simDate)}
-          missionNote={missionNote} selectMission={showMission} spacecraftBadge={spacecraftBadge} constellationLabels={constellationLabels} />
+          missionNote={missionNote} selectMission={showMission} spacecraftLabels={spacecraftLabels} constellationLabels={constellationLabels}
+          earthElements={earthElements} activeSatellite={activeSatellite} selectSatellite={showSatellite} />
       </Canvas>
     </ViewerBoundary>
     </div>
@@ -968,7 +1130,10 @@ function Viewer() {
         data-selected={body.id === selectedBodyId} aria-label={body.id} onClick={() => pick(body.id)}
         onPointerEnter={() => setHovered(body.id)} onPointerLeave={() => setHovered(null)}>{body.id}</button>)}
     </div>
-    {missionNote && layers.Spacecraft && <div className="fly-measure-badge fly-spacecraft-badge" ref={spacecraftBadge} hidden>{missionNote.name}</div>}
+    {layers.Spacecraft && layers.Labels && layers.Icons && !telescope &&
+      <div className="fly-labels fly-spacecraft-labels">{missions.map(mission => <button key={mission.name}
+        type="button" className="fly-label" hidden onClick={() => showMission(mission)}
+        ref={node => { spacecraftLabels.current[mission.name] = node; }}>{mission.name}</button>)}</div>}
     {measurement && <div className="fly-measure-badge" ref={badge} hidden aria-hidden="true">
       <strong>{distanceText}</strong><span> · {travelText} light time</span>
     </div>}
@@ -987,7 +1152,7 @@ function Viewer() {
         aria-expanded={['Toolbox', 'View Options'].includes(instrument)} onClick={() => toggleInstrument('Toolbox')}>☷</button>
     </nav>
     {instrument === 'Explore' && <ExploreCatalog choose={id => { choose(id); setInstrument(null); }}
-      showMission={showMission} close={() => setInstrument(null)} />}
+      showMission={showMission} showSatellite={showSatellite} showConstellation={showConstellation} close={() => setInstrument(null)} />}
     {instrument && instrument !== 'Explore' && <aside className="fly-instruments fly-controls" aria-label={instrument}>
       <header>
         <h2>{instrument}</h2><button type="button" aria-label="Close tool panel" onClick={() => setInstrument(null)}>×</button>
@@ -1001,7 +1166,7 @@ function Viewer() {
         {Object.entries(layers).map(([name, enabled]) => <label key={name}>
           <input type="checkbox" checked={enabled} onChange={event => toggleLayer(name, event.target.checked)} /> {name}
         </label>)}
-        {(layers.Spacecraft || layers['Earth Orbiters']) && <p>Historical transfers and Earth orbiter examples are illustrative. Selected spacecraft use sampled JPL Horizons positions.</p>}
+        {(layers.Spacecraft || layers['Earth Orbiters']) && <p>Earth satellites use recent orbital elements. Selected spacecraft use JPL Horizons trajectories. Historical transfers are marked as illustrations.</p>}
       </>}
       {instrument === 'Lighting' && <fieldset>
         <legend>Illumination</legend>
@@ -1021,7 +1186,7 @@ function Viewer() {
       </>}
       {instrument === 'View Options' && <>
         <fieldset><legend>Camera View</legend><div className="fly-tool-actions">
-          {['Nearby', 'System', 'Follow'].map(view => <button type="button" key={view} aria-pressed={cameraView === view}
+          {['Sky', 'Nearby', 'System', 'Follow'].map(view => <button type="button" key={view} aria-pressed={cameraView === view}
             onClick={() => switchCamera(view)}>{view}</button>)}
         </div></fieldset>
         <SurfaceSettings surface={surface} setSurface={value => { setSurface(value); if (value === 'daily') choose('Earth'); }}
@@ -1030,13 +1195,17 @@ function Viewer() {
           {['Earth Orbiters', 'Major Moons'].map(name => <label key={name}>
             <input type="checkbox" checked={layers[name]} onChange={event => toggleLayer(name, event.target.checked)} /> {name}
           </label>)}
-          {layers['Earth Orbiters'] && <p>Illustrative orbits appear near Earth. <a href="satellites.html">Live satellite tracking ↗</a></p>}
+          {layers['Earth Orbiters'] && <p>Tracked orbits appear near Earth when recent elements are available. <a href="satellites.html">Live satellite tracking ↗</a></p>}
         </fieldset>
       </>}
-      {instrument === 'Info' && (selected ? <p>{selected.id} is focused. Its live distances and controls appear below.</p>
-        : missionNote ? <p>{missionNote.name} · {missionNote.samples ? 'JPL Horizons samples' : 'schematic historical transfer'}.
-          {' '}<a href={missionNote.href}>Mission details ↗</a></p>
-          : <p>Select a world to see its distances and profile. Drag to orbit the camera and scroll to zoom.</p>)}
+      {instrument === 'Info' && (activeSatellite
+        ? <SatelliteDetails satellite={activeSatellite} elements={earthElements[activeSatellite.id]} date={simDate} loading={orbitLoading} />
+        : skyNote ? <ConstellationDetails constellation={skyNote} />
+        : missionNote ? <SpacecraftDetails mission={missionNote} date={simDate}
+          earth={distancesAt(simDate).Earth} />
+          : selected ? <p>{selected.id} is focused. Its distances and profile appear in the body panel.</p>
+            : <p>Select a world to see its distances and profile. Drag to orbit the camera and scroll to zoom.</p>)}
+
     </aside>}
     <div className="fly-tools" onToggle={event => {
       if (event.target.tagName === 'DETAILS' && event.target.open && event.target.parentElement === event.currentTarget) {
@@ -1045,15 +1214,18 @@ function Viewer() {
         }
       }
     }}>
-      <div className="fly-controls fly:rounded-xl">
+      <section className="fly-controls fly-location" aria-label="Solar System navigation">
+        <h2>Solar System</h2>
+        <div className="fly-location-controls">
         <label htmlFor="fly-target">Locate</label>
         <select id="fly-target" value={selectedBodyId ?? ''} onChange={event => choose(event.target.value)}>
           <option value="">Solar System</option>
           {sceneBodies.filter(body => body.id === 'Sun' || layers[body.layer]).map(body => <option key={body.id}>{body.id}</option>)}
         </select>
         <button type="button" aria-pressed={trueScale} onClick={() => setTrueScale(!trueScale)}>True Scale</button>
-      </div>
-      <button className="fly-controls" type="button" aria-pressed={measuring}
+        </div>
+      </section>
+      <button className="fly-controls fly-distance-toggle" type="button" aria-pressed={measuring}
         onClick={() => setMeasuring(!measuring)}>Measure Distance</button>
       {measuring && <section className="fly-controls fly-measure" aria-label="Distance measurement">
         <div className="fly-measure-fields">
@@ -1106,11 +1278,21 @@ function Viewer() {
         <p>Drag or use arrow keys to rotate. Scroll, pinch, press +/−, or use W/S to zoom.</p>
       </details>
     </div>
-    {selected && <aside className="fly-details fly-controls" aria-label={selected.id + ' details'}>
-      <div className="fly:flex fly:items-center fly:justify-between">
-        <h3>{selected.id}</h3>
+    {selected && <aside className="fly-details fly-controls" aria-label={selected.id + ' details'}
+      style={{ '--body-accent': selected.color }}>
+      <div className="fly-body-heading">
+        <h3><span aria-hidden="true" />{selected.id}</h3>
         <button type="button" onClick={() => choose('')} aria-label="Close body details">×</button>
       </div>
+      {selected.id === 'Earth' && layers['Earth Orbiters'] && <label>Earth satellite <select
+        value={activeSatellite?.id ?? ''} onChange={event => {
+          const satellite = earthSatellites.find(item => item.id === Number(event.target.value));
+          if (satellite) showSatellite(satellite);
+          else setActiveSatellite(null);
+        }}>
+        <option value="">Choose a satellite</option>
+        {earthSatellites.map(satellite => <option key={satellite.id} value={satellite.id}>{satellite.name}</option>)}
+      </select></label>}
       {selected.catalog && !catalogCurrent && <p>Showing the last available position.</p>}
       <dl>
         <dt>Distance from Sun</dt><dd>{formatAu(Math.hypot(...vector[selected.id]))} AU</dd>
@@ -1122,29 +1304,33 @@ function Viewer() {
         <dt>Orbital period</dt><dd>{selected.period ? selected.period.toLocaleString('en') + ' days' : '—'}</dd>
         <dt>Mean radius</dt><dd>{selected.radius.toLocaleString('en')} km</dd>
       </dl>
+      <div className="fly-body-actions">
       {selected.catalog && selected.parent !== 'Pluto' && <><button type="button" data-moon-planet={selected.request.parent}
         data-moon-index={selected.request.moonIndex}>Full profile ↗</button>{' '}</>}
       {(!selected.catalog || selected.parent === 'Pluto') && atlasIds.has(selected.id.toLowerCase()) && <><button type="button" data-object={selected.id.toLowerCase()}>Full profile ↗</button>{' '}</>}
       <button type="button" onClick={() => { setFocused(!focused); setCameraView(focused ? 'Free' : 'Nearby'); }}>{focused ? 'Free Camera' : 'Focus'}</button>
-      {focused && orientations[selected.id] && <>{' '}
+      {focused && orientations[selected.id] && !activeSatellite && <>{' '}
         <button type="button" onClick={() => setSpinPreview(!spinPreview)}>
           {spinPreview ? 'Pause planet spin' : 'Play planet spin'}
         </button>
       </>}
       {' '}<button type="button" onClick={() => { setEndpoint(0, selected.id); setMeasuring(true); }}>Measure from here</button>
+      </div>
     </aside>}
-    <div className="fly-time fly-controls fly:rounded-xl" role="group" aria-label="Simulation time">
-      <time dateTime={simDate.toISOString()}>{utc.format(simDate)} UTC</time>
+    <div className="fly-time fly-controls fly:rounded-xl" role="group" aria-label="Simulation time" ref={timeBar}>
+      <div className="fly-time-header">
+        <time dateTime={simDate.toISOString()}>{utc.format(simDate)} UTC</time>
+        <button className="fly-live" type="button" aria-pressed={live} onClick={goLive}>LIVE</button>
+      </div>
       <div className="fly-time-buttons">
         <button type="button" onClick={() => step(-1)} aria-label="Step backward one day">−1 day</button>
-        <button type="button" onClick={() => {
+        <button className="fly-play" type="button" onClick={() => {
           if (playing) setLive(false);
           else if (mode === 'timeline' && timeline && +date.current >= timeline.end) seek(timeline.start);
           setPlaying(!playing);
         }}>{playing ? 'Pause' : 'Play'}</button>
         <button type="button" onClick={() => step(1)} aria-label="Step forward one day">+1 day</button>
         <button type="button" aria-pressed={rate === 0} onClick={() => setRateControl(0)}>Real Rate</button>
-        <button type="button" aria-pressed={live} onClick={goLive}>LIVE</button>
       </div>
       <label className="fly-rate">Rate
         <input type="range" min="-7" max="7" step="1" value={rate}

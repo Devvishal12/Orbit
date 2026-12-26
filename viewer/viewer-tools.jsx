@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { bodies } from './ephemeris.mjs';
+import { au, bodies } from './ephemeris.mjs';
 import { objectName } from './map-controls.jsx';
-import { missions } from './scene-overlays.jsx';
+import { earthSatellites, satellitePosition } from './earth-satellites.mjs';
+import { constellations, constellationInfo, missions, positionOnMission } from './scene-overlays.jsx';
 
 export const lightingModes = [
   ['Natural', 'Natural Lighting', 'Sunlight with a little ambient fill.'],
@@ -52,9 +53,11 @@ const exploreGroups = [
   ['Dwarf Planets & Asteroids', bodies.filter(body => ['Dwarf Planets','Asteroids'].includes(body.layer))],
   ['Comets', bodies.filter(body => body.layer === 'Comets')],
   ['Spacecraft', missions],
+  ['Earth Satellites', earthSatellites],
+  ['Constellations', constellations.map(constellation => ({ ...constellation, skyFigure: true }))],
 ];
 
-export function ExploreCatalog({ choose, showMission, close }) {
+export function ExploreCatalog({ choose, showMission, showSatellite, showConstellation, close }) {
   const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
   return <section className="fly-explore fly-controls" aria-label="Explore catalog">
@@ -65,11 +68,15 @@ export function ExploreCatalog({ choose, showMission, close }) {
     <label>Search Explore <input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
     <div className="fly-explore-grid">
       {exploreGroups.map(([heading, entries]) => {
-        const matches = entries.filter(entry => (entry.id ? objectName(entry.id) : entry.name ?? entry[0]).toLowerCase().includes(term));
+        const matches = entries.filter(entry => ((entry.earthSatellite || entry.skyFigure) ? entry.name : entry.id ? objectName(entry.id) : entry.name ?? entry[0]).toLowerCase().includes(term));
         return <section key={heading}>
           <h3>{heading}</h3>
           {matches.length === 0 && <p>No matches</p>}
-          {matches.map(entry => entry.id
+          {matches.map(entry => entry.skyFigure
+            ? <button type="button" key={entry.id} onClick={() => showConstellation(entry)}>{entry.name}</button>
+            : entry.earthSatellite
+            ? <button type="button" key={entry.id} onClick={() => showSatellite(entry)}>{entry.name}</button>
+            : entry.id
             ? <button type="button" key={entry.id} onClick={() => choose(entry.id)}><span className="fly-result-icon" style={{ '--body-color': entry.color }} aria-hidden="true" />
                 {objectName(entry.id)}</button>
             : entry.waypoints
@@ -77,6 +84,7 @@ export function ExploreCatalog({ choose, showMission, close }) {
               : <a key={entry[1]} href={entry[1]}>{entry[0]} ↗</a>)}
           {heading === 'Planets & Moons' && <a href="solar-system.html#moon-directory">Moon directory ↗</a>}
           {heading === 'Spacecraft' && <a href="missions.html">All mission records ↗</a>}
+          {heading === 'Earth Satellites' && <a href="satellites.html">Ground tracks and passes ↗</a>}
         </section>;
       })}
     </div>
@@ -95,4 +103,69 @@ export function SurfaceSettings({ surface, setSurface, surfaceStatus, highDefini
     </fieldset>
     <label><input type="checkbox" checked={highDefinition} onChange={event => setHighDefinition(event.target.checked)} /> High Definition</label>
   </>;
+}
+
+const number = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
+const read = value => number.format(value);
+const utcDate = value => new Date(value).toISOString().slice(0, 10);
+const side = (radians, positive, negative) => read(Math.abs(radians) * 180 / Math.PI) + '° ' + (radians < 0 ? negative : positive);
+
+export function SatelliteDetails({ satellite, elements, date, loading }) {
+  const state = satellitePosition(elements, date, false);
+  return <section className="fly-tracking-details" aria-label={satellite.name + ' tracking'}>
+    <h3>{satellite.name}</h3>
+    <p>{satellite.description} · NORAD {satellite.id}</p>
+    {state ? <dl>
+      <dt>Altitude</dt><dd>{read(state.height)} km</dd>
+      <dt>Speed</dt><dd>{read(state.speed)} km/s</dd>
+      <dt>Orbital period</dt><dd>{read(elements.period)} min</dd>
+      <dt>Sub-satellite latitude</dt><dd>{side(state.latitude, 'N', 'S')}</dd>
+      <dt>Sub-satellite longitude</dt><dd>{side(state.longitude, 'E', 'W')}</dd>
+    </dl> : <p role="status">{loading ? 'Fetching orbital elements…' : elements
+      ? 'This date is outside the supported window of the recent orbital elements.'
+      : 'Recent orbital elements are unavailable from the tracking service.'}</p>}
+    {elements && <p>{elements.source} · TLE epoch {new Date(elements.epoch).toISOString().slice(0, 16).replace('T', ' ')} UTC · SGP4 prediction</p>}
+    <a href={`satellites.html?sat=${satellite.id}`}>Earth ground track and passes ↗</a>
+  </section>;
+}
+
+export function SpacecraftDetails({ mission, date, earth }) {
+  const position = positionOnMission(mission, +date);
+  const distance = position && Math.hypot(...position.map((value, index) => value - earth[index]));
+  const first = mission.waypoints[0].time;
+  const last = mission.waypoints.at(-1).time;
+  const before = Math.max(first, +date - 60000);
+  const after = Math.min(last, +date + 60000);
+  const a = position && positionOnMission(mission, before);
+  const b = position && positionOnMission(mission, after);
+  const speed = a && b && after > before ? Math.hypot(...b.map((value, index) => value - a[index])) * au * 1000 / (after - before) : null;
+  return <section className="fly-tracking-details" aria-label={mission.name + ' tracking'}>
+    <h3>{mission.name}</h3>
+    <p>{mission.samples ? 'JPL Horizons trajectory prediction' : 'Historical transfer illustration'}</p>
+    {mission.name.startsWith('Pioneer') && <p>Projected trajectory after the mission ended.</p>}
+    {mission.samples && position ? <dl>
+      <dt>Distance from Sun</dt><dd>{read(Math.hypot(...position))} AU</dd>
+      <dt>Distance from Earth</dt><dd>{read(distance)} AU</dd>
+      {speed !== null && <><dt>Heliocentric speed</dt><dd>{read(speed)} km/s</dd></>}
+      <dt>One-way light time</dt><dd>{read(distance * au / 299792.458 / 60)} min</dd>
+    </dl> : mission.samples && <p>Position unavailable for this date.</p>}
+    <p>Trajectory coverage {utcDate(first)} – {utcDate(last)} UTC</p>
+    <a href={mission.href}>Mission details ↗</a>
+  </section>;
+}
+
+export function ConstellationDetails({ constellation }) {
+  const info = constellationInfo(constellation);
+  const [ra, dec] = constellation.label;
+  return <section className="fly-tracking-details" aria-label={constellation.name + ' sky details'}>
+    <h3>{constellation.name}</h3>
+    <dl>
+      <dt>Figure span</dt><dd>{read(info.angularSpan)}°</dd>
+      <dt>Connected stars</dt><dd>{info.directions}</dd>
+      <dt>Sky label (J2000)</dt><dd>{read((ra + 360) % 360 / 15)} h · {side(dec * Math.PI / 180, 'N', 'S')}</dd>
+    </dl>
+    {info.stars.length > 0 && <p>Familiar stars include {info.stars.join(', ')}.</p>}
+    <p>The figure follows the catalogued star directions. Enable Constellation boundaries to see the region.</p>
+    <a href="https://spaceplace.nasa.gov/constellations/en/">About constellations · NASA ↗</a>
+  </section>;
 }

@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import urlopen
 
 from atomic_time import utc_sample
+from earth_orbits import orbit_elements, satellite_ids
 from redis_cache import shared_cache
 
 ROOT = Path(__file__).resolve().parent
@@ -108,6 +109,12 @@ class OrbitHandler(SimpleHTTPRequestHandler):
             return None
         return super().send_head()
 
+    def send_response(self, code, message=None):
+        super().send_response(code, message)
+        path = urlsplit(self.path).path
+        if code in (200, 304) and path.startswith("/assets/planet-textures/") and path.endswith(".webp"):
+            self.send_header("Cache-Control", "public, max-age=86400")
+
     def do_GET(self):
         request = urlsplit(self.path)
         if request.path == "/api/atomic-time":
@@ -115,6 +122,15 @@ class OrbitHandler(SimpleHTTPRequestHandler):
             if sample is None:
                 return self.send_json(503, {"status": "unavailable"})
             return self.send_json(200, sample, cache_control="no-store")
+
+        if request.path == "/api/orbit-elements":
+            satellite_id = parse_qs(request.query).get("id", [""])[0]
+            if satellite_id not in satellite_ids:
+                return self.send_json(400, {"status": "invalid"}, cache_control="no-store")
+            elements = orbit_elements(satellite_id)
+            if elements is None:
+                return self.send_json(503, {"status": "unavailable"}, cache_control="no-store")
+            return self.send_json(200, elements, cache_control="public, max-age=600")
 
         timeline = request.path == "/api/moon-timeline"
         if request.path != "/api/moon-state" and not timeline:

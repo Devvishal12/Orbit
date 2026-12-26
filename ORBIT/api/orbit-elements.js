@@ -1,7 +1,8 @@
+const satelliteIds = new Set(require('../earth-satellite-catalog.json').map(([id]) => String(id)));
 // Cache each public orbit separately; no observer coordinates leave the browser.
 module.exports=async(req,res)=>{
  const id=String(req.query.id);
- if(!['25544','48274','20580','39084','40697','43013'].includes(id))return res.status(400).json({});
+ if(!satelliteIds.has(id))return res.status(400).json({});
  for(const source of ['CelesTrak','TLE API']){
    try{
      const primary=source==='CelesTrak';

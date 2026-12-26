@@ -29,7 +29,7 @@ python3 serve.py --host 127.0.0.1 --port 3000
 
 If the port is busy, replace `3000` with a free port in both the command and the browser URL. Press **Ctrl+C** in the terminal to stop the server. If the Windows Python launcher is unavailable, use `python` in place of `py -3`.
 
-The project uses HTML, CSS, JavaScript and Python’s standard library. To use the complete app, start `serve.py`, which serves both the pages and the moon-data API. The planet textures and other site assets are bundled. JPL Horizons moon queries require an internet connection, and some moons have limited date coverage. Dates entered in the orbit map use UTC. The optional Redis cache uses the server-side `REDIS_URL` environment variable. See the [repository setup](../README.md#optional-redis-cache).
+The project uses HTML, CSS, JavaScript and Python’s standard library. To use the complete app, start `serve.py`, which serves both the pages and the moon-data API. The planet textures and other site assets are bundled. JPL Horizons moon queries require an internet connection, and some moons have limited date coverage. Dates entered in the orbit map use UTC. Earth satellite tracks use CelesTrak or TLE API elements with satellite.js, with a dated fallback when the network feed is unavailable. The optional Redis cache uses the server-side `REDIS_URL` environment variable. See the [repository setup](../README.md#optional-redis-cache).
 
 The Space Lab clock displays UTC and IST. It estimates UTC from NIST time.gov over HTTPS and uses device time if the reference is unavailable.
 

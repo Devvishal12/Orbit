@@ -1,15 +1,10 @@
 const $=id=>document.getElementById(id);
-const fleet=[
- [25544,'ISS','International Space Station · microgravity research'],
- [48274,'Tiangong','Tianhe core module · China’s space station'],
- [20580,'Hubble','Space telescope · visible, ultraviolet and infrared astronomy'],
- [39084,'Landsat 8','Earth imaging · land cover and surface temperature'],
- [40697,'Sentinel-2A','Multispectral imaging · vegetation and coasts'],
- [43013,'NOAA-20','Polar weather observations · clouds and atmospheric profiles']
-];
+const fleet=await fetch('./earth-satellite-catalog.json').then(response=>response.json());
 const cities=[['Muzaffarpur',26.12,85.39],['Delhi',28.61,77.21],['Patna',25.59,85.14],['Mumbai',19.08,72.88],['Bengaluru',12.97,77.59],['Kolkata',22.57,88.36],['Chennai',13.08,80.27],['Custom coordinates']];
 const pick=$('satPick'),city=$('citySat'),offset=$('previewSat'),status=$('satStatus');
 fleet.forEach(([id,name])=>pick.add(new Option(name+' · '+id,id)));
+const requested=new URLSearchParams(location.search).get('sat');
+if(fleet.some(([id])=>String(id)===requested))pick.value=requested;
 cities.forEach(([name],i)=>city.add(new Option(name,i)));
 const labels=[...document.querySelectorAll('#readouts strong')];
 const format=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});

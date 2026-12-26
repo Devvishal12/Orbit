@@ -436,3 +436,80 @@
     bottom: calc(var(--hud-gutter) + var(--hud-time-height, 112px) + 8px);
   }
 }
+
+#solar-flight-viewer .fly-scale-nav {
+  position: absolute;
+  top: var(--hud-gutter);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  z-index: 3;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-surface);
+  box-shadow: 0 8px 20px #02040a64;
+  white-space: nowrap;
+}
+#solar-flight-viewer .fly-scale-nav button { color: var(--hud-muted); background: transparent; border-color: transparent }
+#solar-flight-viewer .fly-scale-nav button[aria-current] { color: #e1f2ff; background: #29486b; border-color: #82b8e487 }
+#solar-flight-viewer .fly-outlook-card {
+  position: absolute;
+  right: var(--hud-gutter);
+  bottom: var(--hud-gutter);
+  width: min(324px, calc(100% - 2 * var(--hud-gutter)));
+  z-index: 3;
+}
+.fly-outlook-card h2 { margin: 0 0 12px; font: 600 clamp(23px, 3vw, 32px) var(--display, system-ui); letter-spacing: -0.03em; line-height: 1.12 }
+.fly-outlook-kicker { margin: 0 0 4px; color: var(--hud-accent); font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em }
+.fly-outlook-card dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; margin: 0; padding: 9px 0; border-block: 1px solid var(--hud-border) }
+.fly-outlook-card dt, .fly-outlook-card p:not(.fly-outlook-kicker) { color: var(--hud-muted) }
+.fly-outlook-card dd { margin: 0; text-align: right }
+.fly-outlook-card a { color: var(--hud-accent) }
+.fly-outlook-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
+.fly-cosmic-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden }
+.fly-cosmic-labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 0 2px 13px;
+  color: #ddeaff;
+  text-shadow: 0 1px 5px black;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fly-cosmic-labels span::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1px solid #c2dbfd;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.fly-cosmic-labels span:last-child { color: #ffd599 }
+.fly-cosmic-labels span:last-child::before { border-color: #ffd599 }
+#solar-flight-viewer .fly-hud-root[data-outlook]:not([data-outlook="system"]) >
+  :is(.fly-labels, .fly-constellation-labels, .fly-measure-badge, .fly-reticle, .fly-tools, .fly-details, .fly-time),
+#solar-flight-viewer .fly-hud-root[data-outlook]:not([data-outlook="system"]) .fly-rail [data-local-only],
+#solar-flight-viewer .fly-hud-root[data-ui-hidden="true"] > :is(.fly-scale-nav, .fly-outlook-card, .fly-cosmic-labels) { display: none }
+@media (max-width: 850px) {
+  #solar-flight-viewer .fly-scale-nav { top: auto; bottom: calc(var(--hud-gutter) + var(--hud-time-height, 112px) + 6px) }
+  #solar-flight-viewer .fly-hud-root:not([data-outlook="system"]) .fly-scale-nav {
+    top: var(--hud-gutter);
+    bottom: auto;
+    left: var(--hud-gutter);
+    transform: none;
+  }
+  #solar-flight-viewer .fly-hud-root[data-outlook="system"] .fly-details {
+    bottom: calc(var(--hud-gutter) + var(--hud-time-height, 112px) + 48px);
+  }
+}
+@media (max-width: 450px) {
+  #solar-flight-viewer .fly-scale-nav button { padding: 5px 7px; font-size: 12px }
+  #solar-flight-viewer .fly-outlook-card { padding: 9px 11px; width: min(295px, calc(100% - 2 * var(--hud-gutter))); }
+}

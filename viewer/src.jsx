@@ -1,3 +1,4 @@
+import { CosmicLabels, CosmicScene, OutlookCard, outlookSteps } from './cosmic-outlook.jsx';
 import { constellationAim, ConstellationBoundaries, ConstellationLabels, Constellations, missions, OrbitTrails, positionOnMission, Spacecraft, trailDate } from './scene-overlays.jsx';
 import { EarthOrbiters } from './earth-orbiters.jsx';
 import { earthSatellites, loadEarthSatellite } from './earth-satellites.mjs';
@@ -377,14 +378,17 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
   const show = body => body.id === selected || body.id === 'Sun' || (layers[body.layer] &&
     (category === 'All objects' || (body.parent ? category === 'Moons' : body.layer.toLowerCase() === category.toLowerCase())));
   const lastCameraCommand = useRef(null);
+  const enteredOutlook = useRef(false);
   const radius = body => visualRadius(body, trueScale);
 
   useEffect(() => {
     camera.position.copy(skyOverview);
+    camera.far = 300;
+    camera.updateProjectionMatrix();
     controls.enableDamping = true;
     controls.enablePan = false;
     controls.zoomSpeed = 0.85;
-    controls.maxDistance = 110;
+    controls.maxDistance = 140;
     controls.update();
     const element = gl.domElement;
     element.tabIndex = 0;
@@ -559,6 +563,10 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
       }
     }
     controls.update();
+    if (!enteredOutlook.current && camera.position.distanceTo(controls.target) >= controls.maxDistance * 0.999) {
+      enteredOutlook.current = true;
+      stateRef.current.enterOutlook?.('oort');
+    }
     if (zoomReadout.current) {
       const reference = focused && selected ? selectedRadius * 7 : overview.length();
       const percent = Math.round(reference / camera.position.distanceTo(controls.target) * 100) + '%';
@@ -699,6 +707,10 @@ const initialMode = ['timeline', 'date', 'demo'].includes(deepMode) ? deepMode :
 const defaultRange = date => ({ start: +date, end: clampDate(+date + day * 365) });
 
 function Viewer() {
+  const [outlookScale, setOutlookScale] = useState('system');
+  const cosmicLabels = useRef({});
+  const cosmicCommand = useRef(null);
+  const localView = outlookScale === 'system';
   const [simDate, setSimDate] = useState(() => new Date());
   const [playing, setPlaying] = useState(!initialMode || initialMode === 'demo');
   const [rate, setRate] = useState(initialMode === 'demo' ? 4 : 0);
@@ -798,6 +810,7 @@ function Viewer() {
   const date = useRef(simDate);
   const stateRef = useRef({ date, focused, seekRevision: 0 });
   stateRef.current.focused = focused;
+  stateRef.current.enterOutlook = switchOutlook;
   stateRef.current.cameraView = cameraView;
   stateRef.current.spinPreview = spinPreview;
   const labels = useRef({});
@@ -809,10 +822,11 @@ function Viewer() {
       if (!interfaceVisible) setInterfaceVisible(true);
       else if (instrument) setInstrument(null);
       else if (telescope) setTelescope(false);
+      else if (!localView) switchOutlook('system');
     }
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
-  }, [interfaceVisible, instrument, telescope]);
+  }, [interfaceVisible, instrument, telescope, localView]);
   const moonRange = mode === 'timeline' ? timeline : null;
   const moonInterval = requestedMoon && !moonRange ? catalogWindow(simDate) : null;
   useEffect(() => {
@@ -983,7 +997,21 @@ function Viewer() {
     choose('');
   }
 
+  function switchOutlook(target) {
+    cosmicCommand.current = null;
+    stateRef.current.cameraCommand = null;
+    setOutlookScale(target);
+    setInstrument(null);
+    setTelescope(false);
+    choose('');
+    setCameraView('Sky');
+  }
+
   function cameraCommand(type) {
+    if (!localView && (type === 'dollyIn' || type === 'dollyOut')) {
+      cosmicCommand.current = { direction: type === 'dollyIn' ? 'in' : 'out' };
+      return;
+    }
     if (type === 'reset' || type === 'sky') {
       choose('');
       if (type === 'sky') setCameraView('Sky');
@@ -1108,21 +1136,29 @@ function Viewer() {
     seek(mode === 'timeline' && timeline ? Math.min(timeline.end, Math.max(timeline.start, next)) : next);
   }
 
-  return <div className="fly-hud-root" data-ui-hidden={!interfaceVisible}>
+  return <div className="fly-hud-root" data-ui-hidden={!interfaceVisible} data-outlook={outlookScale}>
     <div id="orbit-map" className="fly-canvas" ref={mapCanvas}>
     <ViewerBoundary>
       <Canvas frameloop={mapVisible && instrument !== 'Explore' ? "always" : "never"} dpr={highDefinition ? [1, 1.4] : 1} gl={{ antialias: true, logarithmicDepthBuffer: true }}
-        camera={{ fov: 48, near: 0.05, far: 300, position: skyOverview.toArray() }}
+        camera={{ fov: 48, near: 0.05, far: localView ? 300 : 700, position: skyOverview.toArray() }}
         fallback={<p className="fly-message">WebGL is unavailable. Browse the <a href="#catalog">Solar System atlas</a>.</p>}>
-        <Scene stateRef={stateRef} trueScale={trueScale} selected={selectedBodyId} hovered={hovered}
+        {localView ? <Scene stateRef={stateRef} trueScale={trueScale} selected={selectedBodyId} hovered={hovered}
           select={pick} hover={setHovered} layers={layers} lighting={lighting} labels={labels} orbitDate={orbitDate}
           pair={measurement ? pair : []} badge={badge} category={category} zoomReadout={zoomReadout} extra={extra} telescope={telescope} magnification={magnification}
           earthTexture={earthTexture} highDefinition={highDefinition} trailEpoch={trailDate(simDate)}
           missionNote={missionNote} selectMission={showMission} spacecraftLabels={spacecraftLabels} constellationLabels={constellationLabels}
           earthElements={earthElements} activeSatellite={activeSatellite} selectSatellite={showSatellite} />
+          : <CosmicScene key={outlookScale} scale={outlookScale} command={cosmicCommand}
+            onScale={switchOutlook} labels={cosmicLabels} />}
       </Canvas>
     </ViewerBoundary>
     </div>
+    <nav className="fly-scale-nav" aria-label="Distance scales">
+      {outlookSteps.map(step => <button key={step.id} type="button" aria-current={step.id === outlookScale ? 'true' : undefined}
+        onClick={() => switchOutlook(step.id)}>{step.name}</button>)}
+    </nav>
+    {!localView && <><CosmicLabels scale={outlookScale} labels={cosmicLabels} />
+      <OutlookCard scale={outlookScale} onScale={switchOutlook} /></>}
     {layers.Constellations && layers.Labels && !telescope && <ConstellationLabels labels={constellationLabels} />}
     <div className="fly-labels" aria-hidden="true">
       {sceneBodies.map(body => <button key={body.id} type="button" tabIndex={-1} className="fly-label"
@@ -1140,15 +1176,15 @@ function Viewer() {
     {!interfaceVisible && <button type="button" className="fly-restore" onClick={() => setInterfaceVisible(true)}>Show interface</button>}
     {telescope && <div className="fly-reticle" aria-hidden="true" />}
     <nav className="fly-rail" aria-label="Map tools">
-      <button type="button" title="Explore" aria-label="Explore" aria-expanded={instrument === 'Explore'} onClick={() => toggleInstrument('Explore')}>⌕</button>
-      <button type="button" title="Info" aria-label="Info" aria-expanded={instrument === 'Info'} onClick={() => toggleInstrument('Info')}>ⓘ</button>
-      <button type="button" title="Layers" aria-label="Layers" aria-expanded={instrument === 'Layers'} onClick={() => toggleInstrument('Layers')}>▱</button>
+      <button type="button" data-local-only title="Explore" aria-label="Explore" aria-expanded={instrument === 'Explore'} onClick={() => toggleInstrument('Explore')}>⌕</button>
+      <button type="button" data-local-only title="Info" aria-label="Info" aria-expanded={instrument === 'Info'} onClick={() => toggleInstrument('Info')}>ⓘ</button>
+      <button type="button" data-local-only title="Layers" aria-label="Layers" aria-expanded={instrument === 'Layers'} onClick={() => toggleInstrument('Layers')}>▱</button>
       <button type="button" title="Zoom in" aria-label="Quick zoom in" onClick={() => cameraCommand('dollyIn')}>+</button>
       <button type="button" title="Zoom out" aria-label="Quick zoom out" onClick={() => cameraCommand('dollyOut')}>−</button>
-      <button type="button" title="Lighting" aria-label="Lighting options" aria-expanded={instrument === 'Lighting'} onClick={() => toggleInstrument('Lighting')}>◐</button>
+      <button type="button" data-local-only title="Lighting" aria-label="Lighting options" aria-expanded={instrument === 'Lighting'} onClick={() => toggleInstrument('Lighting')}>◐</button>
       <button type="button" title={fullscreen ? 'Exit full screen' : 'Full screen'}
         aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} aria-pressed={fullscreen} onClick={toggleFullscreen}>⤢</button>
-      <button type="button" title="Toolbox and view options" aria-label="Toolbox and view options"
+      <button type="button" data-local-only title="Toolbox and view options" aria-label="Toolbox and view options"
         aria-expanded={['Toolbox', 'View Options'].includes(instrument)} onClick={() => toggleInstrument('Toolbox')}>☷</button>
     </nav>
     {instrument === 'Explore' && <ExploreCatalog choose={id => { choose(id); setInstrument(null); }}

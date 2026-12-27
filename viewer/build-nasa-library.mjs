@@ -1,3 +1,4 @@
+import { inflateRawSync } from 'node:zlib';
 import { mkdir, writeFile } from 'node:fs/promises';
 
 const science = 'https://science.nasa.gov';
@@ -132,8 +133,88 @@ async function damitShapes() {
   }))).filter(Boolean);
 }
 
-const [scienceModels, archiveModels, cometModels, jaxaModels, damitModels] = await Promise.all([parallel(entries, scienceEntry), githubEntries(), rosettaShape(), ryuguShape(), damitShapes()]);
-const candidates = [...new Map([...scienceModels, ...archiveModels, ...moonModels, ...cometModels, ...jaxaModels, ...damitModels].map(entry => [entry.url, entry])).values()];
+async function archiveMember(url, filename) {
+  const response = await fetchOK(url);
+  if (!response) return null;
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (end < 0 || end + 22 > bytes.length) return null;
+  let index = bytes.readUInt32LE(end + 16);
+  for (let i = 0; i < bytes.readUInt16LE(end + 10); i++) {
+    if (index + 46 > bytes.length || bytes.readUInt32LE(index) !== 0x02014b50) return null;
+    const nameLength = bytes.readUInt16LE(index + 28);
+    const name = bytes.toString('utf8', index + 46, index + 46 + nameLength);
+    if (name.endsWith('/' + filename)) {
+      const method = bytes.readUInt16LE(index + 10), length = bytes.readUInt32LE(index + 20);
+      const local = bytes.readUInt32LE(index + 42);
+      if (local + 30 > bytes.length || bytes.readUInt32LE(local) !== 0x04034b50) return null;
+      const start = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28);
+      const data = bytes.subarray(start, start + length);
+      if (method === 0) return data.toString('utf8');
+      if (method === 8) return inflateRawSync(data, { maxOutputLength: 4 * 1024 * 1024 }).toString('utf8');
+      return null;
+    }
+    index += 46 + nameLength + bytes.readUInt16LE(index + 30) + bytes.readUInt16LE(index + 32);
+  }
+  return null;
+}
+
+function stookeRadiusGrid(table) {
+  const rows = table.trim().split(/\r?\n/).map(line => line.trim().split(/\s+/).map(Number));
+  if (!rows.length || rows.some(row => row.length !== 3 || !row.every(Number.isFinite) || row[2] <= 0)) return null;
+  const key = (lon, lat) => lon + ':' + lat;
+  const normalized = rows.map(([lon, lat, r]) => [((lon % 360) + 360) % 360, lat, r]);
+  const values = new Map(normalized.map(([lon, lat, r]) => [key(lon, lat), r]));
+  const lons = [...new Set(normalized.map(row => row[0]))].sort((a, b) => a - b);
+  const lats = [...new Set(normalized.map(row => row[1]))].sort((a, b) => a - b);
+  if (lons.length < 3 || lats[0] !== -90 || lats.at(-1) !== 90 || values.size !== lons.length * lats.length) return null;
+  const vertices = [], faces = [];
+  const rad = Math.PI / 180;
+  const indices = lats.map(lat => {
+    if (Math.abs(lat) === 90) {
+      const average = lons.reduce((total, lon) => total + values.get(key(lon, lat)), 0) / lons.length;
+      vertices.push('v 0 ' + (lat > 0 ? average : -average) + ' 0');
+      return lons.map(() => vertices.length);
+    }
+    return lons.map(lon => {
+      const r = values.get(key(lon, lat)), plane = r * Math.cos(lat * rad);
+      vertices.push('v ' + [plane * Math.cos(lon * rad), r * Math.sin(lat * rad), -plane * Math.sin(lon * rad)].join(' '));
+      return vertices.length;
+    });
+  });
+  const face = (a, b, c) => { if (a !== b && a !== c && b !== c) faces.push('f ' + a + ' ' + b + ' ' + c); };
+  for (let lat = 0; lat < lats.length - 1; lat++) {
+    for (let lon = 0; lon < lons.length; lon++) {
+      const next = (lon + 1) % lons.length;
+      const [a, b, c, d] = [indices[lat][lon], indices[lat][next], indices[lat + 1][lon], indices[lat + 1][next]];
+      face(a, b, c);
+      face(b, d, c);
+    }
+  }
+  return [...vertices, ...faces].join('\n');
+}
+
+async function pdsShape(name, archive, filename, source, credit, convert = mesh => mesh) {
+  try {
+    const data = await archiveMember('https://sbnarchive.psi.edu/pds4/non_mission/' + archive + '.zip', filename);
+    const mesh = data && convert(data);
+    if (!mesh || !/^v\s/m.test(mesh) || !/^f\s/m.test(mesh)) return [];
+    const obj = slug(name) + '-pds.obj';
+    await writeFile(new URL(obj, output), mesh);
+    return [{ name, category: name === 'Halley' ? 'Comet' : 'Asteroid', source,
+      url: './assets/nasa-library/' + obj, credit }];
+  } catch {
+    return [];
+  }
+}
+
+const [scienceModels, archiveModels, cometModels, jaxaModels, damitModels, apophis, halley] = await Promise.all([parallel(entries, scienceEntry), githubEntries(), rosettaShape(), ryuguShape(), damitShapes(),
+  pdsShape('Apophis', 'gbo.ast-apophis.jpl.radar.shape_model_v1.0', 'apophis_v233s7.obj',
+    'https://sbn.psi.edu/pds/resource/apophis_shape.html', 'JPL radar shape · NASA Planetary Data System'),
+  pdsShape('Halley', 'small_bodies.stooke.shape-models', '1682q1halley.tab',
+    'https://sbn.psi.edu/pds/resource/stkshape.html', 'P. Stooke, Giotto/Vega shape reconstruction · NASA PDS', stookeRadiusGrid),
+]);
+const candidates = [...new Map([...scienceModels, ...archiveModels, ...moonModels, ...cometModels, ...jaxaModels, ...damitModels, ...apophis, ...halley].map(entry => [entry.url, entry])).values()];
 const models = (await parallel(candidates, async entry => {
   if (entry.url.startsWith('./') || entry.url.includes('raw.githubusercontent.com')) return [entry];
   const probe = await fetchOK(entry.url, { method: 'HEAD', headers: { Origin: 'https://orbit-ashy-eta-86.vercel.app' } });

@@ -1,3 +1,4 @@
+import { SceneSourceModel } from './scene-models.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -261,8 +262,10 @@ function SpacecraftPath({ register, color, opacity, raycast, onSelect }) {
   </line>;
 }
 
-export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stateRef, relativeRef, trueScale, toSpace, icons, trails, activeMission, selectMission, labels, modelId, orbitRaycast }) {
+export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stateRef, relativeRef, trueScale, toSpace, icons, trails, activeMission, selectMission, labels, modelId, orbitRaycast, sourceFor, modelRadius }) {
   const nodes = useRef({});
+  const modelNodes = useRef({});
+  const modelsReady = useRef({});
   const paths = useRef({});
   const lastDrawn = useRef({});
   const projected = useMemo(() => new THREE.Vector3(), []);
@@ -280,7 +283,13 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
       const point = frame.vectors[route.name];
       const position = frame.relative[route.name];
       const aboveHorizon = !frame.horizon || (position && projected.copy(position).sub(camera.position).dot(frame.horizon) >= 0);
-      marker.visible = icons && Boolean(position) && aboveHorizon && modelId !== route.name;
+      const model = modelNodes.current[route.name];
+      if (model) {
+        model.visible = Boolean(position) && Boolean(aboveHorizon) && modelId !== route.name;
+        if (position) model.position.copy(position);
+      }
+      marker.visible = icons && Boolean(position) && aboveHorizon && modelId !== route.name
+        && !(model?.visible && modelsReady.current[route.name]);
       if (line) line.visible = Boolean(point);
       if (!point) continue;
       marker.position.copy(position);
@@ -306,7 +315,7 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
         attribute.setXYZ(spacecraftTrailPoints - 1, end.x, end.y, end.z);
         attribute.needsUpdate = true;
       }
-      if (label && marker.visible) {
+      if (label && (marker.visible || (model?.visible && modelsReady.current[route.name]))) {
         projected.copy(marker.position).project(camera);
         const x = (projected.x + 1) * size.width / 2;
         const y = (1 - projected.y) * size.height / 2;
@@ -320,7 +329,18 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
       }
     }
   });
-  return routes.map(route => <group key={route.name}>
+  return routes.map(route => {
+    const source = sourceFor?.(route.name);
+    const radius = source ? modelRadius(route.name) : null;
+    return <group key={route.name}>
+    {source && modelId !== route.name && <group visible={false} scale={radius}
+      ref={node => { modelNodes.current[route.name] = node; }}
+      onClick={event => {
+        if (modelNodes.current[route.name]?.visible) { event.stopPropagation(); selectMission(route); }
+      }}>
+      <SceneSourceModel entry={source} radius={radius} fit="sphere"
+        onReady={ready => { modelsReady.current[route.name] = ready; }} />
+    </group>}
     {trails && route.waypoints && <SpacecraftPath color={trailFor(route.name)} raycast={orbitRaycast} onSelect={() => selectMission(route)}
       opacity={activeMission === route.name || hovered === route.name ? 0.86 : 0.34} register={node => { paths.current[route.name] = node; }} />}
     <mesh ref={node => { nodes.current[route.name] = node; }} visible={false}
@@ -334,7 +354,8 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
         <meshBasicMaterial color={activeMission === route.name ? '#ffe2a9' : '#85e4e6'} />
       </mesh>
     </mesh>
-  </group>);
+  </group>;
+  });
 }
 
 export function trailDate(date) {

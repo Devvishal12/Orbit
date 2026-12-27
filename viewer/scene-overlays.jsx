@@ -250,9 +250,10 @@ export function positionOnMission(route, time) {
   const b = resolveWaypoint(route.waypoints[index]);
   return spacecraftVector(a, b, (time - a.time) / (b.time - a.time));
 }
-function SpacecraftPath({ register, color, opacity }) {
+function SpacecraftPath({ register, color, opacity, raycast, onSelect }) {
   const positions = useMemo(() => new Float32Array(spacecraftTrailPoints * 3), []);
-  return <line ref={register} frustumCulled={false} visible={false} raycast={() => null}>
+  return <line ref={register} frustumCulled={false} visible={false} raycast={raycast}
+    onClick={event => { event.stopPropagation(); onSelect(); }}>
     <bufferGeometry>
       <bufferAttribute attach="attributes-position" args={[positions, 3]} />
     </bufferGeometry>
@@ -260,7 +261,7 @@ function SpacecraftPath({ register, color, opacity }) {
   </line>;
 }
 
-export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stateRef, relativeRef, trueScale, toSpace, icons, trails, activeMission, selectMission, labels, modelId }) {
+export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stateRef, relativeRef, trueScale, toSpace, icons, trails, activeMission, selectMission, labels, modelId, orbitRaycast }) {
   const nodes = useRef({});
   const paths = useRef({});
   const lastDrawn = useRef({});
@@ -320,7 +321,7 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
     }
   });
   return routes.map(route => <group key={route.name}>
-    {trails && route.waypoints && <SpacecraftPath color={trailFor(route.name)}
+    {trails && route.waypoints && <SpacecraftPath color={trailFor(route.name)} raycast={orbitRaycast} onSelect={() => selectMission(route)}
       opacity={activeMission === route.name || hovered === route.name ? 0.86 : 0.34} register={node => { paths.current[route.name] = node; }} />}
     <mesh ref={node => { nodes.current[route.name] = node; }} visible={false}
       onPointerOver={event => { if (event.object.visible) onHover(route.name); }}

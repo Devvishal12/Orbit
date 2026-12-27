@@ -25,6 +25,7 @@ import { asteroidBelt, beltPosition, catalogMissions, catalogPosition, CELESTIAL
 import { InspectorData, paintTelemetry } from './inspector.jsx';
 import { Horizon, initialTelescope, observationRotation, surfaceCamera, surfaceFrame, TelescopeControls, TelescopeHud, TelescopeSurface, zoomTelescope } from './telescope.jsx';
 import { CloseupModel, isRockyCloseup, spacecraftRadius, spacecraftSpanMeters } from './closeup-model.jsx';
+import { Tracking } from './tracking.jsx';
 import { Replay } from './replay.jsx';
 
 const atlasIds = new Set(atlasBodies.map(body => body.id));
@@ -1947,6 +1948,7 @@ function Viewer() {
     }}>
       <section className="fly-controls fly-location" aria-label="Solar System navigation">
         <h2>Solar System</h2>
+        <button type="button" onClick={()=>{setTour(false);setReplay('tracking')}}>Tracking &amp; events</button>
         <button style={{display:"block",marginBlock:6}} type="button" onClick={() => {setTour(false);setReplay(true)}}>Event timeline · Replays &amp; transits</button>
         <button style={{marginRight:4,marginBottom:8}} type="button" onClick={()=>{setTour(false);setReplay('Moon')}}>Surface explorer</button>
         <button type="button" onClick={()=>{setTour(false);setReplay('Sun')}}>Solar observatory</button>
@@ -2075,7 +2077,8 @@ function Viewer() {
       </>}
     </aside>}
     {nasaLibrary && <NasaModelLibrary initialName={nasaLibrary.name} close={() => setNasaLibrary(null)} />}
-    {replay && <Replay tool={replay} close={() => setReplay(false)} />}
+    {replay==='tracking'?<Tracking date={+simDate} close={()=>setReplay(false)}
+      jump={(id,time)=>{setReplay(false);setTelescope(false);setMeasuring(false);showDate(time);choose(id)}}/>:replay && <Replay tool={replay} close={() => setReplay(false)} />}
     <TimeArc barRef={timeBar} date={simDate} live={live} playing={playing} rate={rate} mode={mode} speed={speed}
       onLive={goLive} onRate={setRateControl} onStep={step} onPlay={() => {
         if (playing) setLive(false);

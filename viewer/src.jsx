@@ -646,7 +646,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     const { showPanel, showHud, reducedMotion } = stateRef.current;
     const mobile = size.width <= 740;
     const x = !telescope && showPanel && !mobile ? -142 : 0;
-    const y = telescope || !showHud ? 0 : showPanel && mobile ? size.height * .21 : showPanel ? 26 : 54;
+    const y = telescope || !showHud ? 0 : showPanel && mobile ? size.height * .21 : showPanel ? 26 : 30;
     const blend = reducedMotion ? 1 : 1 - Math.exp(-7 * delta);
     frame.shiftX = (frame.shiftX ?? x) * (1 - blend) + x * blend;
     frame.shiftY = (frame.shiftY ?? y) * (1 - blend) + y * blend;
@@ -1008,7 +1008,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
   }, -2);
 
   return <>
-    <color attach="background" args={['#020610']} />
+    <color attach="background" args={['#000000']} />
     <DistantStars tracking={tracking} />
     <ambientLight intensity={lighting === 'Shadow' ? 0 : 0.11} />
     <pointLight ref={light} intensity={2.65} decay={0} />
@@ -1204,7 +1204,6 @@ function Viewer() {
   const [spinPreview, setSpinPreview] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [trueScale, setTrueScale] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(Boolean(initialMode));
-  const [dockOpen, setDockOpen] = useState(() => window.innerHeight >= 620);
   const [lighting, setLighting] = useState('Natural');
   const [interfaceVisible, setInterfaceVisible] = useState(true);
   const [instrument, setInstrument] = useState(null);
@@ -1847,30 +1846,13 @@ function Viewer() {
           setToolsOpen(!routeOpen);
         }}><span aria-hidden="true">☰</span> Controls</button>
         <button onClick={() => toggleInstrument('Explore')} aria-label="Find a destination">⌕ Explore</button>
+        {tour && <button onClick={() => setTour(false)}>Pause tour</button>}
         {!inspected && <button onClick={() => setTrueScale(!trueScale)} aria-pressed={trueScale}
           title="Switch between physical scale and enlarged bodies with compressed distances">{trueScale ? 'True scale' : 'Scaled view'}</button>}
       </nav>
       {!inspected && !routeOpen && <nav className="flight-views" aria-label="Solar viewing angles">
         {['System','Inner','Polar','Edge'].map(view => <button key={view} onClick={() => survey(view)}
           title={{System:'Full system',Inner:'Inner planets',Polar:'Above the orbital plane',Edge:'Along the orbital plane'}[view]}>{view}</button>)}
-      </nav>}
-      {!routeOpen && <nav className="flight-dock" aria-label="Quick destinations">
-        {!inspected && dockOpen && <div className="flight-worlds">
-          {[bodiesById.Sun, ...tourPlanets].map(world => <button key={world.id}
-            title={'Fly to ' + world.id} onClick={() => choose(world.id)}>
-            <img alt="" src={'assets/' + world.id.toLowerCase() + '.webp'} />{world.id}
-          </button>)}
-        </div>}
-        <div className="flight-steps">
-          {!inspected && <button aria-expanded={dockOpen} onClick={() => setDockOpen(!dockOpen)}>{dockOpen ? 'Hide planets' : 'Show planets'}</button>}
-          {inspected && <button onClick={() => survey('System')}>Overview</button>}
-          <button aria-label="Fly to previous planet" onClick={() => stepTour(-1)}>‹</button>
-          <button aria-pressed={tour} onClick={() => {
-            if (tour) setTour(false);
-            else { stepTour(1); setTour(true); }
-          }}>{tour ? 'Pause tour' : 'Guided tour'}</button>
-          <button aria-label="Fly to next planet" onClick={() => stepTour(1)}>›</button>
-        </div>
       </nav>}
     </>}
     <div id="flight-options" className="fly-tools" onToggle={event => {

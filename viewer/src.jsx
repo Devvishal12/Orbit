@@ -6,7 +6,7 @@ import { createTrackingFrame, flyToTarget, startTargetFlight, trackTarget } from
 import { VoyagerLabels, voyagers } from './heliosphere.jsx';
 import { simulationRate, TimeArc } from './time-arc.jsx';
 import { CosmicLabels, CosmicScene, DistantStars, OutlookCard, outlookSteps } from './cosmic-outlook.jsx';
-import { constellationAim, ConstellationBoundaries, ConstellationLabels, Constellations, missions, OrbitTrails, positionOnMission, Spacecraft, trailDate } from './scene-overlays.jsx';
+import { constellationAim, ConstellationBoundaries, ConstellationLabels, Constellations, missions, positionOnMission, Spacecraft } from './scene-overlays.jsx';
 import { EarthOrbiters, orbitVector } from './earth-orbiters.jsx';
 import { earthSatellites, loadEarthSatellite } from './earth-satellites.mjs';
 import { ConstellationDetails, ExploreCatalog, lightingModes, SatelliteDetails, SizeComparison, SpacecraftDetails, SurfaceSettings } from './viewer-tools.jsx';
@@ -378,10 +378,13 @@ function useOrbitRaycast(enabled) {
   }, [enabled, height]);
 }
 
+const hasTail = body => Boolean(body.parent) || body.layer === 'Planets';
+
 function Tracks({ orbitDate, trueScale, selected, hovered, show, register, raycast, select, hover }) {
   const tracks = useMemo(() => bodies.filter(body => body.period).map(body => {
     const geometry = orbitTrackGeometry(
       orbitSamples(body, orbitDate).map(point => body.parent ? toMoonVector(body, point, trueScale) : spaceVector(point, trueScale)),
+      hasTail(body),
     );
     return { body, geometry };
   }), [orbitDate, trueScale]);
@@ -389,13 +392,14 @@ function Tracks({ orbitDate, trueScale, selected, hovered, show, register, rayca
   useEffect(() => () => tracks.forEach(({ geometry }) => geometry.dispose()), [tracks]);
   return tracks.map(({ body, geometry }) => {
     const highlight = body.id === selected || body.id === hovered;
-    return <lineLoop key={body.id} ref={object => register(body.id, object)}
+    const Path = hasTail(body) ? 'line' : 'lineLoop';
+    return <Path key={body.id} ref={object => register(body.id, object)}
       geometry={geometry} visible={show(body)} raycast={raycast} frustumCulled={false}
       onClick={event => { event.stopPropagation(); select(body.id); }}
       onPointerOver={event => { event.stopPropagation(); hover(body.id); }}
       onPointerOut={() => hover(null)}>
-      <lineBasicMaterial color={body.color} transparent opacity={highlight ? 0.72 : 0.16} depthWrite={false} />
-    </lineLoop>;
+      <lineBasicMaterial color={body.color} vertexColors={hasTail(body)} transparent opacity={highlight ? 1 : 0.65} depthWrite={false} />
+    </Path>;
   });
 }
 
@@ -447,7 +451,7 @@ function drawMeasurement(pair, relative, camera, size, line, ticks, badge) {
   }
 }
 
-function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, trailEpoch, telescope, site, adjustSite, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite, sourceModels }) {
+function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, telescope, site, adjustSite, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite, sourceModels }) {
   const { camera, gl, scene } = useThree();
   const orbitRaycast = useOrbitRaycast(!telescope);
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl]);
@@ -468,7 +472,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
   const sceneBodies = useMemo(() => extra ? [...bodies.filter(body => body.id !== extra.body.id), extra.body] : bodies, [extra?.body]);
   const extraGeometry = useMemo(() => {
     const points = extra?.path ?? [];
-    return orbitTrackGeometry(points.map(point => toMoonVector(extra.body, point, trueScale)));
+    return orbitTrackGeometry(points.map(point => toMoonVector(extra.body, point, trueScale)), true);
   }, [extra?.path, extra?.body, trueScale]);
   useEffect(() => () => extraGeometry.dispose(), [extraGeometry]);
   const beltTrack = useRef();
@@ -889,7 +893,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     solarObjects.current.position.copy(origin).negate();
     const closeupCenter = relative[selected] ?? relative.Sun;
     const closeupRadius = relative[selected] ? selectedRadius : radius(bodiesById.Sun);
-    const orbitOpacity = telescope ? 1 : THREE.MathUtils.smoothstep(
+    const orbitOpacity = telescope ? 1 : 0.65 + 0.35 * THREE.MathUtils.smoothstep(
       camera.position.distanceTo(closeupCenter) / closeupRadius, 5, 12);
     relativeRef.current.orbitOpacity = orbitOpacity;
     if (beltTrack.current && positions[selected] && relative[selected]) {
@@ -936,10 +940,10 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
         if (body.parent) {
           const distance = camera.position.distanceTo(relative[body.parent]);
           const fadeDistance = Math.max(radius(bodiesById[body.parent]) * 25, locals[body.id].length() * 4);
-          const fade = 1 - THREE.MathUtils.smoothstep(distance, fadeDistance * 0.35, fadeDistance);
-          path.material.opacity = orbitOpacity * fade * (emphasized ? 0.72 : 0.16);
+          const fade = emphasized ? 1 : 1 - THREE.MathUtils.smoothstep(distance, fadeDistance * 0.5, fadeDistance * 1.5);
+          path.material.opacity = orbitOpacity * fade * (emphasized ? 1 : 0.85);
         } else {
-          path.material.opacity = orbitOpacity * (emphasized ? 0.72 : body.smallBody ? 0.09 : 0.16);
+          path.material.opacity = orbitOpacity * (emphasized ? 1 : hasTail(body) ? 0.95 : 0.62);
         }
       }
 
@@ -993,9 +997,6 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
       color={sceneBodies.find(body => body.id === selected)?.color ?? '#a29787'} />}
     {layers.Constellations && <Constellations relativeRef={relativeRef} labels={constellationLabels} visibility={constellationVisibility} tracking={tracking} />}
     {layers['Constellation boundaries'] && <ConstellationBoundaries visibility={constellationVisibility} tracking={tracking} />}
-    {layers.Trails && <OrbitTrails trueScale={trueScale} trailEpoch={trailEpoch}
-      toSpace={spaceVector} toMoon={toMoonVector} relativeRef={relativeRef} visible={show}
-      radiusFor={id => radius(bodiesById[id])} />}
     {layers.Spacecraft && <Spacecraft routes={catalogMissions} hovered={hovered} onHover={hover}
       trailFor={id => CELESTIAL_REGISTRY.get(id)?.trailColor} stateRef={stateRef} relativeRef={relativeRef}
       trueScale={trueScale} toSpace={spaceVector} icons={layers.Icons} trails={layers.Trails} activeMission={selected ?? missionNote?.name}
@@ -1019,15 +1020,15 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
       <lineBasicMaterial color="#d9f5ff" transparent opacity={0.75} depthTest={false} depthWrite={false} />
     </lineSegments>
     <Tracks orbitDate={orbitDate} trueScale={trueScale} selected={selected} hovered={hovered}
-      show={body => layers.Orbits && show(body) && body.id !== extra?.body.id}
+      show={body => (hasTail(body) ? layers.Trails : layers.Orbits) && show(body) && body.id !== extra?.body.id}
       raycast={orbitRaycast} select={select} hover={hover} register={(id, node) => { paths.current[id] = node; }} />
-    {extra && <lineLoop ref={catalogPath} geometry={extraGeometry}
-      visible={layers.Orbits && show(extra.body) && extra.path.length > 0} raycast={orbitRaycast} frustumCulled={false}
+    {extra && <line ref={catalogPath} geometry={extraGeometry}
+      visible={layers.Trails && show(extra.body) && extra.path.length > 0} raycast={orbitRaycast} frustumCulled={false}
       onClick={event => { event.stopPropagation(); select(extra.body.id); }}
       onPointerOver={event => { event.stopPropagation(); hover(extra.body.id); }}
       onPointerOut={() => hover(null)}>
-      <lineBasicMaterial color="#b4aabf" transparent opacity={0.24} depthWrite={false} />
-    </lineLoop>}
+      <lineBasicMaterial color="#b4aabf" vertexColors transparent opacity={0.85} depthWrite={false} />
+    </line>}
     <Suspense fallback={null}>
       <Bodies sunPosition={sunPosition} sceneBodies={sceneBodies} register={(id, node) => { nodes.current[id] = node; }} radius={radius}
         select={id => {
@@ -1659,7 +1660,7 @@ function Viewer() {
         {localView ? <Scene stateRef={stateRef} trueScale={trueScale || telescope} selected={selectedBodyId} hovered={hovered}
           select={pick} hover={setHovered} layers={layers} lighting={lighting} labels={labels} orbitDate={orbitDate}
           pair={measurement ? pair : []} badge={badge} category={category} zoomReadout={zoomReadout} extra={extra} telescope={telescope} site={site} adjustSite={adjustSite}
-          earthTexture={earthTexture} highDefinition={highDefinition} trailEpoch={trailDate(simDate)}
+          earthTexture={earthTexture} highDefinition={highDefinition}
           missionNote={missionNote} selectMission={showMission} spacecraftLabels={spacecraftLabels} constellationLabels={constellationLabels}
           earthElements={earthElements} activeSatellite={activeSatellite} selectSatellite={showSatellite} sourceModels={sourceModels} />
           : <CosmicScene key={outlookScale} scale={outlookScale} command={cosmicCommand}
@@ -1735,6 +1736,7 @@ function Viewer() {
         {Object.entries(layers).map(([name, enabled]) => <label key={name}>
           <input type="checkbox" checked={enabled} onChange={event => toggleLayer(name, event.target.checked)} /> {name}
         </label>)}
+        <p>Trails follow planets, moons, spacecraft and satellites. Orbits trace dwarf planets, asteroids and comets. Zoom in to see local trails.</p>
         <label>Lighting <select value={lighting} onChange={event => setLighting(event.target.value)}>
           {lightingModes.map(([mode, name]) => <option value={mode} key={mode}>{name}</option>)}
         </select></label>

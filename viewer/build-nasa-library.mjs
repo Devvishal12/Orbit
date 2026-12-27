@@ -65,7 +65,7 @@ async function githubEntries() {
   if (!response) return [];
   const archive = await response.json();
   const elsewhere = /\b(space telescope|orbiter|satellite|spacecraft|space station|voyager|pioneer|rover|probe|mars|cassini|juno|landsat|apollo|hubble|webb|dawn|galileo|osiris|insight|maven|perseverance|curiosity|viking|mariner|transit|explorer|survey(or)?|tiros|skylab|soyuz|gpm|goes|noaa|aqua|terra|lunar|mercury|artemis|osiris|ingenuity|huygens)\b/i;
-  const unrelated = /control room|bear|logo|patch|t-shirt|crater|terrain|valley|helmet|suit|medallion|carrier|deck|facility|stand|sample|antenna\)|without /i;
+  const unrelated = /satellite kit|control room|bear|logo|patch|t-shirt|crater|terrain|valley|helmet|suit|medallion|carrier|deck|facility|stand|sample|antenna\)|without /i;
   return (archive.tree ?? []).filter(file => file.type === 'blob' && /^3D Models\/[^/]+\/[^/]+\.glb$/i.test(file.path))
     .flatMap(file => {
       const [, folder, filename] = file.path.split('/');

@@ -80,10 +80,38 @@ async function githubEntries() {
     });
 }
 
-const [scienceModels, archiveModels] = await Promise.all([parallel(entries, scienceEntry), githubEntries()]);
-const candidates = [...new Map([...scienceModels, ...archiveModels].map(entry => [entry.url, entry])).values()];
+async function rosettaShape() {
+  const source = 'https://pds.nasa.gov/ds-view/pds/viewDataset.jsp?dsid=RO-C-MULTI-5-67P-SHAPE-V2.0';
+  const file = 'cshp_dv_130_01_lores_obj.obj';
+  const paths = [
+    'https://pdssbn.astro.umd.edu/holdings/ro-c-multi-5-67p-shape-v2.0/data/triplate/spc_esa/mtp019/' + file,
+    'https://sbnarchive.psi.edu/pds3/rosetta/ro-c-multi-5-67p-shape-v2.0/data/triplate/spc_esa/mtp019/' + file,
+    'https://archives.esac.esa.int/psa/ftp/INTERNATIONAL-ROSETTA-MISSION/SHAPE/RO-C-MULTI-5-67P-SHAPE-V2.0/DATA/TRIPLATE/SPC_ESA/MTP019/' + file.toUpperCase(),
+  ];
+  const downloads = await Promise.all(paths.map(async url => {
+    const response = await fetchOK(url);
+    const mesh = await response?.text();
+    return mesh && /^v\s/m.test(mesh) && /^f\s/m.test(mesh) ? mesh : null;
+  }));
+  const mesh = downloads.find(Boolean);
+  if (!mesh) return [];
+  await writeFile(new URL('rosetta-67p.obj', output), mesh);
+  return [{ name: '67P/Churyumov–Gerasimenko', category: 'Comet', source,
+    url: './assets/nasa-library/rosetta-67p.obj', credit: 'ESA / Rosetta · NASA Planetary Data System' }];
+}
+
+const moonSource = 'https://science.nasa.gov/svs/moon-3d-models-for-web-ar-and-animation/';
+const moonRoot = 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014900/a014959/';
+const moonModels = [
+  ['Moon (lunar imagery)', 'moon_small.glb'],
+  ['Moon (coordinate grid)', 'Moon_NASA_LRO_15k_Grid_Small.glb'],
+  ['Moon (topography)', 'Moon_NASA_LRO_8k_Topo_Small.glb'],
+].map(([name, file]) => ({ name, category: 'Moon', source: moonSource, url: moonRoot + file }));
+
+const [scienceModels, archiveModels, cometModels] = await Promise.all([parallel(entries, scienceEntry), githubEntries(), rosettaShape()]);
+const candidates = [...new Map([...scienceModels, ...archiveModels, ...moonModels, ...cometModels].map(entry => [entry.url, entry])).values()];
 const models = (await parallel(candidates, async entry => {
-  if (entry.url.includes('raw.githubusercontent.com')) return [entry];
+  if (entry.url.startsWith('./') || entry.url.includes('raw.githubusercontent.com')) return [entry];
   const probe = await fetchOK(entry.url, { method: 'HEAD', headers: { Origin: 'https://orbit-ashy-eta-86.vercel.app' } });
   if (!probe) return [];
   if (probe.headers.get('access-control-allow-origin') === '*') return [entry];

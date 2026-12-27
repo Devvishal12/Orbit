@@ -330,7 +330,39 @@ function Bodies({ register, radius, select, hover, show, lighting, trueScale, sc
   });
 }
 
-function Tracks({ orbitDate, trueScale, selected, hovered, show, register }) {
+// Use a screen-sized hit corridor so distant orbit lines remain selectable without widening their visual stroke.
+function useOrbitRaycast(enabled) {
+  const height = useThree(state => state.size.height);
+  return useMemo(() => {
+    const start = new THREE.Vector3(), end = new THREE.Vector3();
+    const onRay = new THREE.Vector3(), onLine = new THREE.Vector3();
+    return function raycast(raycaster, hits) {
+      if (!enabled || this.material.opacity < 0.025) return;
+      for (let node = this; node; node = node.parent) if (!node.visible) return;
+      const positions = this.geometry.getAttribute('position');
+      if (!positions || !raycaster.camera?.isPerspectiveCamera) return;
+      const tolerance = 10 * Math.tan(THREE.MathUtils.degToRad(raycaster.camera.fov / 2)) / Math.max(1, height);
+      const { start: first, count } = this.geometry.drawRange;
+      const limit = Math.min(positions.count, first + count);
+      let closest = tolerance * tolerance;
+      let hit;
+      for (let i = first; i < limit - (this.isLineLoop ? 0 : 1); i++) {
+        start.fromBufferAttribute(positions, i).applyMatrix4(this.matrixWorld);
+        end.fromBufferAttribute(positions, i + 1 === limit ? first : i + 1).applyMatrix4(this.matrixWorld);
+        const separation = raycaster.ray.distanceSqToSegment(start, end, onRay, onLine);
+        const depth = onRay.distanceTo(raycaster.ray.origin);
+        const angularError = separation / (depth * depth);
+        if (depth > 0 && depth >= raycaster.near && depth <= raycaster.far && angularError < closest) {
+          closest = angularError;
+          hit = { distance: depth, point: onLine.clone(), index: i, object: this };
+        }
+      }
+      if (hit) hits.push(hit);
+    };
+  }, [enabled, height]);
+}
+
+function Tracks({ orbitDate, trueScale, selected, hovered, show, register, raycast, select, hover }) {
   const tracks = useMemo(() => bodies.filter(body => body.period).map(body => {
     const geometry = new THREE.BufferGeometry().setFromPoints(
       orbitSamples(body, orbitDate).map(point => body.parent ? toMoonVector(body, point, trueScale) : spaceVector(point, trueScale)),
@@ -342,7 +374,10 @@ function Tracks({ orbitDate, trueScale, selected, hovered, show, register }) {
   return tracks.map(({ body, geometry }) => {
     const highlight = body.id === selected || body.id === hovered;
     return <lineLoop key={body.id} ref={object => register(body.id, object)}
-      geometry={geometry} visible={show(body)} raycast={() => null}>
+      geometry={geometry} visible={show(body)} raycast={raycast}
+      onClick={event => { event.stopPropagation(); select(body.id); }}
+      onPointerOver={event => { event.stopPropagation(); hover(body.id); }}
+      onPointerOut={() => hover(null)}>
       <lineBasicMaterial color={body.color} transparent opacity={highlight ? 0.89 : body.smallBody ? 0.3 : 0.51} depthWrite={false} />
     </lineLoop>;
   });
@@ -398,6 +433,7 @@ function drawMeasurement(pair, relative, camera, size, line, ticks, badge) {
 
 function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, trailEpoch, telescope, site, adjustSite, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite }) {
   const { camera, gl, scene } = useThree();
+  const orbitRaycast = useOrbitRaycast(!telescope);
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl]);
   const nodes = useRef({});
   const tracking = useMemo(createTrackingFrame, []);
@@ -871,7 +907,8 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     <pointLight ref={light} intensity={3.5} decay={0} />
     <group ref={solarObjects}>
       <Background trueScale={trueScale} select={select} date={stateRef.current.date} selected={selected} />
-      {beltOrbit && layers.Orbits && <lineLoop geometry={beltOrbit} raycast={() => null}>
+      {beltOrbit && layers.Orbits && <lineLoop geometry={beltOrbit} raycast={orbitRaycast}
+        onClick={event => { event.stopPropagation(); select(selected); }}>
         <lineBasicMaterial color={CELESTIAL_REGISTRY.get(selected)?.trailColor} opacity={0.6} transparent depthWrite={false} />
       </lineLoop>}
     </group>
@@ -891,10 +928,10 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     {layers.Spacecraft && <Spacecraft routes={catalogMissions} hovered={hovered} onHover={hover}
       trailFor={id => CELESTIAL_REGISTRY.get(id)?.trailColor} stateRef={stateRef} relativeRef={relativeRef}
       trueScale={trueScale} toSpace={spaceVector} icons={layers.Icons} trails={layers.Trails} activeMission={selected ?? missionNote?.name}
-      selectMission={selectMission} labels={spacecraftLabels} modelId={!telescope && selectedCraft ? selected : null} />}
+      selectMission={selectMission} orbitRaycast={orbitRaycast} labels={spacecraftLabels} modelId={!telescope && selectedCraft ? selected : null} />}
     {layers['Earth Orbiters'] && <EarthOrbiters relativeRef={relativeRef} elements={earthElements}
       trueScale={trueScale} earthRadius={radius(bodiesById.Earth)} orbits={layers.Orbits} active={activeSatellite ?? satellitesById.get(selected)}
-      onSelect={selectSatellite} modelId={!telescope && selectedCraft ? selected : null} />}
+      onSelect={selectSatellite} orbitRaycast={orbitRaycast} modelId={!telescope && selectedCraft ? selected : null} />}
     <line ref={connector} visible={false} frustumCulled={false} raycast={() => null} renderOrder={4}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[new Float32Array(6), 3]} />
@@ -907,9 +944,13 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
       <lineBasicMaterial color="#d9f5ff" transparent opacity={0.75} depthTest={false} depthWrite={false} />
     </lineSegments>
     <Tracks orbitDate={orbitDate} trueScale={trueScale} selected={selected} hovered={hovered}
-      show={body => layers.Orbits && show(body)} register={(id, node) => { paths.current[id] = node; }} />
+      show={body => layers.Orbits && show(body) && body.id !== extra?.body.id}
+      raycast={orbitRaycast} select={select} hover={hover} register={(id, node) => { paths.current[id] = node; }} />
     {extra && <lineLoop ref={catalogPath} geometry={extraGeometry}
-      visible={layers.Orbits && show(extra.body) && extra.path.length > 0} raycast={() => null}>
+      visible={layers.Orbits && show(extra.body) && extra.path.length > 0} raycast={orbitRaycast}
+      onClick={event => { event.stopPropagation(); select(extra.body.id); }}
+      onPointerOver={event => { event.stopPropagation(); hover(extra.body.id); }}
+      onPointerOut={() => hover(null)}>
       <lineBasicMaterial color="#b4aabf" transparent opacity={0.24} depthWrite={false} />
     </lineLoop>}
     <Suspense fallback={null}>
@@ -1014,7 +1055,7 @@ function Viewer() {
   const [hovered, setHovered] = useState(null);
   const [focused, setFocused] = useState(false);
   const [spinPreview, setSpinPreview] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [trueScale, setTrueScale] = useState(false);
+  const [trueScale, setTrueScale] = useState(true);
   const [lighting, setLighting] = useState('Natural');
   const [interfaceVisible, setInterfaceVisible] = useState(true);
   const [instrument, setInstrument] = useState(null);

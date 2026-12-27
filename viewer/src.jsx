@@ -276,6 +276,13 @@ function ReferenceMeridian({ size }) {
   </line>;
 }
 
+function sourceCategory(item) {
+  if (!item) return undefined;
+  if (item.category === 'dwarf') return 'Dwarf planet';
+  if (item.category === 'sun') return 'Star';
+  return item.category[0].toUpperCase() + item.category.slice(1);
+}
+
 function Bodies({ register, radius, select, hover, show, lighting, sceneBodies, earthTexture, highDefinition, detailId, parentId, sourceModels }) {
   const { previews, details } = usePlanetSurfaces(textureIds.has(detailId) ? detailId : parentId, highDefinition);
   const corona = useRef();
@@ -284,8 +291,7 @@ function Bodies({ register, radius, select, hover, show, lighting, sceneBodies, 
   });
   return sceneBodies.map(body => {
     const item = CELESTIAL_REGISTRY.get(body.id);
-    const category = item?.category === 'dwarf' ? 'Dwarf planet'
-      : item ? item.category[0].toUpperCase() + item.category.slice(1) : 'Moon';
+    const category = sourceCategory(item) ?? 'Moon';
     const archive = sceneModelFor(sourceModels, body.id, item?.name ?? body.id, category);
     return <OrbitBody key={body.id} body={body} register={register} size={radius(body)} select={select}
       hover={hover} visible={show(body)} lighting={lighting} earthTexture={earthTexture} corona={corona}
@@ -1739,7 +1745,7 @@ function Viewer() {
         <h3><span aria-hidden="true" />{inspected.name}</h3>
         <button type="button" onClick={closeInspector} aria-label="Close body details">×</button>
       </div>
-      <InspectorData item={inspected} telemetry={telemetry} sourceModel={sceneModelFor(sourceModels, inspected.id, inspected.name)} />
+      <InspectorData item={inspected} telemetry={telemetry} sourceModel={sceneModelFor(sourceModels, inspected.id, inspected.name, sourceCategory(inspected))} />
       <button type="button" onClick={() => setNasaLibrary({ name: inspected.name })}>Find NASA 3D model</button>
       {activeSatellite && <button type="button" onClick={() => setInstrument('Info')}>Earth ground track</button>}
       {missionById.get(inspected.id)?.waypoints && !positionOnMission(missionById.get(inspected.id), +simDate) &&

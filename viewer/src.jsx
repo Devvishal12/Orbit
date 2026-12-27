@@ -25,6 +25,7 @@ import { asteroidBelt, beltPosition, catalogMissions, catalogPosition, CELESTIAL
 import { InspectorData, paintTelemetry } from './inspector.jsx';
 import { Horizon, initialTelescope, observationRotation, surfaceCamera, surfaceFrame, TelescopeControls, TelescopeHud, TelescopeSurface, zoomTelescope } from './telescope.jsx';
 import { CloseupModel, isRockyCloseup, spacecraftRadius, spacecraftSpanMeters } from './closeup-model.jsx';
+import { Replay } from './replay.jsx';
 
 const atlasIds = new Set(atlasBodies.map(body => body.id));
 const layersDefault = { Planets: true, 'Dwarf Planets': true, 'Major Moons': true, Asteroids: true, Comets: true, Constellations: false, 'Constellation boundaries': false, Spacecraft: true, Trails: true, Orbits: true, Labels: true, Icons: true, 'Earth Orbiters': true, Heliosphere: true, 'Oort Cloud': true, 'Gentle Star Drift': true };
@@ -1173,6 +1174,7 @@ const initialMode = ['timeline', 'date', 'demo'].includes(deepMode) ? deepMode :
 const defaultRange = date => ({ start: +date, end: clampDate(+date + day * 365) });
 
 function Viewer() {
+  const [replay,setReplay] = useState(false);
   const [nasaLibrary, setNasaLibrary] = useState(null);
   const sourceModels = useSceneCatalog();
   const [outlookScale, setOutlookScale] = useState(startOutlook);
@@ -1394,7 +1396,7 @@ function Viewer() {
   const travelText = measurement && lightTime(measurement.lightTimeSeconds);
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || replay) return;
     const range = mode === 'timeline' ? timeline : null;
     const signedRate = range ? (range.end - range.start) / 20000 * speed
       : simulationRate(rate) * (mode === 'demo' ? speed : 1);
@@ -1418,7 +1420,7 @@ function Viewer() {
     }
     animation = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animation);
-  }, [playing, rate, live, timeline, mode, speed]);
+  }, [playing, rate, live, timeline, mode, speed, replay]);
 
   useEffect(() => {
     if (!tour || !selectedBodyId) return;
@@ -1709,7 +1711,7 @@ function Viewer() {
   return <div className="fly-hud-root" data-route-open={routeOpen} data-ui-hidden={!interfaceVisible} data-outlook={outlookScale} data-inspector-collapsed={['Toolbox', 'View Options', 'Layers', 'Observing Location'].includes(instrument)}>
     <div id="orbit-map" className="fly-canvas" ref={mapCanvas}>
     <ViewerBoundary>
-      <Canvas frameloop={mapVisible && instrument !== 'Explore' ? "always" : "never"} dpr={highDefinition ? [1, 1.4] : 1} gl={{ antialias: true, logarithmicDepthBuffer: true }}
+      <Canvas frameloop={mapVisible && !replay && instrument !== 'Explore' ? "always" : "never"} dpr={highDefinition ? [1, 1.4] : 1} gl={{ antialias: true, logarithmicDepthBuffer: true }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
@@ -1764,6 +1766,7 @@ function Viewer() {
     </nav>}
     <nav className="fly-rail" aria-label="Map tools">
       <button type="button" title="NASA 3D Model Library" aria-label="NASA 3D Model Library" onClick={() => setNasaLibrary({})}>◈</button>
+      <button type="button" title="Event timeline · NASA replays" aria-label="Event timeline" onClick={() => {setTour(false);setReplay(true)}}>◴</button>
       <button type="button" title="Search" aria-label="Search" aria-expanded={instrument === 'Explore'} onClick={() => toggleInstrument('Explore')}>⌕</button>
       <button type="button" title="Measure Distance" aria-label="Measure Distance from toolbar" aria-pressed={measuring}
         onClick={() => { if (!localView) switchOutlook('system'); setMeasuring(!measuring); }}>↔</button>
@@ -1864,6 +1867,7 @@ function Viewer() {
     }}>
       <section className="fly-controls fly-location" aria-label="Solar System navigation">
         <h2>Solar System</h2>
+        <button type="button" onClick={() => {setTour(false);setReplay(true)}}>Events · Mission replay &amp; eclipses</button>
         <div className="fly-location-controls">
         <label htmlFor="fly-target">Locate</label>
         <select id="fly-target" value={selectedBodyId ?? ''} onChange={event => { setTelescope(false); choose(event.target.value); }}>
@@ -1982,6 +1986,7 @@ function Viewer() {
       </>}
     </aside>}
     {nasaLibrary && <NasaModelLibrary initialName={nasaLibrary.name} close={() => setNasaLibrary(null)} />}
+    {replay && <Replay close={() => setReplay(false)} />}
     <TimeArc barRef={timeBar} date={simDate} live={live} playing={playing} rate={rate} mode={mode} speed={speed}
       onLive={goLive} onRate={setRateControl} onStep={step} onPlay={() => {
         if (playing) setLive(false);

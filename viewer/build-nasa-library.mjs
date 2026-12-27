@@ -54,7 +54,7 @@ async function scienceEntry(entry) {
     if (!response) continue;
     const html = await response.text();
     const urls = [...new Set((html.match(/https?:[^"'<>\s]+\.glb/gi) ?? [])
-      .filter(url => new URL(url).hostname === 'assets.science.nasa.gov'))];
+      .filter(url => ['assets.science.nasa.gov', 'science.nasa.gov'].includes(new URL(url).hostname))) ];
     for (const url of urls.slice(0, 1)) found.push({ ...entry, source, url });
     if (found.length && entry.name !== 'Earth') break;
   }

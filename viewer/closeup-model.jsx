@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const models = {
@@ -57,21 +58,34 @@ export function isRockyCloseup(body) {
   return body.layer === 'Asteroids' || body.layer === 'Comets';
 }
 
+function normalizeModel(scene, fit) {
+  scene.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(scene, true);
+  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+  const span = bounds.getSize(new THREE.Vector3());
+  if (fit === 'body') sphere.radius = Math.max(span.x, span.y, span.z) / 2;
+  if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) throw new Error('Empty model');
+  const normalized = new THREE.Group();
+  normalized.add(scene);
+  normalized.scale.setScalar(1 / sphere.radius);
+  normalized.position.copy(sphere.center).multiplyScalar(-1 / sphere.radius);
+  return normalized;
+}
+
+export async function loadArchiveModel(url, fit = 'sphere') {
+  try {
+    const source = url.endsWith('.obj') ? await new OBJLoader().loadAsync(url) : (await loader.loadAsync(url)).scene;
+    return normalizeModel(source, fit);
+  } catch {
+    return null;
+  }
+}
+
 function normalizedModel(slug) {
   if (!cache.has(slug)) {
-    cache.set(slug, loader.loadAsync(assets + slug + '.glb').then(({ scene }) => {
-      scene.updateMatrixWorld(true);
-      const bounds = new THREE.Box3().setFromObject(scene, true);
-      const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-      if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) throw new Error('Empty model');
-      const normalized = new THREE.Group();
-      normalized.add(scene);
-      normalized.scale.setScalar(1 / sphere.radius);
-      normalized.position.copy(sphere.center).multiplyScalar(-1 / sphere.radius);
-      return normalized;
-    }).catch(() => {
-      cache.delete(slug);
-      return null;
+    cache.set(slug, loadArchiveModel(assets + slug + '.glb').then(model => {
+      if (!model) cache.delete(slug);
+      return model;
     }));
   }
   return cache.get(slug);

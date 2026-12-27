@@ -81,13 +81,15 @@ export function InspectorImage({ item }) {
   </figure>;
 }
 
-export function InspectorData({ item, telemetry }) {
+export function InspectorData({ item, telemetry, sourceModel }) {
   const numeric = (value, unit) => value == null ? 'Unavailable' : precise.format(value) + ' ' + unit;
   return <>
     <span className="fly-category-badge">{headings[item.category]}</span>
     <InspectorImage key={item.id} item={item} />
     <p>{item.description}</p>
-    {modelSource(item.id) ? <p className="fly-data-note">3D model from NASA’s public collection.</p>
+    {sourceModel ? <p className="fly-data-note">Scene model · <a href={sourceModel.source} target="_blank" rel="noreferrer">
+      {sourceModel.credit ?? 'NASA model archive'}
+    </a></p> : modelSource(item.id) ? <p className="fly-data-note">3D model from NASA’s public collection.</p>
       : (['spacecraft', 'asteroid', 'comet'].includes(item.category) &&
         <p className="fly-data-note">The 3D close-up is an illustration. Image credits appear below each photo.</p>)}
     {item.approximate && <p className="fly-data-note">Uses modeled positions. Precision varies with the simulation date.</p>}

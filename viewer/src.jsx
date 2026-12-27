@@ -1,3 +1,4 @@
+import { NasaModelLibrary } from './nasa-library.jsx';
 import { createTrackingFrame, flyToTarget, startTargetFlight, trackTarget } from './target-tracking.mjs';
 import { VoyagerLabels, voyagers } from './heliosphere.jsx';
 import { simulationRate, TimeArc } from './time-arc.jsx';
@@ -1028,6 +1029,7 @@ const initialMode = ['timeline', 'date', 'demo'].includes(deepMode) ? deepMode :
 const defaultRange = date => ({ start: +date, end: clampDate(+date + day * 365) });
 
 function Viewer() {
+  const [nasaLibrary, setNasaLibrary] = useState(null);
   const [outlookScale, setOutlookScale] = useState(startOutlook);
   const cosmicLabels = useRef({});
   const voyagerLabels = useRef({});
@@ -1557,6 +1559,7 @@ function Viewer() {
         onClick={() => { if (step.id !== outlookScale) switchOutlook(step.id); }}>{step.name}</button>)}
     </nav>
     <nav className="fly-rail" aria-label="Map tools">
+      <button type="button" title="NASA 3D Model Library" aria-label="NASA 3D Model Library" onClick={() => setNasaLibrary({})}>◈</button>
       <button type="button" title="Search" aria-label="Search" aria-expanded={instrument === 'Explore'} onClick={() => toggleInstrument('Explore')}>⌕</button>
       <button type="button" title="Measure Distance" aria-label="Measure Distance from toolbar" aria-pressed={measuring}
         onClick={() => { if (!localView) switchOutlook('system'); setMeasuring(!measuring); }}>↔</button>
@@ -1714,6 +1717,7 @@ function Viewer() {
         <button type="button" onClick={closeInspector} aria-label="Close body details">×</button>
       </div>
       <InspectorData item={inspected} telemetry={telemetry} />
+      <button type="button" onClick={() => setNasaLibrary({ name: inspected.name })}>Find NASA 3D model</button>
       {activeSatellite && <button type="button" onClick={() => setInstrument('Info')}>Earth ground track</button>}
       {missionById.get(inspected.id)?.waypoints && !positionOnMission(missionById.get(inspected.id), +simDate) &&
         <button type="button" onClick={() => {
@@ -1742,6 +1746,7 @@ function Viewer() {
           onClick={() => openTelescope(inspected.id)}>Open Telescope Mode</button>}
       </div>
     </aside>}
+    {nasaLibrary && <NasaModelLibrary initialName={nasaLibrary.name} close={() => setNasaLibrary(null)} />}
     <TimeArc barRef={timeBar} date={simDate} live={live} playing={playing} rate={rate} mode={mode} speed={speed}
       onLive={goLive} onRate={setRateControl} onStep={step} onPlay={() => {
         if (playing) setLive(false);

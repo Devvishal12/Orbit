@@ -1,3 +1,4 @@
+import { SceneSourceModel, sceneModelFor, useSceneCatalog } from './scene-models.jsx';
 import { NasaModelLibrary } from './nasa-library.jsx';
 import { createTrackingFrame, flyToTarget, startTargetFlight, trackTarget } from './target-tracking.mjs';
 import { VoyagerLabels, voyagers } from './heliosphere.jsx';
@@ -275,21 +276,33 @@ function ReferenceMeridian({ size }) {
   </line>;
 }
 
-function Bodies({ register, radius, select, hover, show, lighting, trueScale, sceneBodies, earthTexture, highDefinition, detailId, parentId }) {
+function Bodies({ register, radius, select, hover, show, lighting, sceneBodies, earthTexture, highDefinition, detailId, parentId, sourceModels }) {
   const { previews, details } = usePlanetSurfaces(textureIds.has(detailId) ? detailId : parentId, highDefinition);
   const corona = useRef();
   useFrame(({ camera }) => {
     if (corona.current) corona.current.quaternion.copy(camera.quaternion);
   });
   return sceneBodies.map(body => {
+    const item = CELESTIAL_REGISTRY.get(body.id);
+    const category = item?.category === 'dwarf' ? 'Dwarf planet'
+      : item ? item.category[0].toUpperCase() + item.category.slice(1) : 'Moon';
+    const archive = sceneModelFor(sourceModels, body.id, item?.name ?? body.id, category);
+    return <OrbitBody key={body.id} body={body} register={register} size={radius(body)} select={select}
+      hover={hover} visible={show(body)} lighting={lighting} earthTexture={earthTexture} corona={corona}
+      archive={archive} detailed={detailId === body.id}
+      nearby={detailId === body.id || parentId === body.id || Boolean(details[body.id])}
+      texture={details[body.id] ?? previews[body.id] ?? fallbackSurface(body.color)} />;
+  });
+}
+
+function OrbitBody({ body, register, size, select, hover, visible, lighting, earthTexture, corona, archive,
+  detailed, nearby, texture }) {
     const rings = ringSizes[body.id];
     const atmosphere = globeDetails[body.id]?.atmosphere;
-    const size = radius(body);
-    const detailed = detailId === body.id;
-    const texture = details[body.id] ?? previews[body.id] ?? fallbackSurface(body.color);
-    const nearby = detailed || parentId === body.id || Boolean(details[body.id]);
     const rock = detailed && isRockyCloseup(body);
-    return <group key={body.id} ref={object => register(body.id, object)} visible={show(body)}>
+    const [sourceReady, setSourceReady] = useState(false);
+    const saturn = body.id === 'Saturn';
+    return <group ref={object => register(body.id, object)} visible={visible}>
       <group name="axialTiltGroup" quaternion={tilts[body.id]}>
       <group name="siderealSpin">
       <group scale={size} name="body-visual"
@@ -297,11 +310,14 @@ function Bodies({ register, radius, select, hover, show, lighting, trueScale, sc
         onPointerOver={event => { event.stopPropagation(); hover(body.id); }}
         onPointerOut={() => hover(null)}
       >
-        {rock ? <CloseupModel id={body.id} type="rock" color={body.color} /> : <mesh geometry={nearby ? detailSphere : overviewSphere}>
-          {body.id === 'Sun' || lighting === 'Flood'
-            ? <meshBasicMaterial map={texture} />
-            : <meshStandardMaterial map={texture} roughness={1} />}
-        </mesh>}
+        <SceneSourceModel entry={archive} radius={size} force={detailed} onReady={setSourceReady}
+          enabled={visible && !(body.id === 'Earth' && earthTexture)} modelScale={saturn ? rings[1] : 1}>
+          {rock ? <CloseupModel id={body.id} type="rock" color={body.color} /> : <mesh geometry={nearby ? detailSphere : overviewSphere}>
+            {body.id === 'Sun' || lighting === 'Flood'
+              ? <meshBasicMaterial map={texture} />
+              : <meshStandardMaterial map={texture} roughness={1} />}
+          </mesh>}
+        </SceneSourceModel>
       </group>
       {nearby && body.id === 'Earth' && earthTexture && <mesh raycast={() => null}>
         <sphereGeometry args={[size * 1.001, 48, 32]} />
@@ -318,7 +334,7 @@ function Bodies({ register, radius, select, hover, show, lighting, trueScale, sc
         <planeGeometry args={[size * 6.5, size * 6.5]} />
         <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={coronaFragment} depthWrite={false} transparent blending={THREE.AdditiveBlending} />
       </mesh>}
-      {rings && <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+      {rings && !(saturn && sourceReady) && <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
         <ringGeometry args={[size * rings[0], size * rings[1], nearby ? 96 : 28]} />
         {body.id === 'Saturn' && nearby
           ? <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={saturnRingFragment}
@@ -328,7 +344,6 @@ function Bodies({ register, radius, select, hover, show, lighting, trueScale, sc
       </mesh>}
       </group>
     </group>;
-  });
 }
 
 // Use a screen-sized hit corridor so distant orbit lines remain selectable without widening their visual stroke.
@@ -432,7 +447,7 @@ function drawMeasurement(pair, relative, camera, size, line, ticks, badge) {
   }
 }
 
-function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, trailEpoch, telescope, site, adjustSite, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite }) {
+function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, trailEpoch, telescope, site, adjustSite, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite, sourceModels }) {
   const { camera, gl, scene } = useThree();
   const orbitRaycast = useOrbitRaycast(!telescope);
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl]);
@@ -919,7 +934,10 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     </group>}
     {selectedCraft && !telescope && <group ref={craftModel} name="focused-spacecraft" visible={false} scale={craftSize}
       onClick={event => { if (craftModel.current?.visible) { event.stopPropagation(); select(selected); } }}>
-      <CloseupModel id={selected} type="spacecraft" />
+      <SceneSourceModel entry={sceneModelFor(sourceModels, selected, selectedItem.name, 'Spacecraft')} radius={craftSize}
+        fit="sphere" force>
+        <CloseupModel id={selected} type="spacecraft" />
+      </SceneSourceModel>
     </group>}
     {telescope && <Horizon meshRef={horizon} uniforms={horizonUniforms} />}
     {layers.Constellations && <Constellations labels={constellationLabels} visibility={constellationVisibility} tracking={tracking} />}
@@ -929,10 +947,14 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     {layers.Spacecraft && <Spacecraft routes={catalogMissions} hovered={hovered} onHover={hover}
       trailFor={id => CELESTIAL_REGISTRY.get(id)?.trailColor} stateRef={stateRef} relativeRef={relativeRef}
       trueScale={trueScale} toSpace={spaceVector} icons={layers.Icons} trails={layers.Trails} activeMission={selected ?? missionNote?.name}
-      selectMission={selectMission} orbitRaycast={orbitRaycast} labels={spacecraftLabels} modelId={!telescope && selectedCraft ? selected : null} />}
+      selectMission={selectMission} orbitRaycast={orbitRaycast}
+      sourceFor={id => sceneModelFor(sourceModels, id, CELESTIAL_REGISTRY.get(id)?.name, 'Spacecraft')}
+      modelRadius={id => spacecraftRadius(id, trueScale, 0)} labels={spacecraftLabels} modelId={!telescope && selectedCraft ? selected : null} />}
     {layers['Earth Orbiters'] && <EarthOrbiters relativeRef={relativeRef} elements={earthElements}
       trueScale={trueScale} earthRadius={radius(bodiesById.Earth)} orbits={layers.Orbits} active={activeSatellite ?? satellitesById.get(selected)}
-      onSelect={selectSatellite} orbitRaycast={orbitRaycast} modelId={!telescope && selectedCraft ? selected : null} />}
+      onSelect={selectSatellite} orbitRaycast={orbitRaycast}
+      sourceFor={id => sceneModelFor(sourceModels, id, CELESTIAL_REGISTRY.get(id)?.name, 'Spacecraft')}
+      modelRadius={id => spacecraftRadius(id, trueScale, radius(bodiesById.Earth))} modelId={!telescope && selectedCraft ? selected : null} />}
     <line ref={connector} visible={false} frustumCulled={false} raycast={() => null} renderOrder={4}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[new Float32Array(6), 3]} />
@@ -960,7 +982,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
           const body = id === extra?.body.id ? extra.body : bodiesById[id];
         if (show(body) && (!telescope || (id !== selected && relativeRef.current?.relative[id]?.clone()
           .sub(camera.position).dot(surface.zenith) >= 0))) select(id);
-        }} hover={hover} show={body => (!telescope || body.id !== selected) && show(body)} lighting={lighting} trueScale={trueScale} earthTexture={earthTexture} highDefinition={highDefinition} detailId={selected} parentId={detailParent} />
+        }} hover={hover} show={body => (!telescope || body.id !== selected) && show(body)} lighting={lighting} trueScale={trueScale} earthTexture={earthTexture} highDefinition={highDefinition} detailId={selected} parentId={detailParent} sourceModels={sourceModels} />
     </Suspense>
   </>;
 }
@@ -1030,6 +1052,7 @@ const defaultRange = date => ({ start: +date, end: clampDate(+date + day * 365) 
 
 function Viewer() {
   const [nasaLibrary, setNasaLibrary] = useState(null);
+  const sourceModels = useSceneCatalog();
   const [outlookScale, setOutlookScale] = useState(startOutlook);
   const cosmicLabels = useRef({});
   const voyagerLabels = useRef({});
@@ -1511,7 +1534,7 @@ function Viewer() {
           pair={measurement ? pair : []} badge={badge} category={category} zoomReadout={zoomReadout} extra={extra} telescope={telescope} site={site} adjustSite={adjustSite}
           earthTexture={earthTexture} highDefinition={highDefinition} trailEpoch={trailDate(simDate)}
           missionNote={missionNote} selectMission={showMission} spacecraftLabels={spacecraftLabels} constellationLabels={constellationLabels}
-          earthElements={earthElements} activeSatellite={activeSatellite} selectSatellite={showSatellite} />
+          earthElements={earthElements} activeSatellite={activeSatellite} selectSatellite={showSatellite} sourceModels={sourceModels} />
           : <CosmicScene key={outlookScale} scale={outlookScale} command={cosmicCommand}
             onScale={switchOutlook} voyager={voyager} selectVoyager={setVoyager} layers={layers} stateRef={stateRef} labels={cosmicLabels} dateRef={date} voyagerLabels={voyagerLabels}
             motion={playing && !matchMedia('(prefers-reduced-motion: reduce)').matches} />}
@@ -1716,7 +1739,7 @@ function Viewer() {
         <h3><span aria-hidden="true" />{inspected.name}</h3>
         <button type="button" onClick={closeInspector} aria-label="Close body details">×</button>
       </div>
-      <InspectorData item={inspected} telemetry={telemetry} />
+      <InspectorData item={inspected} telemetry={telemetry} sourceModel={sceneModelFor(sourceModels, inspected.id, inspected.name)} />
       <button type="button" onClick={() => setNasaLibrary({ name: inspected.name })}>Find NASA 3D model</button>
       {activeSatellite && <button type="button" onClick={() => setInstrument('Info')}>Earth ground track</button>}
       {missionById.get(inspected.id)?.waypoints && !positionOnMission(missionById.get(inspected.id), +simDate) &&

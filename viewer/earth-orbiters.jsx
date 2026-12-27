@@ -15,7 +15,7 @@ export function orbitVector(ecliptic, earthRadius, trueScale) {
   return vector.setLength(radius);
 }
 
-function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, orbits, selected, onSelect, ground, modelVisible }) {
+function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, orbits, selected, onSelect, ground, modelVisible, orbitRaycast }) {
   const group = useRef(), marker = useRef(), track = useRef();
   const last = useRef(null);
   const positions = useMemo(() => new Float32Array((sampleCount + 1) * 3), []);
@@ -61,7 +61,8 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, or
   }, -0.25);
   const color = selected ? '#ffcb79' : '#7eddfa';
   return <group ref={group} visible={false}>
-    {orbits && <line ref={track} frustumCulled={false} raycast={() => null}>
+    {orbits && <line ref={track} frustumCulled={false} raycast={orbitRaycast}
+      onClick={event => { event.stopPropagation(); onSelect(satellite); }}>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry>
       <lineBasicMaterial color={color} transparent opacity={selected ? 0.8 : 0.31} depthWrite={false} />
     </line>}
@@ -76,7 +77,7 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, or
   </group>;
 }
 
-export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, orbits, active, onSelect, modelId }) {
+export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, orbits, active, onSelect, modelId, orbitRaycast }) {
   const ground = useRef(new THREE.Vector3());
   const groundDot = useRef();
   const frame = useRef();
@@ -101,7 +102,7 @@ export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, o
     {earthSatellites.filter(satellite => elements[satellite.id]).map(satellite => <SatelliteOrbit
       key={satellite.id} satellite={satellite} elements={elements[satellite.id]} frame={frame}
       trueScale={trueScale} earthRadius={earthRadius} orbits={orbits} selected={active?.id === satellite.id}
-      onSelect={onSelect} ground={ground} modelVisible={modelId === (satellite.id === 20580 ? 'Hubble Space Telescope' : 'sat-' + satellite.id)} />)}
+      onSelect={onSelect} orbitRaycast={orbitRaycast} ground={ground} modelVisible={modelId === (satellite.id === 20580 ? 'Hubble Space Telescope' : 'sat-' + satellite.id)} />)}
     <mesh ref={groundDot} visible={false} raycast={() => null}>
       <sphereGeometry args={[earthRadius * 0.033, 12, 8]} />
       <meshBasicMaterial color="#ffc580" />

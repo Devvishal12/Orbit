@@ -4,6 +4,16 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadArchiveModel } from './closeup-model.jsx';
 
 let catalogRequest;
+function disposeModel(model) {
+  model?.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry?.dispose();
+    for (const material of [node.material].flat()) {
+      for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+      material.dispose();
+    }
+  });
+}
 function catalog() {
   catalogRequest ??= fetch('./assets/nasa-library/catalog.json').then(response => {
     if (!response.ok) throw new Error('Missing NASA catalog');
@@ -59,12 +69,14 @@ export function NasaModelLibrary({ initialName, close }) {
     setModelError(false);
     if (!selected) return;
     let active = true;
+    let resource;
     loadArchiveModel(selected.url).then(object => {
-      if (!active) return;
+      if (!active) { disposeModel(object); return; }
+      resource = object;
       setModel(object ? { url: selected.url, object } : null);
       if (!object) setModelError(true);
     });
-    return () => { active = false; };
+    return () => { active = false; disposeModel(resource); };
   }, [selected?.url]);
 
   return <dialog ref={dialog} onClose={close} aria-labelledby="nasa-library-heading"
@@ -95,7 +107,7 @@ export function NasaModelLibrary({ initialName, close }) {
             <ModelScene object={model.object} />
           </Canvas> : <p role="status" style={{ padding: 12 }}>{modelError ? 'This model could not render here. Its original NASA page is linked below.' : 'Loading ' + selected.name + '…'}</p>}
         </div>
-        <p><a href={selected.source} target="_blank" rel="noreferrer">{selected.name} · official NASA source</a></p>
+        <p><a href={selected.source} target="_blank" rel="noreferrer">{selected.credit ?? 'Official NASA source'}</a></p>
       </> : <p>No downloadable models match this filter. <button type="button" onClick={() => { setKind(''); setQuery(''); }}>Show all models</button></p>}
     </>}
   </dialog>;

@@ -118,8 +118,22 @@ async function ryuguShape() {
     credit: 'JAXA Hayabusa2 · Watanabe et al. (2019)' }];
 }
 
-const [scienceModels, archiveModels, cometModels, jaxaModels] = await Promise.all([parallel(entries, scienceEntry), githubEntries(), rosettaShape(), ryuguShape()]);
-const candidates = [...new Map([...scienceModels, ...archiveModels, ...moonModels, ...cometModels, ...jaxaModels].map(entry => [entry.url, entry])).values()];
+async function damitShapes() {
+  const origin = 'https://damit.cuni.cz';
+  return (await Promise.all([['Pallas', 102], ['Psyche', 1806]].map(async ([name, id]) => {
+    const file = 'generated_files/open/AsteroidModel/' + id + '/shape.obj';
+    const response = await fetchOK(origin + '/projects/damit/' + file) ?? await fetchOK(origin + '/' + file);
+    const mesh = await response?.text();
+    if (!mesh || !/^v\s/m.test(mesh) || !/^f\s/m.test(mesh)) return null;
+    const filename = slug(name) + '-damit.obj';
+    await writeFile(new URL(filename, output), mesh);
+    return { name, category: 'Asteroid', source: origin + '/projects/damit/asteroid_models/view/' + id,
+      url: './assets/nasa-library/' + filename, credit: 'DAMIT · Astronomical Institute of Charles University · CC BY 4.0' };
+  }))).filter(Boolean);
+}
+
+const [scienceModels, archiveModels, cometModels, jaxaModels, damitModels] = await Promise.all([parallel(entries, scienceEntry), githubEntries(), rosettaShape(), ryuguShape(), damitShapes()]);
+const candidates = [...new Map([...scienceModels, ...archiveModels, ...moonModels, ...cometModels, ...jaxaModels, ...damitModels].map(entry => [entry.url, entry])).values()];
 const models = (await parallel(candidates, async entry => {
   if (entry.url.startsWith('./') || entry.url.includes('raw.githubusercontent.com')) return [entry];
   const probe = await fetchOK(entry.url, { method: 'HEAD', headers: { Origin: 'https://orbit-ashy-eta-86.vercel.app' } });

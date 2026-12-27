@@ -49,7 +49,12 @@ void main() {
   vOpacity = aAlpha;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp(aSize * 105.0 / max(12.0, -mv.z), 1.0, 31.0);
+  #ifdef SKY_DOME
+    // A sky direction has no perspective size. Keep the star footprint stable.
+    gl_PointSize = max(1.65, aSize * 1.35);
+  #else
+    gl_PointSize = clamp(aSize * 105.0 / max(12.0, -mv.z), 1.0, 31.0);
+  #endif
   #include <logdepthbuf_vertex>
 }`;
 const pointFragment = `

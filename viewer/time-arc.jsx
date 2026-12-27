@@ -42,10 +42,14 @@ export function TimeArc({ barRef, date, live, playing, rate, mode, speed, onLive
       <input type="range" min="-7" max="7" step="0.05" value={rate} aria-label="Simulation rate"
         aria-valuetext={rateLabel(rate)} onChange={event => onRate(Number(event.target.value))} />
     </div>
-    <details className="fly-arc-extra"><summary>Time controls</summary><div>
+    <div className="fly-transport" role="group" aria-label="Time controls">
+      <button type="button" aria-label="Reverse one day per second" title="Reverse one day per second"
+        aria-pressed={playing && rate === -3 && mode !== 'timeline'} onClick={() => onRate(-3)}>«</button>
       <button type="button" onClick={() => onStep(-1)} aria-label="Step backward one day">−1 day</button>
       <button className="fly-play" type="button" onClick={onPlay}>{playing ? 'Pause' : 'Play'}</button>
       <button type="button" onClick={() => onStep(1)} aria-label="Step forward one day">+1 day</button>
-    </div></details>
+      <button type="button" aria-label="Forward one day per second" title="Forward one day per second"
+        aria-pressed={playing && rate === 3 && mode !== 'timeline'} onClick={() => onRate(3)}>»</button>
+    </div>
   </div>;
 }

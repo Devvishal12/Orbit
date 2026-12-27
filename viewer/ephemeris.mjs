@@ -254,6 +254,18 @@ export function measureDistance(vectors, a, b) {
 }
 
 export function orbitSamples(body, date) {
+  // Equal time steps cut across perihelion on eccentric paths such as Halley's.
+  // Sample equal eccentric anomalies and recover time via Kepler's equation.
+  if (body.smallBody) {
+    const [epoch, , e, , , , anomaly, motion] = smallBodyEpochs[body.id.toLowerCase()];
+    return Array.from({ length: 360 }, (_, index) => {
+      const E = tau * index / 360;
+      const degrees = (E - e * Math.sin(E)) / radians;
+      const tt = epoch - j2000 + (degrees - anomaly) / motion;
+      const time = MakeTime(tt);
+      return positionOf(body, MakeTime(tt - (time.tt - time.ut)));
+    });
+  }
   return Array.from({ length: 180 }, (_, index) =>
     positionOf(body, MakeTime(new Date(+date + index * body.period * day / 180))));
 }

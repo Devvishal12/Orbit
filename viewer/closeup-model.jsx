@@ -58,9 +58,12 @@ export function isRockyCloseup(body) {
   return body.layer === 'Asteroids' || body.layer === 'Comets';
 }
 
-function normalizeModel(scene) {
+function normalizeModel(scene, fit) {
   scene.updateMatrixWorld(true);
-  const sphere = new THREE.Box3().setFromObject(scene, true).getBoundingSphere(new THREE.Sphere());
+  const bounds = new THREE.Box3().setFromObject(scene, true);
+  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+  const span = bounds.getSize(new THREE.Vector3());
+  if (fit === 'body') sphere.radius = Math.max(span.x, span.y, span.z) / 2;
   if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) throw new Error('Empty model');
   const normalized = new THREE.Group();
   normalized.add(scene);
@@ -69,10 +72,10 @@ function normalizeModel(scene) {
   return normalized;
 }
 
-export async function loadArchiveModel(url) {
+export async function loadArchiveModel(url, fit = 'sphere') {
   try {
     const source = url.endsWith('.obj') ? await new OBJLoader().loadAsync(url) : (await loader.loadAsync(url)).scene;
-    return normalizeModel(source);
+    return normalizeModel(source, fit);
   } catch {
     return null;
   }

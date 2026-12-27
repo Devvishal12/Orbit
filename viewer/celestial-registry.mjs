@@ -189,18 +189,13 @@ export function catalogPosition(id, time, vectors, elements) {
   if (satellite) {
     const state = satellitePosition(elements?.[satellite.id], new Date(time));
     if (state) return state.ecliptic.map((value, index) => value / au + vectors.Earth[index]);
-    if (satellite.id !== 20580) return null;
+    return null; // Never substitute a synthetic orbit when the TLE is unavailable.
   }
   const mission = missionById.get(id);
   if (!mission) return null;
   if (!mission.modeled) return positionOnMission(mission, time);
   if (time < Date.parse(mission.start)) return null;
-  if (mission.modeled === 'earthOrbit') {
-    const angle = (time / day % 0.0662) / 0.0662 * Math.PI * 2;
-    const radius = 6908 / au;
-    return vectors.Earth.map((value, index) =>
-      value + radius * [Math.cos(angle), 0.78 * Math.sin(angle), 0.63 * Math.sin(angle)][index]);
-  }
+  if (mission.modeled !== 'surface') return null;
   const lat = 18.45 * Math.PI / 180;
   const angle = -77.45 * Math.PI / 180 - marsOrientation.phase
     - ((julianDate(new Date(time)) - j2000) * 24 / marsOrientation.hours % 1) * Math.PI * 2;

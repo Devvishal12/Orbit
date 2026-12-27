@@ -19,13 +19,22 @@ const historical = additionalJourneys.map(mission => ({
 })).filter(mission => mission.waypoints.length > 1);
 
 // JPL Horizons spacecraft state vectors, heliocentric J2000 ecliptic AU and AU/day.
+// For modern Horizons samples TT-UTC is 37 leap seconds + 32.184 s.
+// TDB-TT is below 2 ms. Preserve the legacy conversion for older archives.
+function waypoints(samples) {
+  return samples.map(([jd, x,y,z, vx,vy,vz]) => ({
+    time: jd >= 2457754.501 ? Math.round((jd - 2440587.5)*day - 69184)
+      : +AstroTime.FromTerrestrialTime(jd - 2451545).date,
+    point:[x,y,z], velocity:[vx,vy,vz]
+  }));
+}
 export const missions = [...horizonsSpacecraft.map(mission => ({
   ...mission,
-  waypoints: mission.samples.map(([jd, ...state]) => ({
-    time: +AstroTime.FromTerrestrialTime(jd - 2451545).date,
-    point: state.slice(0, 3),
-    velocity: state.slice(3),
-  })),
+  waypoints: waypoints(mission.samples),
+  reference: mission.reference && {
+    body: bodies.find(body => body.id === mission.reference.name),
+    waypoints: waypoints(mission.reference.samples)
+  }
 })), ...historical];
 
 const skyRotation = Rotation_EQJ_ECL();
@@ -254,12 +263,31 @@ function resolveWaypoint(waypoint) {
   }
   return waypointCache.get(waypoint);
 }
-export function positionOnMission(route, time) {
-  const index = route.waypoints.findIndex((stop, i) => i > 0 && time <= stop.time);
-  if (index < 1 || time < route.waypoints[0].time) return null;
-  const a = resolveWaypoint(route.waypoints[index - 1]);
-  const b = resolveWaypoint(route.waypoints[index]);
+function interpolateState(stops, time) {
+  if (stops.length < 2 || !Number.isFinite(time) || time < stops[0].time || time > stops.at(-1).time) return null;
+  let low = 0, high = stops.length - 1;
+  while (high - low > 1) {
+    const mid = (low + high) >>> 1;
+    if (stops[mid].time < time) low = mid;
+    else high = mid;
+  }
+  const a = resolveWaypoint(stops[low]), b = resolveWaypoint(stops[high]);
   return spacecraftVector(a, b, (time - a.time) / (b.time - a.time));
+}
+
+export function positionOnMission(route, time) {
+  const point = interpolateState(route.waypoints, time);
+  if (!point || !route.reference) return point;
+  // Preserve the JPL planet-relative displacement even when the viewer's
+  // planetary ephemeris differs from DE441 by more than the orbital altitude.
+  const origin = interpolateState(route.reference.waypoints, time);
+  if (!origin) return point;
+  const local = point.map((x,i) => x - origin[i]);
+  const km = Math.hypot(...local) * au;
+  if (km > 10000000) return point;
+  const weight = 1 - THREE.MathUtils.smoothstep(km, 6000000, 10000000);
+  const parent = positionOf(route.reference.body, MakeTime(new Date(time)));
+  return point.map((x,i) => x + weight * (parent[i] - origin[i]));
 }
 function SpacecraftPath({ register, color, opacity, raycast, onSelect }) {
   const positions = useMemo(() => new Float32Array(spacecraftTrailPoints * 3), []);

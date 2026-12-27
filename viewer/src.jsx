@@ -748,7 +748,7 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
     if (motion.revision !== seekRevision) {
       motion.revision = seekRevision;
       motion.from = motion.last;
-      motion.elapsed = frame.previousScale === trueScale ? 0 : 1;
+      motion.elapsed = !trueScale && frame.previousScale === trueScale ? 0 : 1;
     }
     if (frame.previousScale !== trueScale) motion.elapsed = 1;
     motion.elapsed = Math.min(1, motion.elapsed + delta / 0.24);
@@ -770,11 +770,13 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
       const point = catalogPosition(mission.name, +date.current, vectors, earthElements);
       if (!point) continue;
       vectors[mission.name] = point;
-      const parent = bodiesById[mission.parent ?? CELESTIAL_REGISTRY.get(mission.name)?.parentId];
+      const parent = mission.reference?.body ?? bodiesById[mission.parent ?? CELESTIAL_REGISTRY.get(mission.name)?.parentId];
       const center = parent && (positions[parent.id]
         ?? (parent.parent && positions[parent.parent]?.clone().add(locals[parent.id])));
       const local = center && parent.id !== 'Sun' ? point.map((value, index) => value - vectors[parent.id][index]) : null;
-      if (local && mission.modeled === 'earthOrbit') {
+      if (trueScale) {
+        positions[mission.name] = spaceVector(point, true);
+      } else if (local && mission.modeled === 'earthOrbit') {
         positions[mission.name] = positions.Earth.clone().add(
           orbitVector(local.map(value => value * au), visualRadius(parent, trueScale), trueScale));
       } else if (local && mission.modeled === 'surface') {
@@ -960,8 +962,9 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
             return beltPosition(index, +date.current + 3600000).map((value, i) => value - before[i]);
           }
           const mission = missionById.get(selected);
-          const before = mission?.waypoints && positionOnMission(mission, +date.current - 3600000);
-          const after = mission?.waypoints && positionOnMission(mission, +date.current + 3600000);
+          const stepMs = mission?.samples ? 30000 : 3600000;
+          const before = mission?.waypoints && positionOnMission(mission, +date.current - stepMs);
+          const after = mission?.waypoints && positionOnMission(mission, +date.current + stepMs);
           return before && after ? after.map((value, i) => value - before[i]) : null;
         }
         const step = Math.min(0.05, selectedBody.period / 200 || 0.005);
@@ -1292,7 +1295,7 @@ function Viewer() {
   const [hovered, setHovered] = useState(null);
   const [focused, setFocused] = useState(false);
   const [spinPreview, setSpinPreview] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [trueScale, setTrueScale] = useState(false);
+  const [trueScale, setTrueScale] = useState(true);
   const [toolsOpen, setToolsOpen] = useState(Boolean(initialMode));
   const [lighting, setLighting] = useState('Natural');
   const [interfaceVisible, setInterfaceVisible] = useState(true);
@@ -1350,14 +1353,15 @@ function Viewer() {
   }, []);
   const [layers, setLayers] = useState(layersDefault);
   const wantsEarthOrbits = mapVisible && (selectedBodyId === 'Earth' || satellitesById.has(selectedBodyId)) && layers['Earth Orbiters'];
+  const wantsHubble = mapVisible && layers.Spacecraft;
   useEffect(() => {
-    if (!wantsEarthOrbits) return;
+    if (!wantsEarthOrbits && !wantsHubble) return;
     const controller = new AbortController();
     let active = true;
     async function refresh() {
       setOrbitLoading(true);
       // A small pool prevents a close-up from starting nine upstream requests at once.
-      const queue = [...earthSatellites];
+      const queue = earthSatellites.filter(sat => wantsEarthOrbits || sat.id === 20580);
       await Promise.all(Array.from({ length: 3 }, async () => {
         while (queue.length && active) {
           const { id } = queue.shift();
@@ -1376,7 +1380,7 @@ function Viewer() {
     void refresh();
     const timer = setInterval(refresh, 30 * 60000);
     return () => { active = false; clearInterval(timer); controller.abort(); };
-  }, [wantsEarthOrbits]);
+  }, [wantsEarthOrbits, wantsHubble]);
   const [measuring, setMeasuring] = useState(false);
   const [pair, setPair] = useState(['', '']);
   const [unit, setUnit] = useState('AU');
@@ -2064,6 +2068,9 @@ function Viewer() {
         <a href={'https://science.nasa.gov/'+inspected.id.toLowerCase()+'/facts/'} target="_blank" rel="noreferrer">NASA · Planet facts</a>
         {inspected.id==='Saturn'&&<><p>From Saturn’s centre · C ring 74,658–92,000 km · B ring to 117,580 km · Cassini Division to 122,170 km · A ring to 136,775 km. Pan orbits in the Encke gap. Grain sizes and motion are exaggerated.</p><a href="https://pds-rings.seti.org/saturn/" target="_blank" rel="noreferrer">NASA PDS · Ring-Moon Systems</a></>}
       </details>}
+      {inspected.id==='Perseverance' && <p>Jezero landing site marker · not the rover’s current traverse.</p>}
+      {inspected.id==='Mars Reconnaissance Orbiter' && <p>High-resolution Mars-relative track Dec 2026 through 30 Jan 2027. Earlier samples only illustrate the transfer or Mars vicinity.</p>}
+      {inspected.id==='Hubble Space Telescope' && !catalogPosition(inspected.id,+simDate,distancesAt(simDate),earthElements) && <p>{orbitLoading?'Loading Hubble orbit…':'No recent orbital elements for this date.'}</p>}
       <InspectorData item={inspected} telemetry={telemetry} sourceModel={sceneModelFor(sourceModels, inspected.id, inspected.name, sourceCategory(inspected))} />
       <button type="button" onClick={() => setNasaLibrary({ name: inspected.name })}>Find NASA 3D model</button>
       {activeSatellite && <button type="button" onClick={() => setInstrument('Info')}>Earth ground track</button>}

@@ -86,6 +86,7 @@ export function SceneSourceModel({ entry, radius, force = false, enabled = true,
   const object = enabled && loaded?.url === url ? loaded?.object : null;
   useFrame(({ camera }) => {
     if (!url || !enabled || !anchor.current || near || force) return;
+    for (let node = anchor.current; node; node = node.parent) if (!node.visible) return;
     anchor.current.getWorldPosition(point);
     const distance = point.distanceTo(camera.position);
     const pixels = radius * size.height / (Math.max(distance, 1e-20) * Math.tan(MathUtils.degToRad(camera.fov / 2)));

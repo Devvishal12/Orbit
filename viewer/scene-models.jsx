@@ -21,6 +21,10 @@ const aliases = {
   Tiangong: ['Tiangong Space Station'],
   'Parker Solar Probe': ['Parker Solar Probe'],
   Mars: ['Mars', 'Planet Mars'],
+  MAVEN: ['Mars Atmosphere and Volatile EvolutioN (MAVEN) (A)'],
+  MESSENGER: ['MErcury Surface, Space ENvironment, GEochemistry, and Ranging (MESSENGER)'],
+  'Viking 1': ['Viking Lander'],
+  'NOAA 20': ['JPSS-1', 'NOAA-20'],
 };
 
 export function useSceneCatalog() {

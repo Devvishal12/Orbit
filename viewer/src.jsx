@@ -158,7 +158,7 @@ const bodiesById = Object.fromEntries(bodies.map(body => [body.id, body]));
 const up = new THREE.Vector3(0, 1, 0);
 const tilts = Object.fromEntries(Object.entries(orientations).map(([id, { pole }]) =>
   [id, new THREE.Quaternion().setFromUnitVectors(up, spaceVector(pole, true).normalize())]));
-const ringSizes = { Saturn: [1.32, 2.22], Uranus: [1.61, 2.0] };
+const ringSizes = { Saturn: [1.11, 2.27], Uranus: [1.61, 2.0] };
 
 function toMoonVector(body, point, trueScale) {
   const vector = spaceVector(point, trueScale, true);
@@ -235,17 +235,82 @@ function Background({ trueScale, select, date, selected }) {
   );
 }
 
+function IceGrains({size}) {
+  // A sparse illustration of differential orbital motion, not individual Cassini detections.
+  const points=useMemo(()=>{
+    const xyz=[];
+    for(let i=0;i<4200;i++){
+      const km=74658+((i*.61803398875)%1)*62117;
+      if((km>92000&&km<117580)||(km>=122170&&Math.abs(km-133590)>163&&Math.abs(km-136505)>21)){
+        const a=i*2.399963;
+        xyz.push(Math.cos(a)*km/60268,.0004*Math.sin(i),Math.sin(a)*km/60268);
+      }
+    }
+    return new Float32Array(xyz);
+  },[]);
+  const uniforms=useMemo(()=>({elapsed:{value:0}}),[]);
+  useFrame((_,dt)=>{if(!reducedSpaceMotion.matches)uniforms.elapsed.value+=Math.min(dt,.1)});
+  return <points scale={size} raycast={()=>null}>
+    <bufferGeometry><bufferAttribute attach="attributes-position" args={[points,3]}/></bufferGeometry>
+    <shaderMaterial transparent depthWrite={false} uniforms={uniforms} vertexShader={`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      uniform float elapsed;
+      void main(){
+        float a=.24*elapsed/pow(length(position),1.5);
+        vec3 p=position;
+        p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_PointSize=1.35;
+        #include <logdepthbuf_vertex>
+      }`} fragmentShader={`
+      #include <logdepthbuf_pars_fragment>
+      void main(){
+        #include <logdepthbuf_fragment>
+        gl_FragColor=vec4(1.,.94,.82,.33);
+      }`}/>
+  </points>;
+}
+const reducedSpaceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function SolarLoops({size}){
+  const group=useRef();
+  const paths=useMemo(()=>Array.from({length:12},(_,i)=>{
+    const a=i*2.4,b=.36*Math.sin(i*8);
+    const at=(u,r)=>new THREE.Vector3(Math.cos(u)*Math.cos(b),Math.sin(b),Math.sin(u)*Math.cos(b)).multiplyScalar(r);
+    return new THREE.QuadraticBezierCurve3(at(a-.06,.998),at(a,1.2+.25*(i%3)/2),at(a+.06,.998));
+  }),[]);
+  useFrame(({clock})=>{if(!reducedSpaceMotion.matches)group.current.children.forEach((m,i)=>{
+    m.material.opacity=.18+.64*Math.pow(.5+.5*Math.sin(clock.elapsedTime*.8+i),4);
+  })});
+  return <group ref={group} scale={size}>{paths.map((path,i)=><mesh key={i} raycast={()=>null}>
+    <tubeGeometry args={[path,28,.0045,5,false]}/>
+    <meshBasicMaterial color="#ff792c" transparent opacity={.6} blending={THREE.AdditiveBlending} depthWrite={false}/>
+  </mesh>)}</group>;
+}
 const coronaFragment = `
   #include <logdepthbuf_pars_fragment>
   varying vec2 uvPoint;
+  uniform float phase;
   void main(){
     #include <logdepthbuf_fragment>
     vec2 p=uvPoint*2.-1.;
     float r=length(p);
     float a=atan(p.y,p.x + 0.00001);
-    float rays=.82+.15*sin(19.*a)+.09*sin(31.*a);
+    float rays=.76;
+    for(int i=1;i<=6;i++){
+      float f=float(i), q=a+.035*sin(5.*a+r*f-phase*.17);
+      rays+=.17*sin(q*(11.+f*7.)+f*3.+phase*.11)/sqrt(f);
+    }
+    rays+=.15*sin(r*32.-phase*1.1+sin(a*13.));
     float fade=(.82*exp(-6.*r)+.5*exp(-2.8*r))*(1.-smoothstep(.56,1.,r));
-    gl_FragColor=vec4(vec3(1.,.59,.18),fade*rays*.88);
+    // Integrate an optically thin, illustrative corona along the view ray.
+    float depth=0.;
+    for(int i=0;i<10;i++){
+      float z=(float(i)-4.5)*.105;
+      float rho=length(vec3(p,z));
+      depth+=exp(-11.*abs(rho-.277))*(.6+.25*sin(16.*a+z*4.+phase*.3));
+    }
+    gl_FragColor=vec4(vec3(1.,.59,.18),fade*rays*.88+.052*depth);
   }`;
 function ReferenceMeridian({ size }) {
   const geometry = useMemo(() => new THREE.BufferGeometry().setFromPoints(
@@ -267,6 +332,16 @@ function sourceCategory(item) {
   return item.category[0].toUpperCase() + item.category.slice(1);
 }
 
+const airFacts={
+  Mercury:'Only a tenuous exosphere. No thick scattering halo.',
+  Venus:'Carbon dioxide beneath bright sulfuric acid clouds.',
+  Earth:'Nitrogen and oxygen dominate. Shorter wavelengths scatter strongly along the limb.',
+  Mars:'Thin carbon dioxide air with fine suspended dust.',
+  Jupiter:'Hydrogen and helium with high ammonia clouds.',
+  Saturn:'Hydrogen and helium with layered clouds and photochemical haze.',
+  Uranus:'Methane in the hydrogen and helium atmosphere absorbs red light.',
+  Neptune:'Hydrogen, helium and methane. Clouds and aerosols modify the blue-green colour.'
+};
 const atmosphereColors = { Earth: "#4ca6ff", Venus: "#e8c27a", Mars: "#d97a54", Jupiter: "#d8b896", Saturn: "#dfd0a8", Uranus: "#7de2e8", Neptune: "#4a7dff", Titan: "#e0a958" };
 
 function Bodies({ sunPosition, register, radius, select, hover, show, lighting, sceneBodies, earthTexture, highDefinition, detailId, parentId, sourceModels }) {
@@ -275,6 +350,7 @@ function Bodies({ sunPosition, register, radius, select, hover, show, lighting, 
   useFrame(({ camera }) => {
     if (corona.current) {
       corona.current.quaternion.copy(camera.quaternion);
+      if(!reducedSpaceMotion.matches)corona.current.material.uniforms.phase.value=performance.now()*.001;
       // Keep the light halo legible when the physical solar disc is subpixel.
       const radius = corona.current.geometry.parameters.width;
       const span = camera.position.distanceTo(sunPosition);
@@ -299,10 +375,12 @@ function OrbitBody({ body, register, size, sunPosition, select, hover, visible, 
     const atmosphere = atmosphereColors[body.id];
     const rock = detailed && isRockyCloseup(body);
   const [sourceReady, setSourceReady] = useState(false);
+  const solarUniforms=useMemo(()=>({phase:{value:0}}),[]);
   const saturn = body.id === 'Saturn';
   const center = useMemo(() => new THREE.Vector3(), []);
+  const haze=({Venus:1.5,Mars:.46,Earth:1,Jupiter:.8,Saturn:.72,Uranus:.9,Neptune:.82,Titan:1.65})[body.id]??1;
   const atmosphereUniforms = useMemo(() => ({
-    sunPosition: { value: sunPosition }, tint: { value: new THREE.Color(atmosphere ?? '#000') },
+    sunPosition: { value: sunPosition }, haze:{value:haze}, tint: { value: new THREE.Color(atmosphere ?? '#000') },
   }), [sunPosition, atmosphere]);
   const ringUniforms = useMemo(() => ({
     sunPosition: { value: sunPosition }, radius: { value: size }, saturn: { value: Number(saturn) },
@@ -335,17 +413,19 @@ function OrbitBody({ body, register, size, sunPosition, select, hover, visible, 
       </mesh>}
       {body.id === 'Pluto'  && <ReferenceMeridian size={size} />}
       {atmosphere && <mesh raycast={() => null}>
-        <sphereGeometry args={[size * 1.028, nearby ? 64 : 32, nearby ? 40 : 20]} />
+        <sphereGeometry args={[size * (1+.023*haze), nearby ? 64 : 32, nearby ? 40 : 20]} />
         <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={atmosphereFragment} uniforms={atmosphereUniforms}
           blending={THREE.AdditiveBlending} transparent depthWrite={false} />
       </mesh>}
       </group>
       {body.id === 'Sun' && <mesh ref={corona} raycast={() => null}>
         <planeGeometry args={[size * 4.25, size * 4.25]} />
-        <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={coronaFragment} depthWrite={false} transparent blending={THREE.AdditiveBlending} />
+        <shaderMaterial vertexShader={surfaceEffectVertex} uniforms={solarUniforms} fragmentShader={coronaFragment} depthWrite={false} transparent blending={THREE.AdditiveBlending} />
       </mesh>}
+      {detailed && saturn && <IceGrains size={size}/>}
+      {detailed && body.id==='Sun' && <SolarLoops size={size}/>}
       {rings && !(saturn && sourceReady) && <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-        <ringGeometry args={[size * rings[0], size * rings[1], nearby ? 96 : 28]} />
+        <ringGeometry args={[size * rings[0], size * rings[1], nearby ? 256 : 48]} />
         <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={ringFragment}
           uniforms={ringUniforms} side={THREE.DoubleSide} transparent depthWrite={false} />
       </mesh>}
@@ -794,7 +874,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
         }
       }
       const framing = selected === 'Sun' ? 2.85 : selectedCraft ? 3.7 : 4.45;
-      const portraitFit = (ringSizes[selected]?.[1] ?? 1) * 2.54 / Math.min(camera.aspect, 1);
+      const portraitFit = (ringSizes[selected]?.[1] ?? 1) * (mobile ? (ringSizes[selected] ? 3.45 : 3.78) : 2.54) / Math.min(camera.aspect, 1);
       const to = direction.multiplyScalar(bodySize * Math.max(framing, portraitFit));
       if (stateRef.current.reducedMotion) {
         camera.position.copy(to);
@@ -1867,7 +1947,9 @@ function Viewer() {
     }}>
       <section className="fly-controls fly-location" aria-label="Solar System navigation">
         <h2>Solar System</h2>
-        <button type="button" onClick={() => {setTour(false);setReplay(true)}}>Events · Mission replay &amp; eclipses</button>
+        <button style={{display:"block",marginBlock:6}} type="button" onClick={() => {setTour(false);setReplay(true)}}>Event timeline · Replays &amp; transits</button>
+        <button style={{marginRight:4,marginBottom:8}} type="button" onClick={()=>{setTour(false);setReplay('Moon')}}>Surface explorer</button>
+        <button type="button" onClick={()=>{setTour(false);setReplay('Sun')}}>Solar observatory</button>
         <div className="fly-location-controls">
         <label htmlFor="fly-target">Locate</label>
         <select id="fly-target" value={selectedBodyId ?? ''} onChange={event => { setTelescope(false); choose(event.target.value); }}>
@@ -1960,6 +2042,13 @@ function Viewer() {
       </div>}
       {objectTab === 'View Options' && viewOptions}
       {objectTab === 'Info' && <>
+      {['Sun','Earth','Mars','Moon'].includes(inspected.id)&&<button style={{display:'block',marginBottom:10}} onClick={()=>{setTour(false);setReplay(inspected.id)}}>{inspected.id==='Sun'?'Solar observatory':'Surface explorer'}</button>}
+      {airFacts[inspected.id]&&<details style={{marginBlock:10}}>
+        <summary style={{cursor:'pointer'}}>{inspected.id==='Saturn'?'Atmosphere & rings':'Atmosphere'}</summary>
+        <p>{airFacts[inspected.id]} Limb colour and thickness are illustrative.</p>
+        <a href={'https://science.nasa.gov/'+inspected.id.toLowerCase()+'/facts/'} target="_blank" rel="noreferrer">NASA · Planet facts</a>
+        {inspected.id==='Saturn'&&<><p>From Saturn’s centre · C ring 74,658–92,000 km · B ring to 117,580 km · Cassini Division to 122,170 km · A ring to 136,775 km. Pan orbits in the Encke gap. Grain sizes and motion are exaggerated.</p><a href="https://pds-rings.seti.org/saturn/" target="_blank" rel="noreferrer">NASA PDS · Ring-Moon Systems</a></>}
+      </details>}
       <InspectorData item={inspected} telemetry={telemetry} sourceModel={sceneModelFor(sourceModels, inspected.id, inspected.name, sourceCategory(inspected))} />
       <button type="button" onClick={() => setNasaLibrary({ name: inspected.name })}>Find NASA 3D model</button>
       {activeSatellite && <button type="button" onClick={() => setInstrument('Info')}>Earth ground track</button>}
@@ -1986,7 +2075,7 @@ function Viewer() {
       </>}
     </aside>}
     {nasaLibrary && <NasaModelLibrary initialName={nasaLibrary.name} close={() => setNasaLibrary(null)} />}
-    {replay && <Replay close={() => setReplay(false)} />}
+    {replay && <Replay tool={replay} close={() => setReplay(false)} />}
     <TimeArc barRef={timeBar} date={simDate} live={live} playing={playing} rate={rate} mode={mode} speed={speed}
       onLive={goLive} onRate={setRateControl} onStep={step} onPlay={() => {
         if (playing) setLive(false);

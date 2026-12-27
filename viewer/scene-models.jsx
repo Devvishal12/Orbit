@@ -1,0 +1,108 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { MathUtils, Vector3 } from 'three';
+import { loadArchiveModel } from './closeup-model.jsx';
+
+const empty = [];
+let catalogRequest;
+const requests = new Map();
+const pending = [];
+let loading = 0;
+
+const aliases = {
+  '67P': ['67P/Churyumov–Gerasimenko'],
+  Moon: ['Moon (lunar imagery)'],
+  'Voyager 1': ['Voyager', 'Voyager Probe (A)'],
+  'Voyager 2': ['Voyager', 'Voyager Probe (A)'],
+  'Cassini–Huygens': ['Cassini-Huygens (B)', 'Cassini'],
+  'Perseverance and Ingenuity': ['Mars 2020 Perseverance Rover'],
+  Perseverance: ['Mars 2020 Perseverance Rover'],
+  ISS: ['International Space Station', 'International Space Station (ISS) (B)'],
+  Tiangong: ['Tiangong Space Station'],
+  'Parker Solar Probe': ['Parker Solar Probe'],
+  Mars: ['Mars', 'Planet Mars'],
+};
+
+export function useSceneCatalog() {
+  const [catalog, setCatalog] = useState(empty);
+  useEffect(() => {
+    let active = true;
+    catalogRequest ??= fetch('./assets/nasa-library/catalog.json').then(response => {
+      if (!response.ok) throw new Error('Model catalog unavailable');
+      return response.json();
+    }).catch(() => {
+      catalogRequest = null;
+      return empty;
+    });
+    catalogRequest.then(items => { if (active) setCatalog(items); });
+    return () => { active = false; };
+  }, []);
+  return catalog;
+}
+
+export function sceneModelFor(catalog, id, name = id, category) {
+  if (!id || id.startsWith('belt-')) return null;
+  const names = [...(aliases[id] ?? []), ...(aliases[name] ?? []), name, id].filter(Boolean);
+  const candidates = category ? catalog.filter(item => item.category === category) : catalog;
+  for (const value of names) {
+    const exact = candidates.find(item => item.name.toLowerCase() === value.toLowerCase());
+    if (exact) return exact;
+  }
+  return candidates.find(item => names.some(value =>
+    item.name.toLowerCase().startsWith(value.toLowerCase() + ' ('))) ?? null;
+}
+
+function drain() {
+  while (loading < 3 && pending.length) {
+    const next = pending.shift();
+    loading++;
+    loadArchiveModel(next.url, next.fit).then(next.resolve).finally(() => { loading--; drain(); });
+  }
+}
+
+function requestModel(url, fit, priority) {
+  const key = fit + ':' + url;
+  if (!requests.has(key)) {
+    const request = new Promise(resolve => {
+      const item = { url, fit, resolve };
+      if (priority) pending.unshift(item);
+      else pending.push(item);
+      drain();
+    });
+    requests.set(key, request);
+  }
+  return requests.get(key);
+}
+
+// A distant object keeps its light map marker until its real mesh would be visible.
+export function SceneSourceModel({ entry, radius, force = false, enabled = true, fit = 'body',
+  modelScale = 1, onReady, children }) {
+  const anchor = useRef(null);
+  const point = useMemo(() => new Vector3(), []);
+  const [near, setNear] = useState(false);
+  const [loaded, setLoaded] = useState(null);
+  const { size } = useThree();
+  const url = entry?.url;
+  const object = enabled && loaded?.url === url ? loaded?.object : null;
+  useFrame(({ camera }) => {
+    if (!url || !enabled || !anchor.current || near || force) return;
+    anchor.current.getWorldPosition(point);
+    const distance = point.distanceTo(camera.position);
+    const pixels = radius * size.height / (Math.max(distance, 1e-20) * Math.tan(MathUtils.degToRad(camera.fov / 2)));
+    if (pixels < 14) return;
+    point.project(camera);
+    if (Math.abs(point.x) < 1.1 && Math.abs(point.y) < 1.1 && point.z > -1 && point.z < 1) setNear(true);
+  });
+  useEffect(() => {
+    if (!url || !enabled || (!near && !force)) return;
+    let active = true;
+    requestModel(url, fit, force).then(model => {
+      if (active && model) setLoaded({ url, object: model.clone(true) });
+    });
+    return () => { active = false; };
+  }, [url, near, enabled, force, fit]);
+  useEffect(() => { onReady?.(Boolean(object)); }, [object, onReady]);
+  return <group ref={anchor}>
+    {object ? <group scale={modelScale}><primitive object={object} /></group> : children}
+  </group>;
+}

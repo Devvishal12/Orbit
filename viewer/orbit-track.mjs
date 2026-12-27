@@ -1,12 +1,17 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Vector3 } from 'three';
 
-export function orbitTrackGeometry(samples, tail = false) {
+export function orbitTrackGeometry(samples, tail = false, planet = false) {
   const geometry = new BufferGeometry();
-  // Open trails begin at the current body and fade over the preceding sixth of a turn.
-  const count = (tail ? Math.ceil(samples.length / 6) : samples.length) + 1;
+  // Planets span a quarter turn. Keep the shorter lunar trails unchanged.
+  const count = (tail ? Math.ceil(samples.length / (planet ? 4 : 6)) : samples.length) + 1;
   if (tail && count > 1) {
     const colors = new Float32Array(count * 4).fill(1);
-    for (let i = 0; i < count; i++) colors[4 * i + 3] = 1 - i / (count - 1);
+    for (let i = 0; i < count; i++) {
+      const remaining = 1 - i / (count - 1);
+      // Lift the planet tint in linear space and keep the middle visible at distance.
+      if (planet) colors.fill(1.45, 4 * i, 4 * i + 3);
+      colors[4 * i + 3] = planet ? remaining ** 0.65 : remaining;
+    }
     geometry.setAttribute('color', new BufferAttribute(colors, 4));
   }
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3)

@@ -384,7 +384,7 @@ function Tracks({ orbitDate, trueScale, selected, hovered, show, register, rayca
   const tracks = useMemo(() => bodies.filter(body => body.period).map(body => {
     const geometry = orbitTrackGeometry(
       orbitSamples(body, orbitDate).map(point => body.parent ? toMoonVector(body, point, trueScale) : spaceVector(point, trueScale)),
-      hasTail(body),
+      hasTail(body), body.layer === 'Planets',
     );
     return { body, geometry };
   }), [orbitDate, trueScale]);

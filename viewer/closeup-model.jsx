@@ -57,9 +57,13 @@ export function isRockyCloseup(body) {
   return body.layer === 'Asteroids' || body.layer === 'Comets';
 }
 
-function normalizedModel(slug) {
+export function loadArchiveModel(url) {
+  return normalizedModel(url, url).then(model => model?.clone(true) ?? null);
+}
+
+function normalizedModel(slug, url = assets + slug + '.glb') {
   if (!cache.has(slug)) {
-    cache.set(slug, loader.loadAsync(assets + slug + '.glb').then(({ scene }) => {
+    cache.set(slug, loader.loadAsync(url).then(({ scene }) => {
       scene.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(scene, true);
       const sphere = bounds.getBoundingSphere(new THREE.Sphere());

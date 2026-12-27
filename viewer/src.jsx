@@ -1,3 +1,4 @@
+import { MissionDesk } from './mission-desk.jsx';
 import { addArchiveRingShadow, atmosphereFragment, ringFragment, surfaceEffectVertex } from './observatory-lighting.mjs';
 import { alignOrbitTrack, orbitTrackGeometry } from './orbit-track.mjs';
 import { SceneSourceModel, sceneModelFor, useSceneCatalog } from './scene-models.jsx';
@@ -1957,6 +1958,7 @@ function Viewer() {
         {localView&&!telescope&&<button type="button" style={{display:'block',marginBottom:6}} onClick={()=>{
           setTour(false);setToolsOpen(false);setMeasuring(false);setStudio(makeStudio(selectedBodyId));
         }}>Flight studio · 5 modes</button>}
+        <button type="button" style={{display:'block',marginBottom:6}} onClick={()=>{setTour(false);setToolsOpen(false);setReplay('desk')}}>Mission desk · 5 tools</button>
         <button type="button" onClick={()=>{setTour(false);setReplay('tracking')}}>Tracking &amp; events</button>
         <button style={{display:"block",marginBlock:6}} type="button" onClick={() => {setTour(false);setReplay(true)}}>Event timeline · Replays &amp; transits</button>
         <button style={{marginRight:4,marginBottom:8}} type="button" onClick={()=>{setTour(false);setReplay('Moon')}}>Surface explorer</button>
@@ -2087,7 +2089,7 @@ function Viewer() {
     </aside>}
     {nasaLibrary && <NasaModelLibrary initialName={nasaLibrary.name} close={() => setNasaLibrary(null)} />}
     {studio&&<FlightPanel settings={studio} change={setStudio} close={()=>setStudio(null)}/>}
-    {replay==='tracking'?<Tracking date={+simDate} close={()=>setReplay(false)}
+    {replay==='desk'?<MissionDesk date={+simDate} close={()=>setReplay(false)} jump={(id,time)=>{setReplay(false);setTelescope(false);setMeasuring(false);if(!localView)switchOutlook('system');setInstrument(null);setCategory('All objects');setLayers(old=>({...old,Spacecraft:true,Icons:true}));showDate(time);choose(id);setMissionNote(missionById.get(id))}}/>:replay==='tracking'?<Tracking date={+simDate} close={()=>setReplay(false)}
       jump={(id,time)=>{setReplay(false);setTelescope(false);setMeasuring(false);showDate(time);choose(id)}}/>:replay && <Replay tool={replay} close={() => setReplay(false)} />}
     <TimeArc barRef={timeBar} date={simDate} live={live} playing={playing} rate={rate} mode={mode} speed={speed}
       onLive={goLive} onRate={setRateControl} onStep={step} onPlay={() => {

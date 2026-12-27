@@ -15,15 +15,16 @@ const compareBodies = bodies;
 const compareById = Object.fromEntries(compareBodies.map(body => [body.id, body]));
 const planetTextures = new Set(['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']);
 
-export function SizeComparison({ selected }) {
-  const [first, setFirst] = useState(compareById[selected]?.id ?? 'Earth');
+export function SizeComparison({ selected, object }) {
+  const [first, setFirst] = useState(object?.id ?? compareById[selected]?.id ?? 'Earth');
   const [second, setSecond] = useState(first === 'Jupiter' ? 'Earth' : 'Jupiter');
-  const a = compareById[first], b = compareById[second];
+  const options = object && !compareById[object.id] ? [object, ...compareBodies] : compareBodies;
+  const a = compareById[first] ?? object, b = compareById[second];
   const larger = Math.max(a.radius, b.radius);
   return <section className="fly-compare" aria-label="Compare Size">
     <div className="fly-compare-fields">
       <label>First body <select value={first} onChange={event => setFirst(event.target.value)}>
-        {compareBodies.map(body => <option key={body.id}>{body.id}</option>)}
+        {options.map(body => <option key={body.id} value={body.id}>{body.name ?? body.id}</option>)}
       </select></label>
       <label>Second body <select value={second} onChange={event => setSecond(event.target.value)}>
         {compareBodies.map(body => <option key={body.id}>{body.id}</option>)}
@@ -35,11 +36,11 @@ export function SizeComparison({ selected }) {
           '--disc-size': (body.radius / larger * 100) + 'px', '--disc-color': body.color,
           backgroundImage: planetTextures.has(body.id) ? `url(assets/${body.id.toLowerCase()}.webp)` : undefined,
         }} />
-        <strong>{body.id}</strong>
-        <span>{(body.radius * 2).toLocaleString('en')} km</span>
+        <strong>{body.name ?? body.id}</strong>
+        <span>{body.spanMeters ? `${body.spanMeters} m span` : `${(body.radius * 2).toLocaleString('en')} km`}</span>
       </div>)}
     </div>
-    <p>{a.radius === b.radius ? 'Equal mean diameters.' :
+    <p>{a.spanMeters ? 'Spacecraft span compared with mean body diameter.' : a.radius === b.radius ? 'Equal mean diameters.' :
       `${a.radius > b.radius ? a.id : b.id} is ${(larger / Math.min(a.radius, b.radius)).toLocaleString('en', { maximumSignificantDigits: 4 })}× wider by mean diameter.`}</p>
   </section>;
 }

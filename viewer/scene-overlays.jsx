@@ -110,7 +110,7 @@ export function ConstellationLabels({ labels }) {
   </div>;
 }
 
-export function Constellations({ labels, visibility, tracking }) {
+export function Constellations({ labels, visibility, tracking, relativeRef }) {
   const sky = useRef();
   const { lines, stars, anchors, projected, ahead } = useMemo(() => {
     const points = new Map();
@@ -158,7 +158,8 @@ export function Constellations({ labels, visibility, tracking }) {
       const label = labels.current[id];
       if (!label) continue;
       projected.copy(anchor).applyQuaternion(tracking.sky);
-      const facing = ahead.dot(projected) > 0;
+      const horizon = relativeRef.current?.horizon;
+      const facing = ahead.dot(projected) > 0 && (!horizon || horizon.dot(projected) >= 0);
       projected.add(camera.position).project(camera);
       const x = (projected.x + 1) * size.width / 2;
       const y = (1 - projected.y) * size.height / 2;
@@ -195,7 +196,7 @@ export function Constellations({ labels, visibility, tracking }) {
   </group>;
 }
 
-export function OrbitTrails({ trueScale, trailEpoch, toSpace, toMoon, relativeRef, visible }) {
+export function OrbitTrails({ trueScale, trailEpoch, toSpace, toMoon, relativeRef, visible, radiusFor }) {
   const trails = useMemo(() => bodies.filter(body => body.period).map(body => ({
     body,
     geometry: new THREE.BufferGeometry().setFromPoints(Array.from({ length: 28 }, (_, index) => {
@@ -206,20 +207,24 @@ export function OrbitTrails({ trueScale, trailEpoch, toSpace, toMoon, relativeRe
   })), [trueScale, trailEpoch, toSpace, toMoon]);
   const nodes = useRef({});
   useEffect(() => () => trails.forEach(trail => trail.geometry.dispose()), [trails]);
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const frame = relativeRef.current;
     if (!frame) return;
     for (const { body } of trails) {
       const node = nodes.current[body.id];
       if (node) {
         node.position.copy(body.parent ? frame.relative[body.parent] : frame.sun);
-        node.visible = visible(body);
+        const localFade = body.parent ? 1 - THREE.MathUtils.smoothstep(
+          camera.position.distanceTo(node.position), radiusFor(body.parent) * 9, radiusFor(body.parent) * 25) : 1;
+        const opacity = 0.12 * frame.orbitOpacity * localFade;
+        node.visible = visible(body) && opacity > 0;
+        node.material.opacity = opacity;
       }
     }
   });
   return trails.map(({ body, geometry }) => <line key={body.id} geometry={geometry} raycast={() => null}
     ref={node => { nodes.current[body.id] = node; }}>
-    <lineBasicMaterial color={body.color} transparent opacity={0.64} depthWrite={false} />
+    <lineBasicMaterial color={body.color} transparent opacity={0.12} depthWrite={false} />
   </line>);
 }
 
@@ -234,7 +239,12 @@ function spacecraftVector(a, b, progress) {
     (-2 * cubed + 3 * squared) * b.point[index] + (cubed - squared) * span * b.velocity[index]);
 }
 
-const spacecraftTrailPoints = 25;
+const spacecraftTrailPoints = 16;
+export function trailVertexColors(count) {
+  return Float32Array.from({ length: count * 4 }, (_, index) =>
+    index % 4 === 3 ? (Math.floor(index / 4) / (count - 1)) ** 2 : 1);
+}
+const trailRefreshMs = 60000;
 const waypointCache = new Map();
 function resolveWaypoint(waypoint) {
   if (waypoint.point) return waypoint;
@@ -253,12 +263,14 @@ export function positionOnMission(route, time) {
 }
 function SpacecraftPath({ register, color, opacity, raycast, onSelect }) {
   const positions = useMemo(() => new Float32Array(spacecraftTrailPoints * 3), []);
+  const colors = useMemo(() => trailVertexColors(spacecraftTrailPoints), []);
   return <line ref={register} frustumCulled={false} visible={false} raycast={raycast}
     onClick={event => { event.stopPropagation(); onSelect(); }}>
     <bufferGeometry>
-      <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      <bufferAttribute attach="attributes-position" args={[positions, 3]} usage={THREE.DynamicDrawUsage} />
+      <bufferAttribute attach="attributes-color" args={[colors, 4]} />
     </bufferGeometry>
-    <lineBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} />
+    <lineBasicMaterial color={color} transparent vertexColors opacity={opacity} depthWrite={false} />
   </line>;
 }
 
@@ -269,6 +281,7 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
   const paths = useRef({});
   const lastDrawn = useRef({});
   const projected = useMemo(() => new THREE.Vector3(), []);
+  const trailEnd = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, size }) => {
     const frame = relativeRef.current;
     if (!frame) return;
@@ -290,30 +303,50 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
       }
       marker.visible = icons && Boolean(position) && aboveHorizon && modelId !== route.name
         && !(model?.visible && modelsReady.current[route.name]);
-      if (line) line.visible = Boolean(point);
-      if (!point) continue;
+      if (line) {
+        line.visible = false;
+        line.material.opacity = frame.orbitOpacity * (activeMission === route.name || hovered === route.name ? 0.86 : 0.34);
+      }
+      if (!point || !position) continue;
       marker.position.copy(position);
       marker.quaternion.copy(camera.quaternion);
       marker.scale.setScalar(Math.max(0.000000003,
         camera.position.distanceTo(marker.position) * (activeMission === route.name ? 0.04 : 0.007)));
-      if (line) {
-        line.position.copy(frame.sun);
-        const attribute = line.geometry.attributes.position;
-        const earliest = route.waypoints[0].time;
-        const latest = route.waypoints.at(-1).time;
-        const start = Math.max(earliest, time - Math.min(365 * day, (latest - earliest) * 0.24));
-        const key = Math.floor(time / 60000) + ':' + trueScale;
-        if (lastDrawn.current[route.name]?.key !== key || lastDrawn.current[route.name]?.line !== line) {
-          lastDrawn.current[route.name] = { key, line };
+      if (line && frame.orbitOpacity > 0) {
+        // Keep the trail in spacecraft-local coordinates. Compressed mode may
+        // move a marker away from its physical position to clear its parent.
+        // Apply that same translation to the whole trail, not just the endpoint.
+        line.position.copy(position);
+        const geometry = line.geometry;
+        const attribute = geometry.attributes.position;
+        const key = Math.floor(time / trailRefreshMs);
+        let cached = lastDrawn.current[route.name];
+        if (cached?.key !== key || cached?.geometry !== geometry || cached?.trueScale !== trueScale) {
+          const earliest = route.waypoints[0].time;
+          const latest = route.waypoints.at(-1).time;
+          const end = Math.max(earliest, key * trailRefreshMs);
+          const start = Math.max(earliest, end - Math.min(28 * day, (latest - earliest) * 0.05));
+          const points = [];
           for (let i = 0; i < spacecraftTrailPoints - 1; i++) {
-            const sample = positionOnMission(route, start + (time - start) * i / (spacecraftTrailPoints - 1));
-            const { x, y, z } = toSpace(sample, trueScale);
-            attribute.setXYZ(i, x, y, z);
+            const sample = positionOnMission(route, start + (end - start) * i / (spacecraftTrailPoints - 1));
+            if (!sample?.every(Number.isFinite)) {
+              points.length = 0;
+              break;
+            }
+            points.push(toSpace(sample, trueScale));
           }
+          cached = { key, geometry, trueScale, points };
+          lastDrawn.current[route.name] = cached;
         }
-        const end = projected.copy(position).sub(frame.sun);
-        attribute.setXYZ(spacecraftTrailPoints - 1, end.x, end.y, end.z);
-        attribute.needsUpdate = true;
+        if (cached.points.length && point.every(Number.isFinite)) {
+          trailEnd.copy(toSpace(point, trueScale));
+          cached.points.forEach((sample, i) => {
+            attribute.setXYZ(i, sample.x - trailEnd.x, sample.y - trailEnd.y, sample.z - trailEnd.z);
+          });
+          attribute.setXYZ(spacecraftTrailPoints - 1, 0, 0, 0);
+          attribute.needsUpdate = true;
+          line.visible = true;
+        }
       }
       if (label && (marker.visible || (model?.visible && modelsReady.current[route.name]))) {
         projected.copy(marker.position).project(camera);

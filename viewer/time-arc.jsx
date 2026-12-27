@@ -1,9 +1,10 @@
+import { indiaWallClock } from './india-time.mjs';
 import React from 'react';
 
 const day = 86400000;
 const rates = [1, 60, 3600, day / 1000, 7 * day / 1000, 30 * day / 1000, 365.25 * day / 1000, 3 * 365.25 * day / 1000];
-const calendar = new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
-const clock = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+const calendar = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: '2-digit', year: 'numeric' });
+const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 const round = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
 
 export function simulationRate(value) {
@@ -28,10 +29,10 @@ export function TimeArc({ barRef, date, live, playing, rate, mode, speed, onLive
   return <div className="fly-time fly-time-arc" ref={barRef} role="group" aria-label="Simulation time">
     <div className="fly-time-arc-info">
       <button className="fly-live" type="button" aria-pressed={live} onClick={onLive}>LIVE</button>
-      <time dateTime={date.toISOString()}>{calendar.format(date)}</time>
+      <time dateTime={date.toISOString()}>{calendar.format(indiaWallClock(date))}</time>
       <button className="fly-real-rate" type="button" onClick={() => onRate(0)}
         title="Set real rate" aria-label={rate === 0 && mode !== 'timeline' ? 'Real Rate' : 'Reset to real rate, currently ' + label}>{label}</button>
-      <time dateTime={date.toISOString()} title="Simulation time in your local time zone">{clock.format(date)}</time>
+      <time dateTime={date.toISOString()} title="Simulation time in India Standard Time (UTC+05:30)">{clock.format(indiaWallClock(date))} IST</time>
     </div>
     <div className="fly-arc-slider" style={{ '--arc-x': position * 100 + '%', '--arc-y': 5 + 80 * position * (1 - position) + 'px' }}>
       <svg viewBox="0 0 1000 33" preserveAspectRatio="none" aria-hidden="true">

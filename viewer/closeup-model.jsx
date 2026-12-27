@@ -49,6 +49,8 @@ export function observationPhoto(id) {
   return entry ? { url: assets + entry[0] + '.webp', credit: entry[1] } : null;
 }
 
+export const spacecraftSpanMeters = id => meters[id] ?? null;
+
 export function spacecraftRadius(id, trueScale, parentRadius) {
   if (trueScale) return (meters[id] ?? 10) / 2 / 149597870700;
   return parentRadius ? Math.min(0.006, parentRadius * 0.072) : 0.007;

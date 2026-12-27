@@ -2,10 +2,11 @@ import { SceneSourceModel } from './scene-models.jsx';
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { trailVertexColors } from './scene-overlays.jsx';
 import { au } from './ephemeris.mjs';
 import { earthSatellites, satellitePosition } from './earth-satellites.mjs';
 
-const sampleCount = 80;
+const sampleCount = 16;
 const earthKm = 6371;
 
 export function orbitVector(ecliptic, earthRadius, trueScale) {
@@ -16,10 +17,11 @@ export function orbitVector(ecliptic, earthRadius, trueScale) {
   return vector.setLength(radius);
 }
 
-function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, orbits, selected, onSelect, ground, modelVisible, orbitRaycast, source, modelRadius }) {
+function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, trails, selected, onSelect, ground, modelVisible, orbitRaycast, source, modelRadius }) {
   const group = useRef(), marker = useRef(), track = useRef();
   const last = useRef(null);
-  const positions = useMemo(() => new Float32Array((sampleCount + 1) * 3), []);
+  const positions = useMemo(() => new Float32Array(sampleCount * 3), []);
+  const colors = useMemo(() => trailVertexColors(sampleCount), []);
   useFrame(({ camera }) => {
     const earth = frame.current?.earth;
     if (!earth) return;
@@ -33,20 +35,30 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, or
     marker.current.visible = !modelVisible && (!frame.current.horizon
       || marker.current.position.clone().add(earth).sub(camera.position).dot(frame.current.horizon) >= 0);
     if (track.current) {
-      const key = Math.floor(+date / 120000);
+      track.current.material.opacity = (selected ? 0.8 : 0.31) * frame.current.orbitOpacity;
+      track.current.visible = frame.current.orbitOpacity > 0;
+    }
+    if (track.current?.visible) {
       const node = track.current;
-      if (last.current?.key !== key || last.current?.node !== node || last.current?.elements !== elements || last.current?.trueScale !== trueScale) {
-        last.current = { key, node, elements, trueScale };
-        const attribute = node.geometry.attributes.position;
-        let count = 0;
-        for (let i = 0; i <= sampleCount; i++) {
-          const sample = satellitePosition(elements, new Date(+date + i / sampleCount * elements.period * 60000));
-          if (!sample) break;
-          const { x, y, z } = orbitVector(sample.ecliptic, earthRadius, trueScale);
-          attribute.setXYZ(i, x, y, z);
-          count++;
-        }
-        node.geometry.setDrawRange(0, count);
+      const key = Math.floor(+date / 5000);
+      if (last.current?.key !== key || last.current?.node !== node || last.current?.elements !== elements
+          || last.current?.trueScale !== trueScale || last.current?.earthRadius !== earthRadius) {
+        const end = key * 5000;
+        const duration = elements.period * 60000 * 0.12;
+        const samples = Array.from({ length: sampleCount - 1 }, (_, i) => {
+          const sample = satellitePosition(elements, new Date(end - duration * (1 - i / (sampleCount - 1))));
+          return sample && orbitVector(sample.ecliptic, earthRadius, trueScale);
+        });
+        last.current = { key, node, elements, trueScale, earthRadius, samples };
+      }
+      const samples = last.current.samples;
+      node.visible = samples.every(Boolean);
+      if (node.visible) {
+        const current = marker.current.position;
+        node.position.copy(current);
+        const attribute = node.geometry.getAttribute('position');
+        samples.forEach((sample, i) => attribute.setXYZ(i, sample.x - current.x, sample.y - current.y, sample.z - current.z));
+        attribute.setXYZ(sampleCount - 1, 0, 0, 0);
         attribute.needsUpdate = true;
       }
     }
@@ -62,10 +74,13 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, or
   }, -0.25);
   const color = selected ? '#ffcb79' : '#7eddfa';
   return <group ref={group} visible={false}>
-    {orbits && <line ref={track} frustumCulled={false} raycast={orbitRaycast}
+    {trails && <line ref={track} frustumCulled={false} raycast={orbitRaycast}
       onClick={event => { event.stopPropagation(); onSelect(satellite); }}>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry>
-      <lineBasicMaterial color={color} transparent opacity={selected ? 0.8 : 0.31} depthWrite={false} />
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} usage={THREE.DynamicDrawUsage} />
+        <bufferAttribute attach="attributes-color" args={[colors, 4]} />
+      </bufferGeometry>
+      <lineBasicMaterial color={color} transparent vertexColors opacity={selected ? 0.8 : 0.31} depthWrite={false} />
     </line>}
     <group ref={marker} onClick={event => {
       if (!group.current.visible || !marker.current.visible) return;
@@ -84,7 +99,7 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, or
   </group>;
 }
 
-export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, orbits, active, onSelect, modelId, orbitRaycast, sourceFor, modelRadius }) {
+export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, trails, active, onSelect, modelId, orbitRaycast, sourceFor, modelRadius }) {
   const ground = useRef(new THREE.Vector3());
   const groundDot = useRef();
   const frame = useRef();
@@ -95,6 +110,7 @@ export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, o
       date: relative.date,
       globe: relative.globe,
       horizon: relative.horizon,
+      orbitOpacity: relative.orbitOpacity,
       groundVisible: false,
     } : null;
   }, -0.55);
@@ -108,7 +124,7 @@ export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, o
   return <>
     {earthSatellites.filter(satellite => elements[satellite.id]).map(satellite => <SatelliteOrbit
       key={satellite.id} satellite={satellite} elements={elements[satellite.id]} frame={frame}
-      trueScale={trueScale} earthRadius={earthRadius} orbits={orbits} selected={active?.id === satellite.id}
+      trueScale={trueScale} earthRadius={earthRadius} trails={trails} selected={active?.id === satellite.id}
       onSelect={onSelect} orbitRaycast={orbitRaycast} ground={ground}
       source={sourceFor?.(satellite.id === 20580 ? 'Hubble Space Telescope' : 'sat-' + satellite.id)}
       modelRadius={modelRadius?.(satellite.id === 20580 ? 'Hubble Space Telescope' : 'sat-' + satellite.id)}

@@ -80,7 +80,7 @@ function requestModel(url, fit, priority) {
 
 // A distant object keeps its light map marker until its real mesh would be visible.
 export function SceneSourceModel({ entry, radius, force = false, enabled = true, fit = 'body',
-  modelScale = 1, onReady, children }) {
+  modelScale = 1, onReady, decorateMaterial, children }) {
   const anchor = useRef(null);
   const point = useMemo(() => new Vector3(), []);
   const [near, setNear] = useState(false);
@@ -106,6 +106,25 @@ export function SceneSourceModel({ entry, radius, force = false, enabled = true,
     });
     return () => { active = false; };
   }, [url, near, enabled, force, fit]);
+  useEffect(() => {
+    if (!object || !decorateMaterial) return;
+    const originals = [];
+    object.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const original = mesh.material;
+      const materials = (Array.isArray(original) ? original : [original]).map(source => {
+        const material = source.clone();
+        decorateMaterial(material);
+        return material;
+      });
+      mesh.material = Array.isArray(original) ? materials : materials[0];
+      originals.push({ mesh, original, materials });
+    });
+    return () => originals.forEach(({ mesh, original, materials }) => {
+      mesh.material = original;
+      materials.forEach(material => material.dispose());
+    });
+  }, [object, decorateMaterial]);
   useEffect(() => { onReady?.(Boolean(object)); }, [object, onReady]);
   return <group ref={anchor}>
     {object ? <group scale={modelScale}><primitive object={object} /></group> : children}

@@ -45,7 +45,12 @@ function ModelScene({ object }) {
 export function NasaModelLibrary({ initialName, close }) {
   const dialog = useRef(null);
   const [entries, setEntries] = useState(null);
-  const [query, setQuery] = useState(initialName || '');
+  const [query, setQuery] = useState(() => {
+    if (!initialName) return '';
+    if (/^Voyager [12]$/.test(initialName)) return 'Voyager';
+    if (initialName === 'ISS') return 'International Space Station';
+    return initialName;
+  });
   const [kind, setKind] = useState('');
   const [key, setKey] = useState('');
   const [catalogError, setCatalogError] = useState(false);

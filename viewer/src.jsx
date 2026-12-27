@@ -25,6 +25,7 @@ import { asteroidBelt, beltPosition, catalogMissions, catalogPosition, CELESTIAL
 import { InspectorData, paintTelemetry } from './inspector.jsx';
 import { Horizon, initialTelescope, observationRotation, surfaceCamera, surfaceFrame, TelescopeControls, TelescopeHud, TelescopeSurface, zoomTelescope } from './telescope.jsx';
 import { CloseupModel, isRockyCloseup, spacecraftRadius, spacecraftSpanMeters } from './closeup-model.jsx';
+import { StudioCamera, FlightPanel, makeStudio } from './studio.jsx';
 import { Tracking } from './tracking.jsx';
 import { Replay } from './replay.jsx';
 
@@ -156,6 +157,7 @@ function visualRadius(body, trueScale) {
 }
 
 const bodiesById = Object.fromEntries(bodies.map(body => [body.id, body]));
+const studioRadii=Object.fromEntries(bodies.map(b=>[b.id,visualRadius(b,false)]));
 const up = new THREE.Vector3(0, 1, 0);
 const tilts = Object.fromEntries(Object.entries(orientations).map(([id, { pole }]) =>
   [id, new THREE.Quaternion().setFromUnitVectors(up, spaceVector(pole, true).normalize())]));
@@ -345,8 +347,9 @@ const airFacts={
 };
 const atmosphereColors = { Earth: "#4ca6ff", Venus: "#e8c27a", Mars: "#d97a54", Jupiter: "#d8b896", Saturn: "#dfd0a8", Uranus: "#7de2e8", Neptune: "#4a7dff", Titan: "#e0a958" };
 
-function Bodies({ sunPosition, register, radius, select, hover, show, lighting, sceneBodies, earthTexture, highDefinition, detailId, parentId, sourceModels }) {
+function Bodies({ studio, sunPosition, register, radius, select, hover, show, lighting, sceneBodies, earthTexture, highDefinition, detailId, parentId, sourceModels }) {
   const { previews, details } = usePlanetSurfaces(textureIds.has(detailId) ? detailId : parentId, highDefinition);
+  const second=usePlanetSurfaces(studio?.mode===3?studio.b:null,highDefinition);
   const corona = useRef();
   useFrame(({ camera }) => {
     if (corona.current) {
@@ -366,7 +369,7 @@ function Bodies({ sunPosition, register, radius, select, hover, show, lighting, 
       hover={hover} visible={show(body)} lighting={lighting} earthTexture={earthTexture} corona={corona}
       archive={archive} detailed={detailId === body.id}
       nearby={detailId === body.id || parentId === body.id || Boolean(details[body.id])}
-      texture={details[body.id] ?? previews[body.id] ?? fallbackSurface(body.color)} />;
+      texture={details[body.id] ?? second.details[body.id] ?? previews[body.id] ?? fallbackSurface(body.color)} />;
   });
 }
 
@@ -539,7 +542,7 @@ function drawMeasurement(pair, relative, camera, size, line, ticks, badge) {
   }
 }
 
-function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, telescope, site, adjustSite, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite, sourceModels }) {
+function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, telescope, site, adjustSite, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite, sourceModels }) {
   const { camera, gl, scene } = useThree();
   useEffect(() => () => camera.clearViewOffset(), [camera]);
   const orbitRaycast = useOrbitRaycast(!telescope);
@@ -592,7 +595,7 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
   const basis = useRef({ origin: new THREE.Vector3(), previousId: null, previousScale: trueScale, previousFocus: false, flight: null });
   const zoom = useRef(new Set());
   const inspection = useRef({ body: null, angle: 0 });
-  const show = body => body.id === selected || body.id === 'Sun' || (layers[body.layer] &&
+  const show = body => (studio && textureIds.has(body.id)) || body.id === selected || body.id === 'Sun' || (layers[body.layer] &&
     (category === 'All objects' || (body.parent ? category === 'Moons' : body.layer.toLowerCase() === category.toLowerCase())));
   const lastCameraCommand = useRef(null);
   const enteredOutlook = useRef(false);
@@ -822,10 +825,11 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
     if (selected?.startsWith('belt-') && nodes.current[selected] && relative[selected]) {
       nodes.current[selected].position.copy(relative[selected]);
     }
+    stateRef.current.studioPositions=studio?relative:null;
     stateRef.current.telemetryVectors = vectors;
     relativeRef.current = { relative, sun: relative.Sun, date: date.current, vectors,
       horizon: telescope ? surface.zenith : null, telescope };
-    controls.enabled = !telescope;
+    controls.enabled = !telescope && !studio;
     if (!telescope) camera.up.set(0, 1, 0);
     controls.enablePan = !focused && !telescope && stateRef.current.cameraView === 'Nearby';
     const fov = telescope ? site.fov : 48;
@@ -1152,12 +1156,12 @@ function Scene({ stateRef, trueScale, selected, hovered, select, hover, layers, 
       <lineBasicMaterial color="#b4aabf" vertexColors transparent opacity={0.85} depthWrite={false} />
     </line>}
     <Suspense fallback={null}>
-      <Bodies sunPosition={sunPosition} sceneBodies={sceneBodies} register={(id, node) => { nodes.current[id] = node; }} radius={radius}
+      <Bodies studio={studio} sunPosition={sunPosition} sceneBodies={sceneBodies} register={(id, node) => { nodes.current[id] = node; }} radius={radius}
         select={id => {
           const body = id === extra?.body.id ? extra.body : bodiesById[id];
         if (show(body) && (!telescope || (id !== selected && relativeRef.current?.relative[id]?.clone()
           .sub(camera.position).dot(surface.zenith) >= 0))) select(id);
-        }} hover={hover} show={body => (!telescope || body.id !== selected) && show(body)} lighting={lighting} trueScale={trueScale} earthTexture={earthTexture} highDefinition={highDefinition} detailId={selected} parentId={detailParent} sourceModels={sourceModels} />
+        }} hover={hover} show={body => (!telescope || body.id !== selected) && show(body)} lighting={lighting} trueScale={trueScale} earthTexture={earthTexture} highDefinition={highDefinition} detailId={studio?(studio.mode===0?'Earth':studio.a):selected} parentId={detailParent} sourceModels={sourceModels} />
     </Suspense>
   </>;
 }
@@ -1255,6 +1259,7 @@ const initialMode = ['timeline', 'date', 'demo'].includes(deepMode) ? deepMode :
 const defaultRange = date => ({ start: +date, end: clampDate(+date + day * 365) });
 
 function Viewer() {
+  const [studio,setStudio]=useState(null);
   const [replay,setReplay] = useState(false);
   const [nasaLibrary, setNasaLibrary] = useState(null);
   const sourceModels = useSceneCatalog();
@@ -1792,7 +1797,7 @@ function Viewer() {
   return <div className="fly-hud-root" data-route-open={routeOpen} data-ui-hidden={!interfaceVisible} data-outlook={outlookScale} data-inspector-collapsed={['Toolbox', 'View Options', 'Layers', 'Observing Location'].includes(instrument)}>
     <div id="orbit-map" className="fly-canvas" ref={mapCanvas}>
     <ViewerBoundary>
-      <Canvas frameloop={mapVisible && !replay && instrument !== 'Explore' ? "always" : "never"} dpr={highDefinition ? [1, 1.4] : 1} gl={{ antialias: true, logarithmicDepthBuffer: true }}
+      <Canvas frameloop={mapVisible && !replay && studio?.mode!==4 && instrument !== 'Explore' ? "always" : "never"} dpr={highDefinition ? [1, 1.4] : 1} gl={{ antialias: true, logarithmicDepthBuffer: true }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
@@ -1800,8 +1805,8 @@ function Viewer() {
         }}
         camera={{ fov: 48, near: 0.05, far: localView ? 300 : 700, position: skyOverview.toArray() }}
         fallback={<p className="fly-message">WebGL is unavailable. Browse the <a href="#catalog">Solar System atlas</a>.</p>}>
-        {localView ? <Scene stateRef={stateRef} trueScale={trueScale || telescope} selected={selectedBodyId} hovered={hovered}
-          select={pick} hover={setHovered} layers={layers} lighting={lighting} labels={labels} orbitDate={orbitDate}
+        {localView ? <Scene studio={studio} stateRef={stateRef} trueScale={studio?false:trueScale || telescope} selected={selectedBodyId} hovered={hovered}
+          select={pick} hover={setHovered} layers={studio?{Asteroids:false,Orbits:false,Trails:false}:layers} lighting={lighting} labels={labels} orbitDate={orbitDate}
           pair={measurement ? pair : []} badge={badge} category={category} zoomReadout={zoomReadout} extra={extra} telescope={telescope} site={site} adjustSite={adjustSite}
           earthTexture={earthTexture} highDefinition={highDefinition}
           missionNote={missionNote} selectMission={showMission} spacecraftLabels={spacecraftLabels} constellationLabels={constellationLabels}
@@ -1809,6 +1814,7 @@ function Viewer() {
           : <CosmicScene key={outlookScale} scale={outlookScale} command={cosmicCommand}
             onScale={switchOutlook} voyager={voyager} selectVoyager={setVoyager} layers={layers} stateRef={stateRef} labels={cosmicLabels} dateRef={date} voyagerLabels={voyagerLabels}
             motion={playing && !matchMedia('(prefers-reduced-motion: reduce)').matches} />}
+        {studio&&<StudioCamera settings={studio} stateRef={stateRef} radii={studioRadii}/>}
         <DeclutterLabels selected={selectedBodyId} />
         <InspectorTelemetry id={inspectorId} dateRef={date} telemetry={telemetry}
           stateRef={stateRef} localView={localView} extra={extra} elements={earthElements} />
@@ -1948,6 +1954,9 @@ function Viewer() {
     }}>
       <section className="fly-controls fly-location" aria-label="Solar System navigation">
         <h2>Solar System</h2>
+        {localView&&!telescope&&<button type="button" style={{display:'block',marginBottom:6}} onClick={()=>{
+          setTour(false);setToolsOpen(false);setMeasuring(false);setStudio(makeStudio(selectedBodyId));
+        }}>Flight studio · 5 modes</button>}
         <button type="button" onClick={()=>{setTour(false);setReplay('tracking')}}>Tracking &amp; events</button>
         <button style={{display:"block",marginBlock:6}} type="button" onClick={() => {setTour(false);setReplay(true)}}>Event timeline · Replays &amp; transits</button>
         <button style={{marginRight:4,marginBottom:8}} type="button" onClick={()=>{setTour(false);setReplay('Moon')}}>Surface explorer</button>
@@ -2077,6 +2086,7 @@ function Viewer() {
       </>}
     </aside>}
     {nasaLibrary && <NasaModelLibrary initialName={nasaLibrary.name} close={() => setNasaLibrary(null)} />}
+    {studio&&<FlightPanel settings={studio} change={setStudio} close={()=>setStudio(null)}/>}
     {replay==='tracking'?<Tracking date={+simDate} close={()=>setReplay(false)}
       jump={(id,time)=>{setReplay(false);setTelescope(false);setMeasuring(false);showDate(time);choose(id)}}/>:replay && <Replay tool={replay} close={() => setReplay(false)} />}
     <TimeArc barRef={timeBar} date={simDate} live={live} playing={playing} rate={rate} mode={mode} speed={speed}

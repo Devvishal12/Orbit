@@ -13,7 +13,7 @@ const categories = {
 };
 const aliases = {
   Mars: ['planet-mars'], Earth: ['earth-with-clouds', 'earth-without-clouds'],
-  Moon: ['earths-moon'], '67P': ['comet-67p', 'comet-67p-churyumov-gerasimenko'],
+  Moon: ['earths-moon'], Phobos: ['phobos-mars-moon'], Deimos: ['deimos-mars-moon'], '67P': ['comet-67p', 'comet-67p-churyumov-gerasimenko'],
   Halley: ['comet-halley', 'halleys-comet'], 'Tempel 1': ['comet-tempel-1'],
   'Hartley 2': ['comet-hartley-2'], 'Wild 2': ['comet-wild-2'],
   Perseverance: ['perseverance-rover', 'mars-2020-perseverance-rover'],
@@ -108,8 +108,18 @@ const moonModels = [
   ['Moon (topography)', 'Moon_NASA_LRO_8k_Topo_Small.glb'],
 ].map(([name, file]) => ({ name, category: 'Moon', source: moonSource, url: moonRoot + file }));
 
-const [scienceModels, archiveModels, cometModels] = await Promise.all([parallel(entries, scienceEntry), githubEntries(), rosettaShape()]);
-const candidates = [...new Map([...scienceModels, ...archiveModels, ...moonModels, ...cometModels].map(entry => [entry.url, entry])).values()];
+async function ryuguShape() {
+  const source = 'https://data.darts.isas.jaxa.jp/pub/hayabusa2/paper/Watanabe_2019/';
+  const response = await fetchOK(source + 'SHAPE_SFM_49k_v20180804.obj');
+  const mesh = await response?.text();
+  if (!mesh || !/^v\s/m.test(mesh) || !/^f\s/m.test(mesh)) return [];
+  await writeFile(new URL('hayabusa2-ryugu.obj', output), mesh);
+  return [{ name: 'Ryugu', category: 'Asteroid', source, url: './assets/nasa-library/hayabusa2-ryugu.obj',
+    credit: 'JAXA Hayabusa2 · Watanabe et al. (2019)' }];
+}
+
+const [scienceModels, archiveModels, cometModels, jaxaModels] = await Promise.all([parallel(entries, scienceEntry), githubEntries(), rosettaShape(), ryuguShape()]);
+const candidates = [...new Map([...scienceModels, ...archiveModels, ...moonModels, ...cometModels, ...jaxaModels].map(entry => [entry.url, entry])).values()];
 const models = (await parallel(candidates, async entry => {
   if (entry.url.startsWith('./') || entry.url.includes('raw.githubusercontent.com')) return [entry];
   const probe = await fetchOK(entry.url, { method: 'HEAD', headers: { Origin: 'https://orbit-ashy-eta-86.vercel.app' } });

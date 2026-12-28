@@ -1,3 +1,5 @@
+import {bodies,heliocentricPosition,orbitSamples} from './ephemeris.mjs';
+import newHorizons from './new-horizons-vectors.json';
 import {startVoyagers,VoyagersView,VoyagersPanel} from './voyagers.jsx';
 import archive from './story-vectors.json';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
@@ -88,6 +90,13 @@ export function startStory(m=0){
   rig.active=leg.index;
   rig.progress=T.MathUtils.clamp((elapsed-leg.start)/leg.seconds,0,1);
   rig.t=T.MathUtils.lerp(leg.lo,leg.hi,rig.progress);
+  if(m===2&&!leg.cruise){
+   // Preserve the exact encounter sample as the center of the slowdown.
+   const offset=rig.t-leg.near;
+   const span=offset<0?leg.near:1-leg.near;
+   const distance=Math.abs(offset)/Math.max(span,1e-9);
+   rig.t=leg.near+offset*(.12+.88*distance*distance);
+  }
   rig.total=elapsed/duration;
   if(changed)listeners.forEach(fn=>fn());
  }
@@ -117,7 +126,9 @@ function useShot(tour){
 }
 function buildShot(m,i){
  const name=names[m],cruise=i===-1,rows=cruise&&m<3?(data.routes[name]||outbound):null;
- const record=cruise?archive.journeys[m-3]:archive.passes[i-9];
+ const record=m===2
+  ? newHorizons[cruise?'cruise':{6:'jupiter',7:'pluto',8:'arrokoth'}[i]]
+  : cruise?archive.journeys[m-3]:archive.passes[i-9];
  const [epoch,list]=record?[record.epoch,record.vectors]:cruise?[rows[0][0],rows.map(row=>row.slice(1))]:encounters[i];
  const points=list.map(([x,y,z])=>new V(x,z,-y).multiplyScalar(record&&cruise?1/AU:1));
  const step=record?record.seconds/86400:cruise?20:1/288;
@@ -162,6 +173,25 @@ function framing(s){
  const near=s.cruise?0:T.MathUtils.smootherstep(u<s.near?u/s.near:(1-u)/(1-s.near),0,1);
  return {wide,near};
 }
+const horizonsPlanets=bodies.filter(body=>['Jupiter','Saturn','Uranus','Neptune','Pluto'].includes(body.id));
+function HorizonsCruiseOrbits({s}){
+ const markers=useRef([]);
+ const guides=useMemo(()=>horizonsPlanets.map(body=>
+  orbitSamples(body,new Date(s.epoch*86400000)).map(([x,y,z])=>new V(x,z,-y).divideScalar(s.unit))
+ ),[s.epoch,s.unit]);
+ useFrame(()=>{
+  if(s.rig.active!==s.index)return;
+  const date=s.epoch+s.rig.t*s.end*s.step+2440587.5;
+  horizonsPlanets.forEach((body,index)=>{
+   const [x,y,z]=heliocentricPosition(body,date);
+   markers.current[index].position.set(x,z,-y).divideScalar(s.unit);
+  });
+ },-1);
+ return <>{horizonsPlanets.map((body,i)=><group key={body.id}>
+  <lineLoop><bufferGeometry onUpdate={geometry=>geometry.setFromPoints(guides[i])}/><lineBasicMaterial color={body.color} transparent opacity={.26}/></lineLoop>
+  <mesh ref={node=>{markers.current[i]=node}}><sphereGeometry args={[.009,12,8]}/><meshBasicMaterial color={body.color}/></mesh>
+ </group>)}</>;
+}
 function Flight({s,camera}){
  const frame=useRef(),track=useRef(),flown=useRef();
  const basis=useMemo(()=>new T.Matrix4(),[]);
@@ -173,13 +203,18 @@ function Flight({s,camera}){
   const {rig:r,axis,unit,path,cruise}=s;
   if(r.active!==s.index)return;
   const p=path.getPoint(r.t).divideScalar(unit),span=Math.max(p.length(),cruise?(s.m===3?1:.14):1);
+  const directed=s.m===2&&r.cam==='Cinematic';
+  const chapterAngle=cruise?.2:s.i===6?.38:s.i===7?-.55:.78;
   const center=p.clone().multiplyScalar(r.cam==='Planet'?0:r.cam==='Follow'?.63:.5);
   const dir=axis.clone();
-  if(r.cam==='Cinematic')dir.applyAxisAngle(p.clone().normalize(),.42*Math.sin(r.t*5));
+  if(r.cam==='Cinematic'){
+   const turn=directed?chapterAngle+.42*(T.MathUtils.smootherstep(r.progress,0,1)-.5):.42*Math.sin(r.t*5);
+   dir.applyAxisAngle(directed?up:p.clone().normalize(),turn);
+  }
   if(r.cam==='Follow')dir.addScaledVector(p.clone().normalize(),.54).normalize();
   const mobile=w<700, panel=Math.min(326,w*.34);
   const {wide,near}=framing(s);
-  const zoom=cruise?1:1+(1-near)*(r.cam==='Cinematic'?.85:.46);
+  const zoom=cruise?1:1+(1-near)*(directed?1.9:r.cam==='Cinematic'?.85:.46);
   const dist=zoom*span*(s.focus==='Saturn'&&!cruise?1.55:1)* (r.cam==='Planet'?4.2:r.cam==='Follow'?2.85:2.65)/Math.min(1,(mobile?w:w-panel)/h);
   camera.setViewOffset(w,h,mobile?0:-panel/2,mobile?h*.156:h*.054,w,h);
   camera.position.set(0,0,1);
@@ -208,6 +243,7 @@ function Flight({s,camera}){
 
  <group ref={ship} rotation={[.2,-.6,.15]}><CloseupModel id={s.name==='Cassini'?'Cassini–Huygens':s.name} type="spacecraft"/></group>
  <group ref={frame}>
+ {s.m===2&&s.cruise&&<HorizonsCruiseOrbits s={s}/>}
  <group ref={world}><World key={s.focus} s={s}/></group>
  {[false,true].map(active=><line ref={active?flown:track} key={s.index+String(active)}><bufferGeometry ref={active?trail:null}><bufferAttribute attach="attributes-position" args={[coords,3]}/></bufferGeometry><lineBasicMaterial transparent opacity={active?1:.38} color={active?'#ffc47a':'#94d5ff'}/></line>)}
  </group>
@@ -250,27 +286,28 @@ function JourneyPanel({s:tour,change,close}){
  const next=s.next;
  const label=k=>stops[k][5]||stops[k][0];
  const phase=cruise?(next?'Next · '+label(next.i):'After '+label(chapters[m].at(-1))):'Encounter '+(chapters[m].indexOf(i)+1)+' / '+chapters[m].length;
- return <div className="flight-story">
- <style>{styles}</style>
+ return <div className={'flight-story'+(m===2?' horizons-film':'')}>
+ <style>{styles+(m===2?horizonsStyles:'')}</style>
  <div className="fs-top"><select aria-label="Mission story" value={m} onChange={e=>change(startStory(+e.target.value))}><option value="7">Voyagers</option>{names.map((n,j)=>j>=2&&<option key={n} value={j}>{n}</option>)}<option value="6">Discovery at Enceladus · Cassini</option></select>
  <select aria-label="Story camera" value={r.cam} onChange={e=>{r.cam=e.target.value;refresh()}}>{['Cinematic','Follow','Planet'].map(v=><option key={v}>{v}</option>)}</select>
  <button onClick={close}>Exit ×</button></div>
  <aside key={m+'-'+s.index}>
  <strong className="fs-phase" aria-live="polite">{phase}</strong>
  <small>{date} TDB</small>
- <h2>{cruise?(next?'Bound for '+next.focus:'Onward journey'):(i===11?'Solar perihelion':i===13?'Saturn capture':i===16?'Saturn ring dive':focus+' flyby')}</h2>
+ <h2>{cruise?(next?'Bound for '+next.focus:'Onward journey'):(i===6?'Jupiter gravity assist':i===11?'Solar perihelion':i===13?'Saturn capture':i===16?'Saturn ring dive':focus+' flyby')}</h2>
  <b>{cruise?path.getPoint(r.t).length().toFixed(3)+' AU':Math.round(path.getPoint(r.t).length()).toLocaleString('en-US')+' km'} · {speed.toFixed(2)} km/s</b>
- <small>{i===8?'Model estimate · ':''}Relative to {focus}’s center</small>
- {s.record&&!cruise&&<small>{Math.round(path.getPoint(r.t).length()-stops[i][1]).toLocaleString('en-US')} km above mean radius · {r.t<s.near-.0001?'Approach':r.t>s.near+.0001?'Departure':'Closest pass'}</small>}
- {i===8&&<a href="https://science.nasa.gov/mission/new-horizons/" target="_blank" rel="noreferrer">NASA reports a closest pass of ~3,500 km. Separately fitted Horizons tracks give ~5,473 km here. ↗</a>}
+ <small>Relative to {focus}’s center</small>
+ {s.record&&!cruise&&i!==8&&<small>{Math.round(path.getPoint(r.t).length()-stops[i][1]).toLocaleString('en-US')} km above mean radius · {r.t<s.near-.0001?'Approach':r.t>s.near+.0001?'Departure':'Closest pass'}</small>}
+ {i===8&&<a href="https://science.nasa.gov/mission/new-horizons/" target="_blank" rel="noreferrer">NASA reports a closest pass of about 3,500 km from Arrokoth’s center. ↗</a>}
  <a href={source} target="_blank" rel="noreferrer"><img key={url} alt={caption||photo.credit} src={url} onError={e=>{e.target.hidden=true}}/>
  {imageIndex===-1?photo.credit:(cruise?'Last encounter · ':'')+caption+' · NASA ↗'}</a>
  <p>{!cruise?story:s.index===0?departure[m]:next?
   'After '+label(tour.legs[s.index-1].i)+', '+name+' heads toward '+next.focus+'. The camera will follow the encounter on '+new Date((next.epoch+next.near*next.end*next.step)*86400000).toISOString().slice(0,10)+'.':
   ['Voyager 1 continued above the planetary plane and crossed the heliopause in 2012.','Voyager 2 headed south of the planetary plane and crossed the heliopause in 2018.','New Horizons continued into the Kuiper Belt after Arrokoth.','Parker continued its orbit after the record solar approach.','Cassini continued its Grand Finale dives before atmospheric entry on 15 September 2017.','Juno continued in orbit around Jupiter after the Io encounter.'][m]}</p>
- {s.record&&<a href={'https://science.nasa.gov/mission/'+missionPages[m-3]+'/'} target="_blank" rel="noreferrer">NASA mission overview ↗</a>}
+ {s.record&&m!==2&&<a href={'https://science.nasa.gov/mission/'+missionPages[m-3]+'/'} target="_blank" rel="noreferrer">NASA mission overview ↗</a>}
  <small><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ↗</a> · {s.record?(cruise?step+'-day overview · approximate between samples':s.record.seconds+' s samples · '+(s.record.seconds>=60?Math.round(step*end*240)/10+' h':Math.round(step*end*1440)+' min')+' window'):cruise?'20-day samples from day two':'5-minute samples · 24 h window'} · interpolated. Sizes enlarged and orientation illustrative.</small>
  </aside>
+ {m===2&&<time className="horizons-date">{date} TDB</time>}
  <section>
  <div>{[-1,...chapters[m]].map(k=><button key={k} aria-pressed={i===k} onClick={()=>pick(k)}>{k===-1?'Journey':(stops[k][5]||stops[k][0])}</button>)}</div>
  <div className="fs-track">
@@ -278,11 +315,19 @@ function JourneyPanel({s:tour,change,close}){
  <input aria-label="Flight timeline"  type="range" min="0" max="1" step=".00001" value={r.single?r.progress:r.total} onChange={e=>seek(+e.target.value)}/></div>
  <div><button onClick={()=>{if(ended)return replay();r.play=!r.play;refresh()}}>{r.play?'Pause':'Play'}</button>
  <button onClick={replay}>Replay</button>
- <button onClick={()=>{if(cruise)tour.jump(next?.i??chapters[m].at(-1),true);else seek(s.near);refresh()}}>Closest pass</button>
+ <button onClick={()=>{tour.jump(cruise?(next?.i??chapters[m].at(-1)):i,true);refresh()}}>Closest pass</button>
  {!cruise&&<button aria-pressed={r.single} onClick={()=>{r.single=!r.single;refresh()}}>{r.single?'Full journey':'Solo'}</button>}
  <select aria-label="Flight speed" value={r.speed} onChange={e=>{r.speed=+e.target.value;refresh()}}>{[.1,.5,1,2,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></div>
  </section></div>;
 }
+const horizonsStyles=`
+body:has(.horizons-film){overflow:hidden}
+body:has(.horizons-film) .orbit-bar{display:none!important}
+#solar-flight-viewer:has(.horizons-film){position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:none!important;z-index:2147483600!important;background:#030509}
+.horizons-film aside{top:15%;left:2%;width:min(30%,370px);max-height:71%;background:#080b10ea;border-radius:4px}
+.horizons-date{position:absolute;bottom:12px;left:2%;font:12px monospace;color:#ccd6e1}
+@media(max-width:719px){.horizons-film aside{top:47%;max-height:26%;width:94%}.horizons-film section{max-width:94%;bottom:23px}.horizons-date{bottom:3px}}
+`;
 const styles=`
 #solar-flight-viewer .fly-hud-root:has(.flight-story)>:not(.flight-story,.fly-canvas){display:none!important}
 #solar-flight-viewer .flight-story{position:absolute;inset:0;z-index:15;pointer-events:auto;background:transparent;color:#ebf6ff;font:14px/1.48 system-ui;color-scheme:dark;text-align:left}

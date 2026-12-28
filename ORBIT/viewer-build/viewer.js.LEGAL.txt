@@ -119,6 +119,35 @@ three/build/three.module.js:
    * SPDX-License-Identifier: MIT
    */
 
+@react-three/fiber/dist/events-e51d7528.esm.js:
+  /**
+   * @license React
+   * react-reconciler-constants.production.js
+   *
+   * Copyright (c) Meta Platforms, Inc. and affiliates.
+   *
+   * This source code is licensed under the MIT license found in the
+   * LICENSE file in the root directory of this source tree.
+   */
+  /**
+  * @license React
+  * react-reconciler.production.js
+  *
+  * Copyright (c) Meta Platforms, Inc. and affiliates.
+  *
+  * This source code is licensed under the MIT license found in the
+  * LICENSE file in the root directory of this source tree.
+  */
+  /**
+  * @license React
+  * react-reconciler.development.js
+  *
+  * Copyright (c) Meta Platforms, Inc. and affiliates.
+  *
+  * This source code is licensed under the MIT license found in the
+  * LICENSE file in the root directory of this source tree.
+  */
+
 astronomy-engine/esm/astronomy.js:
   /**
       @preserve
@@ -153,32 +182,3 @@ astronomy-engine/esm/astronomy.js:
    * @author Don Cross <cosinekitty@gmail.com>
    * @license MIT
    */
-
-@react-three/fiber/dist/events-e51d7528.esm.js:
-  /**
-   * @license React
-   * react-reconciler-constants.production.js
-   *
-   * Copyright (c) Meta Platforms, Inc. and affiliates.
-   *
-   * This source code is licensed under the MIT license found in the
-   * LICENSE file in the root directory of this source tree.
-   */
-  /**
-  * @license React
-  * react-reconciler.production.js
-  *
-  * Copyright (c) Meta Platforms, Inc. and affiliates.
-  *
-  * This source code is licensed under the MIT license found in the
-  * LICENSE file in the root directory of this source tree.
-  */
-  /**
-  * @license React
-  * react-reconciler.development.js
-  *
-  * Copyright (c) Meta Platforms, Inc. and affiliates.
-  *
-  * This source code is licensed under the MIT license found in the
-  * LICENSE file in the root directory of this source tree.
-  */

@@ -1,3 +1,4 @@
+import {ParkerView,ParkerPanel} from "./parker.jsx";
 import {MouseCamera,steer} from './story-camera.jsx';
 import {bodies,heliocentricPosition,orbitSamples} from './ephemeris.mjs';
 import newHorizons from './new-horizons-vectors.json';
@@ -65,7 +66,8 @@ export const missionStoryEntries = [
  {id:7,label:'Voyagers · The Grand Tour'},
  {id:3,label:'Parker Solar Probe'},
 ];
-export function startStory(m=7){
+export function startStory(m=7,classic=false){
+ if(m===3&&!classic)return {story:true,parker:true,a:"Earth",chapter:0,time:0,labels:new Map()};
  if(m===6)return iceStory();
  if(m!==3)return startVoyagers();
  const cruise=buildShot(m,-1), shots=chapters[m].map(i=>buildShot(m,i));
@@ -285,7 +287,7 @@ function Flight({s,camera}){
  </group>
  </>;
 }
-export function StoryView(props){return props.s.voyagers?<VoyagersView {...props}/>:props.s.ice?<IceView {...props}/>:<JourneyView {...props}/>}
+export function StoryView(props){return props.s.parker?<ParkerView {...props}/>:props.s.voyagers?<VoyagersView {...props}/>:props.s.ice?<IceView {...props}/>:<JourneyView {...props}/>}
 function JourneyView({s:tour}){
  const s=useShot(tour);
  useFrame((_,dt)=>tour.advance(dt),-2);
@@ -293,7 +295,7 @@ function JourneyView({s:tour}){
  useFrame(({gl})=>gl.render(scene,camera),1);
  return createPortal(<Flight key={s.m} s={s} camera={camera}/>,scene);
 }
-export function StoryPanel(props){return props.s.voyagers?<VoyagersPanel {...props}/>:props.s.ice?<IcePanel {...props}/>:<JourneyPanel {...props}/>}
+export function StoryPanel(props){return props.s.parker?<ParkerPanel {...props} classic={()=>props.change(startStory(3,true))}/>:props.s.voyagers?<VoyagersPanel {...props}/>:props.s.ice?<IcePanel {...props}/>:<JourneyPanel {...props}/>}
 function JourneyPanel({s:tour,change,close}){
  const s=useShot(tour);
  const [,tick]=useState(0),refresh=()=>tick(v=>v+1);

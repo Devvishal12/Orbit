@@ -924,8 +924,8 @@
   {
     "name": "Sun",
     "category": "Star",
-    "illustration": true,
-    "credit": "ORBIT · illustrative geometry",
-    "url": "./assets/nasa-library/flight-v1.bin#9365572-9730475"
+    "credit": "ORBIT globe · NASA STEREO / SDO · 304 Å · 30 Dec 2011",
+    "url": "./assets/nasa-library/flight-v1.bin#9365572-10500499",
+    "source": "https://stereo.gsfc.nasa.gov/360blog/"
   }
 ]

@@ -10,6 +10,8 @@ const radians = Math.PI / 180;
 const tau = 2 * Math.PI;
 
 const spins = {
+  // Carrington sidereal rotation, 25.38 days. Differential rotation is not modeled.
+  Sun: [7.25, 609.12],
   Mercury: [0.03, 1407.6], Venus: [177.36, -5832.5], Earth: [23.44, 23.9345],
   Mars: [25.19, 24.6229], Jupiter: [3.13, 9.925], Saturn: [26.73, 10.656],
   Uranus: [97.77, -17.24], Neptune: [28.32, 16.11], Pluto: [122.53, -153.29],

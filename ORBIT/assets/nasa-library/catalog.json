@@ -1,0 +1,931 @@
+[
+  {
+    "category": "Asteroid",
+    "name": "Bennu",
+    "source": "https://science.nasa.gov/resource/bennu-3d-model/",
+    "url": "./assets/mission-models/bennu.glb"
+  },
+  {
+    "category": "Asteroid",
+    "name": "Eros",
+    "source": "https://science.nasa.gov/resource/eros-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#0-215863"
+  },
+  {
+    "name": "Pallas",
+    "category": "Asteroid",
+    "source": "https://damit.cuni.cz/projects/damit/asteroid_models/view/102",
+    "url": "./assets/nasa-library/flight-v1.bin#215864-218511",
+    "credit": "DAMIT · Astronomical Institute of Charles University · CC BY 4.0"
+  },
+  {
+    "name": "Psyche",
+    "category": "Asteroid",
+    "source": "https://damit.cuni.cz/projects/damit/asteroid_models/view/1806",
+    "url": "./assets/nasa-library/flight-v1.bin#218512-222139",
+    "credit": "DAMIT · Astronomical Institute of Charles University · CC BY 4.0"
+  },
+  {
+    "name": "Ryugu",
+    "category": "Asteroid",
+    "source": "https://data.darts.isas.jaxa.jp/pub/hayabusa2/paper/Watanabe_2019/",
+    "url": "./assets/nasa-library/flight-v1.bin#222140-294711",
+    "credit": "JAXA Hayabusa2 · Watanabe et al. (2019)"
+  },
+  {
+    "category": "Asteroid",
+    "name": "Vesta",
+    "source": "https://science.nasa.gov/resource/vesta-3d-model/",
+    "url": "./assets/mission-models/vesta.glb"
+  },
+  {
+    "name": "67P/Churyumov–Gerasimenko",
+    "category": "Comet",
+    "source": "https://pds.nasa.gov/ds-view/pds/viewDataset.jsp?dsid=RO-C-MULTI-5-67P-SHAPE-V2.0",
+    "url": "./assets/nasa-library/flight-v1.bin#294712-433607",
+    "credit": "ESA / Rosetta · NASA Planetary Data System"
+  },
+  {
+    "category": "Dwarf planet",
+    "name": "Ceres",
+    "source": "https://science.nasa.gov/resource/ceres-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#433608-760087"
+  },
+  {
+    "category": "Dwarf planet",
+    "name": "Eris",
+    "source": "https://science.nasa.gov/resource/eris-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#760088-1122655"
+  },
+  {
+    "category": "Dwarf planet",
+    "name": "Haumea",
+    "source": "https://science.nasa.gov/resource/haumea-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#1122656-1781487"
+  },
+  {
+    "category": "Dwarf planet",
+    "name": "Makemake",
+    "source": "https://science.nasa.gov/resource/makemake-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#1781488-2083843"
+  },
+  {
+    "category": "Dwarf planet",
+    "name": "Pluto",
+    "source": "https://science.nasa.gov/resource/pluto-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#2083844-2262675"
+  },
+  {
+    "category": "Moon",
+    "name": "Ariel",
+    "source": "https://science.nasa.gov/resource/ariel-3d-model/",
+    "url": "./assets/moons-v1.bin#0-656603"
+  },
+  {
+    "category": "Moon",
+    "name": "Callisto",
+    "source": "https://science.nasa.gov/resource/callisto-3d-model/",
+    "url": "./assets/moons-v1.bin#656604-1708111"
+  },
+  {
+    "category": "Moon",
+    "name": "Charon",
+    "source": "https://science.nasa.gov/resource/charon-3d-model/",
+    "url": "./assets/moons-v1.bin#1708112-1883999"
+  },
+  {
+    "category": "Moon",
+    "name": "Deimos",
+    "source": "https://science.nasa.gov/resource/deimos-mars-moon-3d-model/",
+    "url": "./assets/moons-v1.bin#1884000-2708815"
+  },
+  {
+    "category": "Moon",
+    "name": "Dione",
+    "source": "https://science.nasa.gov/resource/dione-3d-model/",
+    "url": "./assets/moons-v1.bin#2708816-3912799"
+  },
+  {
+    "category": "Moon",
+    "name": "Enceladus",
+    "source": "https://science.nasa.gov/resource/enceladus-3d-model/",
+    "url": "./assets/moons-v1.bin#3912800-5195303"
+  },
+  {
+    "category": "Moon",
+    "name": "Europa",
+    "source": "https://science.nasa.gov/resource/europa-3d-model/",
+    "url": "./assets/moons-v1.bin#5195304-6072055"
+  },
+  {
+    "category": "Moon",
+    "name": "Ganymede",
+    "source": "https://science.nasa.gov/resource/ganymede-3d-model/",
+    "url": "./assets/moons-v1.bin#6072056-7025047"
+  },
+  {
+    "category": "Moon",
+    "name": "Hyperion",
+    "source": "https://science.nasa.gov/resource/hyperion-3d-model/",
+    "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/h/Hyperion_1_1000.glb"
+  },
+  {
+    "category": "Moon",
+    "name": "Iapetus",
+    "source": "https://science.nasa.gov/resource/iapetus-3d-model/",
+    "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/i/Iapetus_1_1471.glb"
+  },
+  {
+    "category": "Moon",
+    "name": "Io",
+    "source": "https://science.nasa.gov/resource/io-3d-model/",
+    "url": "./assets/moons-v1.bin#7025048-7860767"
+  },
+  {
+    "category": "Moon",
+    "name": "Mimas",
+    "source": "https://science.nasa.gov/resource/mimas-3d-model/",
+    "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/m/Mimas_1_1000.glb"
+  },
+  {
+    "category": "Moon",
+    "name": "Miranda",
+    "source": "https://science.nasa.gov/resource/miranda-3d-model/",
+    "url": "./assets/moons-v1.bin#7860768-8388199"
+  },
+  {
+    "name": "Moon (coordinate grid)",
+    "category": "Moon",
+    "source": "https://science.nasa.gov/svs/moon-3d-models-for-web-ar-and-animation/",
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014900/a014959/Moon_NASA_LRO_15k_Grid_Small.glb"
+  },
+  {
+    "name": "Moon (lunar imagery)",
+    "category": "Moon",
+    "source": "https://science.nasa.gov/svs/moon-3d-models-for-web-ar-and-animation/",
+    "url": "./assets/nasa-library/flight-v1.bin#2262676-2557347"
+  },
+  {
+    "name": "Moon (topography)",
+    "category": "Moon",
+    "source": "https://science.nasa.gov/svs/moon-3d-models-for-web-ar-and-animation/",
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014900/a014959/Moon_NASA_LRO_8k_Topo_Small.glb"
+  },
+  {
+    "category": "Moon",
+    "name": "Oberon",
+    "source": "https://science.nasa.gov/resource/oberon-3d-model/",
+    "url": "./assets/moons-v1.bin#8388200-8962791"
+  },
+  {
+    "category": "Moon",
+    "name": "Phobos",
+    "source": "https://science.nasa.gov/resource/phobos-mars-moon-3d-model/",
+    "url": "./assets/moons-v1.bin#8962792-10078107"
+  },
+  {
+    "category": "Moon",
+    "name": "Rhea",
+    "source": "https://science.nasa.gov/resource/rhea-3d-model/",
+    "url": "./assets/moons-v1.bin#10078108-11447915"
+  },
+  {
+    "category": "Moon",
+    "name": "Tethys",
+    "source": "https://science.nasa.gov/resource/tethys-3d-model/",
+    "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/t/Tethys_1_1077-1.glb"
+  },
+  {
+    "category": "Moon",
+    "name": "Titan",
+    "source": "https://science.nasa.gov/resource/titan-3d-model/",
+    "url": "./assets/moons-v1.bin#11447916-11930283"
+  },
+  {
+    "category": "Moon",
+    "name": "Titania",
+    "source": "https://science.nasa.gov/resource/titania-3d-model/",
+    "url": "./assets/moons-v1.bin#11930284-12586035"
+  },
+  {
+    "category": "Moon",
+    "name": "Triton",
+    "source": "https://science.nasa.gov/resource/triton-3d-model/",
+    "url": "./assets/moons-v1.bin#12586036-13282763"
+  },
+  {
+    "category": "Moon",
+    "name": "Umbriel",
+    "source": "https://science.nasa.gov/resource/umbriel-3d-model/",
+    "url": "./assets/moons-v1.bin#13282764-13780683"
+  },
+  {
+    "category": "Planet",
+    "name": "Earth",
+    "source": "https://science.nasa.gov/resource/earth-with-clouds-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#2557348-2895295"
+  },
+  {
+    "category": "Planet",
+    "name": "Jupiter",
+    "source": "https://science.nasa.gov/resource/jupiter-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#2895296-3021143"
+  },
+  {
+    "category": "Planet",
+    "name": "Mars",
+    "source": "https://science.nasa.gov/resource/planet-mars-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#3021144-3180759"
+  },
+  {
+    "category": "Planet",
+    "name": "Mercury",
+    "source": "https://science.nasa.gov/resource/mercury-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#3180760-3493327"
+  },
+  {
+    "category": "Planet",
+    "name": "Neptune",
+    "source": "https://science.nasa.gov/resource/neptune-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#3493328-3527071"
+  },
+  {
+    "category": "Planet",
+    "name": "Saturn",
+    "source": "https://science.nasa.gov/resource/saturn-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#3527072-3570879"
+  },
+  {
+    "category": "Planet",
+    "name": "Uranus",
+    "source": "https://science.nasa.gov/resource/uranus-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#3570880-3597575"
+  },
+  {
+    "category": "Planet",
+    "name": "Venus",
+    "source": "https://science.nasa.gov/resource/venus-3d-model/",
+    "url": "./assets/nasa-library/flight-v1.bin#3597576-3631063"
+  },
+  {
+    "name": "Active Cavity Irradiance Monitor Satellite (AcrimSAT) (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Active%20Cavity%20Irradiance%20Monitor%20Satellite%20(AcrimSAT)%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Active%20Cavity%20Irradiance%20Monitor%20Satellite%20(AcrimSAT)%20(A)/Active%20Cavity%20Irradiance%20Monitor%20Satellite%20(AcrimSAT)%20(A).glb"
+  },
+  {
+    "name": "Active Cavity Irradiance Monitor Satellite (AcrimSAT) (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Active%20Cavity%20Irradiance%20Monitor%20Satellite%20(AcrimSAT)%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Active%20Cavity%20Irradiance%20Monitor%20Satellite%20(AcrimSAT)%20(B)/Active%20Cavity%20Irradiance%20Monitor%20Satellite%20(AcrimSAT)%20(B).glb"
+  },
+  {
+    "name": "Advanced Composition Explorer",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Advanced%20Composition%20Explorer",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Advanced%20Composition%20Explorer/Advanced%20Composition%20Explorer.glb"
+  },
+  {
+    "name": "Advanced Technology Large-Aperture Space Telescope (ATLAST)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Advanced%20Technology%20Large-Aperture%20Space%20Telescope%20(ATLAST)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Advanced%20Technology%20Large-Aperture%20Space%20Telescope%20(ATLAST)/Advanced%20Technology%20Large-Aperture%20Space%20Telescope%20(ATLAST).glb"
+  },
+  {
+    "name": "Apollo Lunar Module",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Apollo%20Lunar%20Module",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Apollo%20Lunar%20Module/Apollo%20Lunar%20Module.glb"
+  },
+  {
+    "name": "Apollo Soyuz",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Apollo%20Soyuz",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Apollo%20Soyuz/Apollo%20Soyuz.glb"
+  },
+  {
+    "name": "Aqua (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Aqua%20(A)",
+    "url": "./assets/nasa-library/flight-v1.bin#3631064-4037583"
+  },
+  {
+    "name": "Aqua (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Aqua%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Aqua%20(B)/Aqua%20(B).glb"
+  },
+  {
+    "name": "Aqua (C)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Aqua%20(C)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Aqua%20(C)/Aqua%20(C).glb"
+  },
+  {
+    "name": "Atmosphere-Space Transition Region Explorer (ASTRE)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Atmosphere-Space%20Transition%20Region%20Explorer%20(ASTRE)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Atmosphere-Space%20Transition%20Region%20Explorer%20(ASTRE)/Atmosphere-Space%20Transition%20Region%20Explorer%20(ASTRE).glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "Cassini",
+    "source": "https://science.nasa.gov/resource/cassini-3d-model/",
+    "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/c/Cassini.glb"
+  },
+  {
+    "name": "Cassini Assembly",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Cassini%20Assembly",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Cassini%20Assembly/Cassini%20Assembly.glb"
+  },
+  {
+    "name": "Cassini-Huygens (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Cassini-Huygens%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Cassini-Huygens%20(A)/Cassini-Huygens%20(A).glb"
+  },
+  {
+    "name": "Cassini-Huygens (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Cassini-Huygens%20(B)",
+    "url": "./assets/mission-models/cassini.glb"
+  },
+  {
+    "name": "Cloud-Aerosol Lidar and Infrared Pathfinder Satellite (CALIPSO)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Cloud-Aerosol%20Lidar%20and%20Infrared%20Pathfinder%20Satellite%20(CALIPSO)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Cloud-Aerosol%20Lidar%20and%20Infrared%20Pathfinder%20Satellite%20(CALIPSO)/Cloud-Aerosol%20Lidar%20and%20Infrared%20Pathfinder%20Satellite%20(CALIPSO).glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "Curiosity",
+    "source": "https://science.nasa.gov/resource/curiosity-3d-model/",
+    "url": "./assets/mission-models/curiosity.glb"
+  },
+  {
+    "name": "Cyclone Global Navigation Satellite System (CYGNSS)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Cyclone%20Global%20Navigation%20Satellite%20System%20(CYGNSS)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Cyclone%20Global%20Navigation%20Satellite%20System%20(CYGNSS)/Cyclone%20Global%20Navigation%20Satellite%20System%20(CYGNSS).glb"
+  },
+  {
+    "name": "Dawn",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Dawn",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Dawn/Dawn.glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "Europa Clipper",
+    "source": "https://science.nasa.gov/resource/europa-clipper-3d-model/",
+    "url": "./assets/mission-models/clipper.glb"
+  },
+  {
+    "name": "Explorer Jupiter-C Rocket",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Explorer%20Jupiter-C%20Rocket",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Explorer%20Jupiter-C%20Rocket/Explorer%20Jupiter-C%20Rocket.glb"
+  },
+  {
+    "name": "Far Ultraviolet Spectroscopic Explorer",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Far%20Ultraviolet%20Spectroscopic%20Explorer",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Far%20Ultraviolet%20Spectroscopic%20Explorer/Far%20Ultraviolet%20Spectroscopic%20Explorer.glb"
+  },
+  {
+    "name": "Fermi Gamma-ray Large Area Space Telescope",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Fermi%20Gamma-ray%20Large%20Area%20Space%20Telescope",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Fermi%20Gamma-ray%20Large%20Area%20Space%20Telescope/Fermi%20Gamma-ray%20Large%20Area%20Space%20Telescope.glb"
+  },
+  {
+    "name": "Galileo",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Galileo",
+    "url": "./assets/nasa-library/flight-v1.bin#4037584-4133779"
+  },
+  {
+    "name": "High Energy Transient Explorer",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/High%20Energy%20Transient%20Explorer",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/High%20Energy%20Transient%20Explorer/High%20Energy%20Transient%20Explorer.glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "Hubble Space Telescope",
+    "source": "https://science.nasa.gov/resource/hubble-space-telescope-3d-model/",
+    "url": "./assets/mission-models/hubble.glb"
+  },
+  {
+    "name": "Hubble Space Telescope (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Hubble%20Space%20Telescope%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Hubble%20Space%20Telescope%20(A)/Hubble%20Space%20Telescope%20(A).glb"
+  },
+  {
+    "name": "Hubble Space Telescope (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Hubble%20Space%20Telescope%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Hubble%20Space%20Telescope%20(B)/Hubble%20Space%20Telescope%20(B).glb"
+  },
+  {
+    "name": "Ice, Clouds, and Land Elevation Satellite (ICESat) (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite%20(ICESat)%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite%20(ICESat)%20(A)/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite%20(ICESat)%20(A).glb"
+  },
+  {
+    "name": "Ice, Clouds, and Land Elevation Satellite (ICESat) (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite%20(ICESat)%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite%20(ICESat)%20(B)/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite%20(ICESat)%20(B).glb"
+  },
+  {
+    "name": "Ice, Clouds, and Land Elevation Satellite-2 (ICESat-2) (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite-2%20(ICESat-2)%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite-2%20(ICESat-2)%20(A)/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite-2%20(ICESat-2)%20(A).glb"
+  },
+  {
+    "name": "Ice, Clouds, and Land Elevation Satellite-2 (ICESat-2) (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite-2%20(ICESat-2)%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite-2%20(ICESat-2)%20(B)/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite-2%20(ICESat-2)%20(B).glb"
+  },
+  {
+    "name": "Ice, Clouds, and Land Elevation Satellite-2 (ICESat-2) (C)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite-2%20(ICESat-2)%20(C)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite-2%20(ICESat-2)%20(C)/Ice%2C%20Clouds%2C%20and%20Land%20Elevation%20Satellite-2%20(ICESat-2)%20(C).glb"
+  },
+  {
+    "name": "Ingenuity Mars Helicopter",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ingenuity%20Mars%20Helicopter",
+    "url": "./assets/nasa-library/flight-v1.bin#4133780-4547667"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "InSight",
+    "source": "https://science.nasa.gov/resource/insight-3d-model/",
+    "url": "./assets/mission-models/insight.glb"
+  },
+  {
+    "name": "InSight Cruise Lander (arm deployed)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/InSight%20Cruise%20Lander",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/InSight%20Cruise%20Lander/InSight%20Cruise%20Lander%20(arm%20deployed).glb"
+  },
+  {
+    "name": "InSight Cruise Lander (panels deployed)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/InSight%20Cruise%20Lander",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/InSight%20Cruise%20Lander/InSight%20Cruise%20Lander%20(panels%20deployed).glb"
+  },
+  {
+    "name": "InSight Cruise Lander (panels stowed)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/InSight%20Cruise%20Lander",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/InSight%20Cruise%20Lander/InSight%20Cruise%20Lander%20(panels%20stowed).glb"
+  },
+  {
+    "name": "InSight Cruise Lander (stowed)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/InSight%20Cruise%20Lander",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/InSight%20Cruise%20Lander/InSight%20Cruise%20Lander%20(stowed).glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "International Space Station",
+    "source": "https://science.nasa.gov/resource/international-space-station-3d-model/",
+    "url": "./assets/mission-models/iss.glb"
+  },
+  {
+    "name": "International Space Station (ISS)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/International%20Space%20Station%20(ISS)%20(D)%20(IGOAL)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/International%20Space%20Station%20(ISS)%20(D)%20(IGOAL)/International%20Space%20Station%20(ISS).glb"
+  },
+  {
+    "name": "International Space Station (ISS) (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/International%20Space%20Station%20(ISS)%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/International%20Space%20Station%20(ISS)%20(A)/International%20Space%20Station%20(ISS)%20(A).glb"
+  },
+  {
+    "name": "International Space Station (ISS) (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/International%20Space%20Station%20(ISS)%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/International%20Space%20Station%20(ISS)%20(B)/International%20Space%20Station%20(ISS)%20(B).glb"
+  },
+  {
+    "name": "Interstellar Boundary Explorer (IBEX)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Interstellar%20Boundary%20Explorer%20(IBEX)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Interstellar%20Boundary%20Explorer%20(IBEX)/Interstellar%20Boundary%20Explorer%20(IBEX).glb"
+  },
+  {
+    "name": "Ionospheric Connection Explorer (ICON)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ionospheric%20Connection%20Explorer%20(ICON)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Ionospheric%20Connection%20Explorer%20(ICON)/Ionospheric%20Connection%20Explorer%20(ICON).glb"
+  },
+  {
+    "name": "James Webb Space Telescope (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/James%20Webb%20Space%20Telescope%20(A)",
+    "url": "./assets/mission-models/webb.glb"
+  },
+  {
+    "name": "James Webb Space Telescope (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/James%20Webb%20Space%20Telescope%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/James%20Webb%20Space%20Telescope%20(B)/James%20Webb%20Space%20Telescope%20(B).glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "Juno",
+    "source": "https://science.nasa.gov/resource/juno-3d-model/",
+    "url": "./assets/mission-models/juno.glb"
+  },
+  {
+    "name": "Juno (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Juno%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Juno%20(A)/Juno%20(A).glb"
+  },
+  {
+    "name": "Juno (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Juno%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Juno%20(B)/Juno%20(B).glb"
+  },
+  {
+    "name": "Landsat 1, 2, and 3",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Landsat%201%2C%202%2C%20and%203",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Landsat%201%2C%202%2C%20and%203/Landsat%201%2C%202%2C%20and%203.glb"
+  },
+  {
+    "name": "Landsat 4 and 5",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Landsat%204%20and%205",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Landsat%204%20and%205/Landsat%204%20and%205.glb"
+  },
+  {
+    "name": "Landsat 7",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Landsat%207",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Landsat%207/Landsat%207.glb"
+  },
+  {
+    "name": "Landsat 8",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Landsat%208",
+    "url": "./assets/mission-models/landsat-8.glb"
+  },
+  {
+    "name": "Lunar Atmosphere and Dust Environment Explorer (LADEE)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Lunar%20Atmosphere%20and%20Dust%20Environment%20Explorer%20(LADEE)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Lunar%20Atmosphere%20and%20Dust%20Environment%20Explorer%20(LADEE)/Lunar%20Atmosphere%20and%20Dust%20Environment%20Explorer%20(LADEE).glb"
+  },
+  {
+    "name": "Lunar Laser Communications Demonstration (LLCD)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Lunar%20Laser%20Communications%20Demonstration%20(LLCD)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Lunar%20Laser%20Communications%20Demonstration%20(LLCD)/Lunar%20Laser%20Communications%20Demonstration%20(LLCD).glb"
+  },
+  {
+    "name": "Lunar Reconnaissance Orbiter (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Lunar%20Reconnaissance%20Orbiter%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Lunar%20Reconnaissance%20Orbiter%20(A)/Lunar%20Reconnaissance%20Orbiter%20(A).glb"
+  },
+  {
+    "name": "Lunar Reconnaissance Orbiter (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Lunar%20Reconnaissance%20Orbiter%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Lunar%20Reconnaissance%20Orbiter%20(B)/Lunar%20Reconnaissance%20Orbiter%20(B).glb"
+  },
+  {
+    "name": "Mars 2020 Perseverance Rover",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%202020%20Perseverance%20Rover",
+    "url": "./assets/mission-models/perseverance.glb"
+  },
+  {
+    "name": "Mars Atmosphere and Volatile EvolutioN (MAVEN) (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Atmosphere%20and%20Volatile%20EvolutioN%20(MAVEN)%20(A)",
+    "url": "./assets/nasa-library/flight-v1.bin#4547668-7164511"
+  },
+  {
+    "name": "Mars Atmosphere and Volatile EvolutioN (MAVEN) (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Atmosphere%20and%20Volatile%20EvolutioN%20(MAVEN)%20(B)",
+    "url": "./assets/nasa-library/flight-v1.bin#7164512-7725387"
+  },
+  {
+    "name": "Mars Exploration Rover - Opportunity (MER-B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Exploration%20Rover%20-%20Opportunity%20(MER-B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Exploration%20Rover%20-%20Opportunity%20(MER-B)/Mars%20Exploration%20Rover%20-%20Opportunity%20(MER-B).glb"
+  },
+  {
+    "name": "Mars Global Surveyor",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Global%20Surveyor",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Global%20Surveyor/Mars%20Global%20Surveyor.glb"
+  },
+  {
+    "name": "Mars Global Surveyor (launch)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Global%20Surveyor",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Global%20Surveyor/Mars%20Global%20Surveyor%20(launch).glb"
+  },
+  {
+    "name": "Mars Global Surveyor (mapping)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Global%20Surveyor",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Global%20Surveyor/Mars%20Global%20Surveyor%20(mapping).glb"
+  },
+  {
+    "name": "Mars Global Surveyor (MOI)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Global%20Surveyor",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Global%20Surveyor/Mars%20Global%20Surveyor%20(MOI).glb"
+  },
+  {
+    "name": "Mars Odyssey",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Odyssey",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Odyssey/Mars%20Odyssey.glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "Mars Reconnaissance Orbiter",
+    "source": "https://science.nasa.gov/resource/mars-reconnaissance-orbiter-3d-model/",
+    "url": "./assets/mission-models/mro.glb"
+  },
+  {
+    "name": "Mars Reconnaissance Orbiter (MRO) (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Reconnaissance%20Orbiter%20(MRO)%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Reconnaissance%20Orbiter%20(MRO)%20(A)/Mars%20Reconnaissance%20Orbiter%20(MRO)%20(A).glb"
+  },
+  {
+    "name": "Mars Reconnaissance Orbiter (MRO) (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Reconnaissance%20Orbiter%20(MRO)%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Reconnaissance%20Orbiter%20(MRO)%20(B)/Mars%20Reconnaissance%20Orbiter%20(MRO)%20(B).glb"
+  },
+  {
+    "name": "Mars Reconnaissance Orbiter (MRO) (C)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%20Reconnaissance%20Orbiter%20(MRO)%20(C)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Reconnaissance%20Orbiter%20(MRO)%20(C)/Mars%20Reconnaissance%20Orbiter%20(MRO)%20(C).glb"
+  },
+  {
+    "name": "MErcury Surface, Space ENvironment, GEochemistry, and Ranging (MESSENGER)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/MErcury%20Surface%2C%20Space%20ENvironment%2C%20GEochemistry%2C%20and%20Ranging%20(MESSENGER)",
+    "url": "./assets/nasa-library/flight-v1.bin#7725388-7974399"
+  },
+  {
+    "name": "Nancy Grace Roman Space Telescope (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Nancy%20Grace%20Roman%20Space%20Telescope%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Nancy%20Grace%20Roman%20Space%20Telescope%20(A)/Nancy%20Grace%20Roman%20Space%20Telescope%20(A).glb"
+  },
+  {
+    "name": "Nancy Grace Roman Space Telescope (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Nancy%20Grace%20Roman%20Space%20Telescope%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Nancy%20Grace%20Roman%20Space%20Telescope%20(B)/Nancy%20Grace%20Roman%20Space%20Telescope%20(B).glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "New Horizons",
+    "source": "https://science.nasa.gov/resource/new-horizons-3d-model/",
+    "url": "./assets/mission-models/new-horizons.glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "OSIRIS-REx",
+    "source": "https://science.nasa.gov/resource/osiris-rex-3d-model/",
+    "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/o/Osiris_Rex.glb"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "Parker Solar Probe",
+    "source": "https://science.nasa.gov/resource/parker-solar-probe-3d-model/",
+    "url": "./assets/mission-models/parker.glb"
+  },
+  {
+    "name": "Pioneer 10",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Pioneer%2010",
+    "url": "./assets/mission-models/pioneer.glb"
+  },
+  {
+    "name": "Polar Operational Environmental Satellite (POES)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Polar%20Operational%20Environmental%20Satellite%20(POES)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Polar%20Operational%20Environmental%20Satellite%20(POES)/Polar%20Operational%20Environmental%20Satellite%20(POES).glb"
+  },
+  {
+    "name": "Radar Satellite-1 (RADARSAT-1)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Radar%20Satellite-1%20(RADARSAT-1)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Radar%20Satellite-1%20(RADARSAT-1)/Radar%20Satellite-1%20(RADARSAT-1).glb"
+  },
+  {
+    "name": "Satellite for Scientific Applications (SAC-C)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Satellite%20for%20Scientific%20Applications%20(SAC-C)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Satellite%20for%20Scientific%20Applications%20(SAC-C)/Satellite%20for%20Scientific%20Applications%20(SAC-C).glb"
+  },
+  {
+    "name": "Skylab",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Skylab",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Skylab/Skylab.glb"
+  },
+  {
+    "name": "Spitzer Space Telescope",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Spitzer%20Space%20Telescope",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Spitzer%20Space%20Telescope/Spitzer%20Space%20Telescope.glb"
+  },
+  {
+    "name": "Station Explorer for X-Ray Timing and Navigation (SEXTANT)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Station%20Explorer%20for%20X-Ray%20Timing%20and%20Navigation%20(SEXTANT)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Station%20Explorer%20for%20X-Ray%20Timing%20and%20Navigation%20(SEXTANT)/Station%20Explorer%20for%20X-Ray%20Timing%20and%20Navigation%20(SEXTANT).glb"
+  },
+  {
+    "name": "Submillimeter Wave Astronomy Satellite (SWAS)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Submillimeter%20Wave%20Astronomy%20Satellite%20(SWAS)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Submillimeter%20Wave%20Astronomy%20Satellite%20(SWAS)/Submillimeter%20Wave%20Astronomy%20Satellite%20(SWAS).glb"
+  },
+  {
+    "name": "Terra",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Terra",
+    "url": "./assets/nasa-library/flight-v1.bin#7974400-8241019"
+  },
+  {
+    "name": "Transiting Exoplanet Survey Satellite (TESS) (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Transiting%20Exoplanet%20Survey%20Satellite%20(TESS)%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Transiting%20Exoplanet%20Survey%20Satellite%20(TESS)%20(A)/Transiting%20Exoplanet%20Survey%20Satellite%20(TESS)%20(A).glb"
+  },
+  {
+    "name": "Transiting Exoplanet Survey Satellite (TESS) (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Transiting%20Exoplanet%20Survey%20Satellite%20(TESS)%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Transiting%20Exoplanet%20Survey%20Satellite%20(TESS)%20(B)/Transiting%20Exoplanet%20Survey%20Satellite%20(TESS)%20(B).glb"
+  },
+  {
+    "name": "Viking Lander",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Viking%20Lander",
+    "url": "./assets/nasa-library/flight-v1.bin#8241020-8490415"
+  },
+  {
+    "category": "Spacecraft",
+    "name": "Voyager",
+    "source": "https://science.nasa.gov/resource/voyager-3d-model/",
+    "url": "./assets/mission-models/voyager.glb"
+  },
+  {
+    "name": "Voyager Probe (A)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Voyager%20Probe%20(A)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Voyager%20Probe%20(A)/Voyager%20Probe%20(A).glb"
+  },
+  {
+    "name": "Voyager Probe (B)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Voyager%20Probe%20(B)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Voyager%20Probe%20(B)/Voyager%20Probe%20(B).glb"
+  },
+  {
+    "name": "Wide-Field Infrared Explorer (WIRE)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Wide-Field%20Infrared%20Explorer%20(WIRE)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Wide-Field%20Infrared%20Explorer%20(WIRE)/Wide-Field%20Infrared%20Explorer%20(WIRE).glb"
+  },
+  {
+    "name": "Wilkinson Microwave Anisotropy Probe (WMAP)",
+    "category": "Spacecraft",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Wilkinson%20Microwave%20Anisotropy%20Probe%20(WMAP)",
+    "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Wilkinson%20Microwave%20Anisotropy%20Probe%20(WMAP)/Wilkinson%20Microwave%20Anisotropy%20Probe%20(WMAP).glb"
+  },
+  {
+    "name": "Magellan",
+    "category": "Spacecraft",
+    "url": "./assets/nasa-library/flight-v1.bin#8490416-8768287",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Magellan"
+  },
+  {
+    "name": "Suomi NPP",
+    "category": "Spacecraft",
+    "url": "./assets/nasa-library/flight-v1.bin#8768288-8930711",
+    "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Suomi%20National%20Polar-orbiting%20Partnership%20%28Suomi%20NPP%29"
+  },
+  {
+    "name": "Lucy",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#8930712-8943855"
+  },
+  {
+    "name": "BepiColombo",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#8943856-8956747"
+  },
+  {
+    "name": "Solar Orbiter",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#8956748-8966239"
+  },
+  {
+    "name": "Mangalyaan (Mars Orbiter Mission)",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#8966240-8978259"
+  },
+  {
+    "name": "Mariner 10",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#8978260-8990995"
+  },
+  {
+    "name": "Venus Express",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#8990996-9003691"
+  },
+  {
+    "name": "Tiangong",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#9003692-9014599"
+  },
+  {
+    "name": "Sentinel-2A",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#9014600-9023195"
+  },
+  {
+    "name": "NOAA-20",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#9023196-9031751"
+  },
+  {
+    "name": "Psyche spacecraft",
+    "category": "Spacecraft",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#9031752-9047635"
+  },
+  {
+    "name": "Halley",
+    "category": "Comet",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#9047636-9206779"
+  },
+  {
+    "name": "Apophis",
+    "category": "Asteroid",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#9206780-9365571"
+  },
+  {
+    "name": "Sun",
+    "category": "Star",
+    "illustration": true,
+    "credit": "ORBIT · illustrative geometry",
+    "url": "./assets/nasa-library/flight-v1.bin#9365572-9730475"
+  }
+]

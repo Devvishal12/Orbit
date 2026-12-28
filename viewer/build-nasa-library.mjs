@@ -1,5 +1,5 @@
 import { inflateRawSync } from 'node:zlib';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const science = 'https://science.nasa.gov';
 const repository = 'https://github.com/nasa/NASA-3D-Resources';
@@ -229,5 +229,19 @@ const models = (await parallel(candidates, async entry => {
   return [{ ...entry, url: './assets/nasa-library/' + filename }];
 })).sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 if (!models.length) throw new Error('No NASA models were found in either archive.');
-await writeFile(new URL('catalog.json', output), JSON.stringify(models));
+// Preserve the range offsets, source credits and labeled illustrations bundled
+// with the viewer when updating the external archive index.
+const index = new URL('catalog.json', output);
+const previous = await readFile(index, 'utf8').catch(error => {
+  if (error.code !== 'ENOENT') throw error;
+  return '[]';
+});
+const local = JSON.parse(previous).filter(model => model.url.startsWith('./'));
+for (const entry of local) {
+  const found = models.findIndex(item => item.category === entry.category && item.name === entry.name);
+  if (found < 0) models.push(entry);
+  else models[found] = entry;
+}
+models.sort((a,b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+await writeFile(index, JSON.stringify(models));
 console.log('NASA models indexed: ' + models.length + ' · ' + JSON.stringify(Object.groupBy(models, model => model.category), (key, value) => key && Array.isArray(value) ? value.length : value));

@@ -220,6 +220,51 @@ function JourneyView({s:tour}){
  return createPortal(<Flight key={s.m} s={s} camera={camera}/>,scene);
 }
 export function StoryPanel(props){return props.s.ice?<IcePanel {...props}/>:<JourneyPanel {...props}/>}
+const voyagerChapters = [
+ ['1977-09-05', 'Launch from Earth', 'A Titan IIIE–Centaur launched Voyager 1 from Cape Canaveral. Its faster route let it reach Jupiter ahead of Voyager 2, which had launched sixteen days earlier. The reconstructed track begins September 6.'],
+ ['1978-01-01', 'Across the asteroid belt', 'Voyager 1 crossed the region between Mars and Jupiter on its way to the outer planets. The belt is mostly empty space. An asteroid encounter was never part of this flight plan.'],
+ ['1979-03-05', 'Jupiter gravity assist', 'Jupiter’s gravity turned Voyager 1 toward Saturn. The cameras documented the giant planet’s turbulent clouds, and the spacecraft found a faint ring around Jupiter.', '00454'],
+ ['1979-03-08', 'Active volcanoes on Io', 'While examining navigation images taken after closest approach, JPL engineer Linda Morabito spotted a plume above Io’s limb. It was the first evidence of active volcanism on a world beyond Earth.', '00323'],
+ ['1980-11-12', 'Saturn and Titan', 'Voyager 1 passed Titan before its closest approach to Saturn. The haze hid Titan’s surface in visible light. The encounter geometry carried Voyager above the plane of the planets and ended its sequence of planetary flybys.', '00024'],
+ ['1990-02-14', 'Pale Blue Dot', 'From roughly six billion kilometers away, Voyager 1 turned its camera back toward the Solar System. Earth occupied less than one pixel in the image, caught in a streak of scattered sunlight.', '23645'],
+ ['2004-12-16', 'The termination shock', 'The spacecraft crossed the boundary where the solar wind slows abruptly. Beyond it lies the heliosheath, where that slowed solar wind still flows outward.'],
+ ['2012-08-25', 'Into interstellar space', 'Voyager 1 crossed the heliopause, the boundary of the solar wind’s domain. Plasma-wave measurements later showed that the surrounding plasma was much denser, consistent with interstellar space.'],
+];
+const voyagerEpoch = date => Date.parse(date)/86400000;
+function VoyagerNarrative({tour, shot, refresh}) {
+ const rig = shot.rig;
+ const epoch = shot.epoch + rig.t * shot.end * shot.step;
+ const chapter = Math.max(0, voyagerChapters.findLastIndex(([date]) => voyagerEpoch(date) <= epoch + 1e-8));
+ const [date, title, copy, photo] = voyagerChapters[chapter];
+ function navigate(index) {
+  const target = voyagerEpoch(voyagerChapters[index][0]);
+  const leg = tour.legs.find(l => target <= l.epoch + l.hi*l.end*l.step) || tour.legs.at(-1);
+  const fraction = ((target-leg.epoch)/(leg.end*leg.step)-leg.lo)/(leg.hi-leg.lo);
+  rig.single = false;
+  rig.play = false;
+  tour.seek(leg.start + T.MathUtils.clamp(fraction,0,1)*leg.seconds);
+  refresh();
+ }
+ const wheelAt = React.useRef(-Infinity);
+ return <div className="voyager-narrative" onWheel={event=>{
+  const panel = event.currentTarget.closest('aside');
+  if(event.deltaY>0 ? panel.scrollTop+panel.clientHeight<panel.scrollHeight-2 : panel.scrollTop>1)return;
+  const next = chapter + Math.sign(event.deltaY);
+  if(next<0||next>=voyagerChapters.length||performance.now()-wheelAt.current<800)return;
+  wheelAt.current=performance.now();
+  navigate(next);
+ }}>
+  <nav aria-label="Voyager 1 chapters">{voyagerChapters.map(([,name],index)=>
+   <button key={name} aria-current={index===chapter?'step':undefined} title={name} onClick={()=>navigate(index)}>{index+1}</button>)}</nav>
+  <article key={title}><small>{chapter===1?'1978 · Outer Solar System':date}</small><h2>{title}</h2><p>{copy}</p>
+  {photo&&<a href={'https://photojournal.jpl.nasa.gov/catalog/PIA'+photo} target="_blank" rel="noreferrer">
+   <img src={gallery(photo)} alt={title+' · NASA/JPL archive'} onError={e=>{e.currentTarget.hidden=true}}/>NASA/JPL image ↗</a>}
+  {chapter===7&&<p><a href="https://science.nasa.gov/mission/voyager/" target="_blank" rel="noreferrer">Current mission updates · NASA ↗</a></p>}
+  {chapter<voyagerChapters.length-1&&<p><button onClick={()=>navigate(chapter+1)}>Next chapter ↓</button></p>}
+  </article>
+ </div>;
+}
+
 function JourneyPanel({s:tour,change,close}){
  const s=useShot(tour);
  const [,tick]=useState(0),refresh=()=>tick(v=>v+1);
@@ -248,12 +293,14 @@ function JourneyPanel({s:tour,change,close}){
  const next=s.next;
  const label=k=>stops[k][5]||stops[k][0];
  const phase=cruise?(next?'Next · '+label(next.i):'After '+label(chapters[m].at(-1))):'Encounter '+(chapters[m].indexOf(i)+1)+' / '+chapters[m].length;
- return <div className="flight-story">
- <style>{styles}</style>
+ return <div className={'flight-story'+(m===0?' voyager-film':'')}>
+ <style>{styles+(m===0?voyagerStyles:'')}</style>
  <div className="fs-top"><select aria-label="Mission story" value={m} onChange={e=>change(startStory(+e.target.value))}>{names.map((n,j)=><option key={n} value={j}>{n}</option>)}<option value="6">Discovery at Enceladus · Cassini</option></select>
  <select aria-label="Story camera" value={r.cam} onChange={e=>{r.cam=e.target.value;refresh()}}>{['Cinematic','Follow','Planet'].map(v=><option key={v}>{v}</option>)}</select>
  <button onClick={close}>Exit ×</button></div>
  <aside key={m+'-'+s.index}>
+ {m===0&&<VoyagerNarrative tour={tour} shot={s} refresh={refresh}/>}
+ {m===0?<details><summary>Flight data & sources</summary><p>{date} TDB · {speed.toFixed(2)} km/s relative to {focus}</p><p>{cruise?path.getPoint(r.t).length().toFixed(3)+' AU':Math.round(path.getPoint(r.t).length()).toLocaleString('en-US')+' km'} from center</p><a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons ↗</a><p>Interpolated vectors. Sizes and orientation are illustrative.</p></details>:<>
  <strong className="fs-phase" aria-live="polite">{phase}</strong>
  <small>{date} TDB</small>
  <h2>{cruise?(next?'Bound for '+next.focus:'Onward journey'):(i===11?'Solar perihelion':i===13?'Saturn capture':i===16?'Saturn ring dive':focus+' flyby')}</h2>
@@ -268,7 +315,9 @@ function JourneyPanel({s:tour,change,close}){
   ['Voyager 1 continued above the planetary plane and crossed the heliopause in 2012.','Voyager 2 headed south of the planetary plane and crossed the heliopause in 2018.','New Horizons continued into the Kuiper Belt after Arrokoth.','Parker continued its orbit after the record solar approach.','Cassini continued its Grand Finale dives before atmospheric entry on 15 September 2017.','Juno continued in orbit around Jupiter after the Io encounter.'][m]}</p>
  {s.record&&<a href={'https://science.nasa.gov/mission/'+missionPages[m-3]+'/'} target="_blank" rel="noreferrer">NASA mission overview ↗</a>}
  <small><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ↗</a> · {s.record?(cruise?step+'-day overview · approximate between samples':s.record.seconds+' s samples · '+(s.record.seconds>=60?Math.round(step*end*240)/10+' h':Math.round(step*end*1440)+' min')+' window'):cruise?'20-day samples from day two':'5-minute samples · 24 h window'} · interpolated. Sizes enlarged and orientation illustrative.</small>
+ </>}
  </aside>
+ {m===0&&<time className="voyager-date">{date} TDB</time>}
  <section>
  <div>{[-1,...chapters[m]].map(k=><button key={k} aria-pressed={i===k} onClick={()=>pick(k)}>{k===-1?'Journey':(stops[k][5]||stops[k][0])}</button>)}</div>
  <div className="fs-track">
@@ -281,6 +330,18 @@ function JourneyPanel({s:tour,change,close}){
  <select aria-label="Flight speed" value={r.speed} onChange={e=>{r.speed=+e.target.value;refresh()}}>{[.1,.5,1,2,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></div>
  </section></div>;
 }
+const voyagerStyles=`
+body:has(.voyager-film){overflow:hidden}
+body:has(.voyager-film) .orbit-bar{display:none!important}
+#solar-flight-viewer:has(.voyager-film){position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:none!important;z-index:2147483600!important;background:#000}
+.voyager-film aside{top:17%;left:2%;width:min(31%,420px);padding:18px;max-height:65%;border-radius:0;background:#080b10e8}
+.voyager-narrative nav{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:18px}
+.voyager-narrative button[aria-current]{background:#b2e6ff;color:#07111d}
+.voyager-date{position:absolute;bottom:12px;left:2%;font:12px monospace;color:#c7d2dd}
+.voyager-narrative article{animation:voyager-fade .45s ease both}
+@keyframes voyager-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(max-width:719px){.voyager-film aside{top:49%;left:2%;width:96%;max-height:31%;padding:10px}.voyager-film section{max-width:96%}}
+`;
 const styles=`
 #solar-flight-viewer .fly-hud-root:has(.flight-story)>:not(.flight-story,.fly-canvas){display:none!important}
 #solar-flight-viewer .flight-story{position:absolute;inset:0;z-index:15;pointer-events:auto;background:transparent;color:#ebf6ff;font:14px/1.48 system-ui;color-scheme:dark;text-align:left}

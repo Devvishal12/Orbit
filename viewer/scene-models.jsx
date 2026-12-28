@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { MathUtils, Vector3 } from 'three';
-import { loadArchiveModel } from './closeup-model.jsx';
+import { loadArchiveModel, rockFinish, spacecraftFinish } from './closeup-model.jsx';
 
 const empty = [];
 let catalogRequest;
@@ -103,6 +103,8 @@ export function SceneSourceModel({ entry, radius, force = false, enabled = true,
   const [loaded, setLoaded] = useState(null);
   const { size } = useThree();
   const url = entry?.url;
+  const finish = decorateMaterial ?? (entry?.category === 'Spacecraft' ? spacecraftFinish :
+    entry?.category === 'Asteroid' || entry?.category === 'Comet' ? rockFinish : null);
   const object = enabled && (near || force) && loaded?.url === url ? loaded?.object : null;
   const [failed,setFailed]=useState(null);
   useFrame(({ camera }) => {
@@ -130,14 +132,14 @@ export function SceneSourceModel({ entry, radius, force = false, enabled = true,
     return () => { active = false; };
   }, [url, near, enabled, force, fit]);
   useEffect(() => {
-    if (!object || !decorateMaterial) return;
+    if (!object || !finish) return;
     const originals = [];
     object.traverse(mesh => {
       if (!mesh.isMesh) return;
       const original = mesh.material;
       const materials = (Array.isArray(original) ? original : [original]).map(source => {
         const material = source.clone();
-        decorateMaterial(material);
+        finish(material,mesh);
         return material;
       });
       mesh.material = Array.isArray(original) ? materials : materials[0];
@@ -147,7 +149,7 @@ export function SceneSourceModel({ entry, radius, force = false, enabled = true,
       mesh.material = original;
       materials.forEach(material => material.dispose());
     });
-  }, [object, decorateMaterial]);
+  }, [object, finish]);
   useEffect(() => { onReady?.(Boolean(object)); }, [object, onReady]);
   const pending=Boolean(enabled&&url&&force&&failed!==url);
   return <group ref={anchor}>

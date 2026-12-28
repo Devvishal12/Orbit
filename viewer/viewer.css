@@ -1044,3 +1044,29 @@ html[data-atlas] body:has(.fly-hud-root):not(:has(main>section:not(#system):targ
  #solar-flight-viewer .fly-hud-root .fly-transport .fly-play{min-width:48px}
  #solar-flight-viewer .fly-hud-root .fly-transport button[aria-pressed]{min-width:23px;font-size:16px}
 }
+
+/* Photo framing is an overlay. Only the WebGL image goes into the PNG. */
+#solar-flight-viewer .fly-hud-root[data-photo="true"] > :not(.fly-canvas,.orbit-photo) { display:none!important }
+#solar-flight-viewer .fly-hud-root[data-photo="true"]::after { display:none }
+#solar-flight-viewer .orbit-photo { position:absolute; inset:0; z-index:9; overflow:hidden; pointer-events:none; color:#f2f6fa; font:13px/1.4 system-ui,sans-serif }
+.orbit-photo .photo-frame { position:absolute; box-shadow:0 0 0 100vmax #020407cc; box-sizing:border-box; outline:1px solid #ffffff32 }
+.orbit-photo .photo-frame[data-grid=true] {
+  background:linear-gradient(to right,#ffffff38 1px,transparent 1px) 0 0/33.333% 100%,linear-gradient(#ffffff38 1px,transparent 1px) 0 0/100% 33.333%;
+}
+.orbit-photo :is(.photo-top,.photo-dock,.photo-row,label) { display:flex; align-items:center; gap:8px }
+.orbit-photo .photo-top { position:absolute; inset:16px 16px auto; justify-content:space-between; text-shadow:0 1px 5px #000 }
+.orbit-photo .photo-top span { display:block; color:#c4d1dc; font-size:12px; font-variant-numeric:tabular-nums }
+.orbit-photo .photo-dock { position:absolute; pointer-events:auto; left:50%; transform:translateX(-50%); bottom:max(14px,env(safe-area-inset-bottom)); border:1px solid #fff2; border-radius:16px; padding:8px; background:#090f18ed }
+.orbit-photo .photo-status:not(:empty) { position:absolute; bottom:calc(100% + 7px); border-radius:10px; background:#090f18ed; padding:5px 12px; left:50%; transform:translateX(-50%); width:max-content; max-width:100% }
+#solar-flight-viewer .orbit-photo :is(button,select) { pointer-events:auto; padding:6px 12px; border-radius:10px; font:inherit; min-height:36px; background:#0e1520ed; border:1px solid #ffffff2b; color:#e9eff5; white-space:nowrap }
+#solar-flight-viewer .orbit-photo button:is([aria-pressed=true],:hover) { color:#ffd2ac; border-color:#ffc59794; background:#352b24 }
+#solar-flight-viewer .orbit-photo .photo-shutter { font-weight:650; color:#191309; background:#ffd0a5 }
+.orbit-photo label { font-size:12px; padding-inline:5px }
+.orbit-photo output { min-width:34px; font-variant-numeric:tabular-nums }
+#solar-flight-viewer .orbit-photo input { accent-color:#ffc597; width:94px; min-height:26px; padding:0; margin:0 }
+@media(max-width:660px) {
+  .orbit-photo .photo-dock { flex-direction:column; width:min(320px,96%); box-sizing:border-box }
+  .orbit-photo .photo-row { width:100%; justify-content:space-between; gap:3px }
+  .orbit-photo .photo-row > :is(button,select) { flex:1 }
+  #solar-flight-viewer .orbit-photo input { width:clamp(45px,20vw,84px) }
+}

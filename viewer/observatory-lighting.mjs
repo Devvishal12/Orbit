@@ -32,6 +32,38 @@ export function solarMeter() {
   };
 }
 
+// Approximate visible geometric albedos. A Lambert phase function accounts
+// for the fraction of the planet illuminated as seen from the satellite.
+// Keep this calculation independent of the optional half-distance display.
+const reflectors = {
+  Earth:[.43,.51,.73,1], Mars:[.17,1,.57,.36], Jupiter:[.54,1,.84,.67],
+  Saturn:[.50,1,.90,.72], Uranus:[.49,.55,.90,1], Neptune:[.44,.40,.62,1], Pluto:[.52,1,.87,.76],
+};
+export function planetLight(body, bodies, au) {
+  const planet = body.parent && bodies.find(b => b.id === body.parent);
+  const source = planet && reflectors[planet.id];
+  const direction = new Vector4(0,0,0,0);
+  const tint = new Vector3();
+  if (source) tint.set(source[1], source[2], source[3]);
+  function update(vectors, enabled) {
+    direction.w = 0;
+    if (!source || !enabled) return;
+    const p = vectors?.[planet.id], m = vectors?.[body.id];
+    if (!p || !m) return;
+    const x=p[0]-m[0], y=p[1]-m[1], z=p[2]-m[2];
+    const d=Math.hypot(x,y,z), r=Math.hypot(...p);
+    if (!r || d <= planet.radius/au) return;
+    const c = MathUtils.clamp((p[0]*x+p[1]*y+p[2]*z)/(r*d),-1,1);
+    const a = Math.acos(c);
+    const phase = (Math.sin(a)+(Math.PI-a)*c)/Math.PI;
+    const ratio = source[0]*phase*(planet.radius/(au*d))**2;
+    // Compress the dynamic range for the eye on a dark screen.
+    const light=Math.sqrt(Math.max(0,ratio));
+    direction.set(x/d,z/d,-y/d, .235*light/(light+.009));
+  }
+  return { update, uniforms:{ bounceLight:{value:direction}, bounceColor:{value:tint} } };
+}
+
 // Vectors are heliocentric AU in the J2000 ecliptic. Convert to local radii
 // *before* uploading: a float subtraction at Neptune would lose small moons.
 // Test the finite solar cone against the whole receiving globe on the CPU.
@@ -45,8 +77,10 @@ export function eclipseState(body, bodies, au) {
   const center = new Vector3();
   const sunRadius = bodies.find(b => b.id === 'Sun').radius / au;
   const unit = au / body.radius;
-  const uniforms = { eclipseAxis:{value:axis}, occultors:{value:discs} };
-  function update(vectors, enabled, position) {
+  const reflected = planetLight(body, bodies, au);
+  const uniforms = { ...reflected.uniforms, eclipseAxis:{value:axis}, occultors:{value:discs} };
+  function update(vectors, enabled, position, shine = false) {
+    reflected.update(vectors, shine);
     if (position) center.copy(position);
     const base = vectors?.[body.id];
     axis.w = 0;
@@ -85,6 +119,7 @@ export function eclipseState(body, bodies, au) {
       shader.fragmentShader = 'varying vec3 eclipsePoint;\n' + eclipseGLSL +
         shader.fragmentShader.replace('#include <opaque_fragment>', `
           outgoingLight *= .025 + .975 * directSun(eclipsePoint);
+          if (bounceLight.w > 0.) outgoingLight += diffuseColor.rgb*planetshine(normalize(eclipsePoint));
           #include <opaque_fragment>`);
     };
   }
@@ -92,6 +127,11 @@ export function eclipseState(body, bodies, au) {
 }
 
 const eclipseGLSL = /* glsl */ `
+  uniform vec4 bounceLight;
+  uniform vec3 bounceColor;
+  vec3 planetshine(vec3 n) {
+    return bounceColor * (max(0., dot(n,bounceLight.xyz)) * bounceLight.w);
+  }
   uniform vec4 eclipseAxis;
   uniform vec4 occultors[4];
   // Fraction of a unit disc covered by another disc, including annular
@@ -176,10 +216,37 @@ export const globeFragment = /* glsl */ `
   varying vec2 uvPoint;
   uniform vec3 sunPosition, tint;
   uniform sampler2D surfaceMap, heightMap, nightMap, cloudMap, dailyMap;
-  uniform float haze, relief, wind, lightMode;
+  uniform float haze, relief, wind, lightMode, flowTime;
+  uniform int jets;
   uniform bool cities, clouds, daily, earth, saturnGlobe, lunar;
   ${eclipseGLSL}
   ${shadow}
+
+  // Bounded advection avoids winding the reference photos into streaks.
+  // Alternating east/west jets on Jupiter, broad equatorial flow on Saturn;
+  // retrograde equatorial flow and faster poleward winds on the ice giants.
+  // These are visual profiles, not measured wind maps.
+  vec3 cloudBands(vec2 uv) {
+    float phi=(uv.y-.5)*3.141593;
+    float lat=abs(phi);
+    float speed;
+    if (jets==1) {
+      speed=.48*cos(15.*phi)+.24*cos(28.*phi+.6)+.34*exp(-32.*phi*phi);
+      speed*=1.-.77*exp(-150.*(phi+.38)*(phi+.38)); // Preserve the Great Red Spot
+    } else if (jets==2) {
+      speed=.94*exp(-9.*phi*phi)+.17*cos(17.*phi);
+    } else {
+      speed=(smoothstep(.14,.83,lat)*1.54-.70)*(jets==3 ? .55 : 1.);
+    }
+    speed*=1.-smoothstep(1.14,1.54,lat);
+    // Fade between two moving samples at opposite phases. Both advance in
+    // the wind direction, and each wraps only while its weight is zero.
+    float t=fract(flowTime), b=fract(t+.5);
+    vec2 offset=vec2(speed*.038,0.);
+    vec3 a=texture2D(surfaceMap,uv-(t-.5)*offset).rgb;
+    vec3 other=texture2D(surfaceMap,uv-(b-.5)*offset).rgb;
+    return mix(a,other,smoothstep(0.,.5,abs(t-.5)));
+  }
 
   float cover(vec2 uv) {
     // Slow zonal drift. Tropical and mid-latitude winds have opposite signs.
@@ -213,7 +280,7 @@ export const globeFragment = /* glsl */ `
       normal = normalize(n - slope / (1. + length(slope)));
     }
 
-    vec3 ground = texture2D(surfaceMap, uvPoint).rgb;
+    vec3 ground = jets>0 ? cloudBands(uvPoint) : texture2D(surfaceMap, uvPoint).rgb;
     if (daily) {
       vec4 pixel = texture2D(dailyMap, uvPoint);
       ground = mix(ground, pixel.rgb, pixel.a);
@@ -244,6 +311,7 @@ export const globeFragment = /* glsl */ `
         color += vec3(1., .91, .78) * glint * water * max(mu, 0.) * .55;
       }
       color *= beam;
+      if (bounceLight.w > 0.) color += ground * planetshine(normal);
       // A little refracted red light reaches the Moon inside Earth's umbra.
       if (lunar && lightMode > -.5) color += ground * vec3(.58,.118,.036) * (1.-beam) * max(mu,0.);
       if (cities && lightMode > -.5 && mu < .04) {

@@ -65,6 +65,7 @@ export const missionStoryEntries = [
  {id:3,label:'Parker Solar Probe'},
 ];
 export function startStory(m=7){
+ if(m===6)return iceStory();
  if(m!==3)return startVoyagers();
  const cruise=buildShot(m,-1), shots=chapters[m].map(i=>buildShot(m,i));
  const legs=[], listeners=new Set();
@@ -592,7 +593,7 @@ function IcePanel({s,change,close}){
  <g transform={i===2?'translate(620 260) rotate(-16)':i===7?'translate(353 210) rotate(73)':'translate(620 260) rotate(23)'}>
  {['#5dadcb','#7f95ff','#dfa665'].map((c,j)=><path key={c} d={`M-920 ${j*34} Q0 -42 900 ${j*40}`} stroke={c} fill="none" opacity=".55"/>)}</g></svg>}
  {i===7&&<span ref={node=>s.tag=node} style={{position:"absolute",top:0,left:0,font:"11px Arial",color:"#ccc",pointerEvents:"none"}}>· Cassini</span>}
- <div className="ice-top"><button style={{visibility:i?"visible":"hidden"}} onClick={()=>change(startStory(4))}>ORBIT　/　Cassini　›　{iceChapters[0][1]}</button><button onClick={close}>Close　×</button></div>
+ <div className="ice-top"><span style={{visibility:i?"visible":"hidden",padding:"7px"}}>ORBIT　/　Cassini　›　{iceChapters[0][1]}</span><button onClick={close}>Close　×</button></div>
  {!i?<button className="ice-intro" onClick={()=>go(1)}>{title}<span>Scroll to continue<br/>⌄</span></button>:<>
  <article key={i} aria-live="polite">
  <h2>{title}</h2><strong>{date}</strong><p>{copy}</p>

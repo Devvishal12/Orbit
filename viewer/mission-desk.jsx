@@ -112,6 +112,7 @@ const stories=[
 function Stories({fly}){
  const [story]=stories;
  return <>
+  <div className="mdrow wide"><button onClick={()=>fly(6)} style={{width:"100%",textAlign:"left",padding:"18px",background:"linear-gradient(95deg,#071324 35%,transparent),url(./assets/enceladus.webp) right center / 200px auto no-repeat #040912"}}><small style={{color:"#a0d8ff"}}>CINEMATIC STORY　/　CASSINI</small><br/><strong style={{fontSize:24}}>Discovery at Enceladus ↗</strong><br/>Beneath the ice · 7 chapters</button></div>
   <div className="mdrow wide">
    <strong>3D missions</strong>
    {missionStoryEntries.map(({id,label})=><button key={id} onClick={()=>fly(id)}>{label}</button>)}

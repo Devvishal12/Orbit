@@ -1,3 +1,4 @@
+import {StoryView,StoryPanel,startStory} from './stories.jsx';
 import {DeepPanel,DeepView,deepStart} from './deep.jsx';
 import { NatureView,NaturePanel,natureStart } from './nature.jsx';
 import { MissionDesk } from './mission-desk.jsx';
@@ -1952,7 +1953,7 @@ function Viewer() {
           : <CosmicScene key={outlookScale} scale={outlookScale} command={cosmicCommand}
             onScale={switchOutlook} voyager={voyager} selectVoyager={setVoyager} layers={layers} stateRef={stateRef} labels={cosmicLabels} dateRef={date} voyagerLabels={voyagerLabels}
             motion={playing && !matchMedia('(prefers-reduced-motion: reduce)').matches} />}
-        {studio?.deep?<DeepView s={studio}/>:studio?.nature?<NatureView s={studio}/>:studio&&<StudioCamera settings={studio} stateRef={stateRef} radii={studioRadii}/>}
+        {studio?.story?<StoryView s={studio}/>:studio?.deep?<DeepView s={studio}/>:studio?.nature?<NatureView s={studio}/>:studio&&<StudioCamera settings={studio} stateRef={stateRef} radii={studioRadii}/>}
         <DeclutterLabels selected={selectedBodyId} />
         <InspectorTelemetry id={inspectorId} dateRef={date} telemetry={telemetry}
           stateRef={stateRef} localView={localView} extra={extra} elements={earthElements} />
@@ -2245,8 +2246,8 @@ function Viewer() {
       </>}
     </aside>}
     {nasaLibrary && <NasaModelLibrary initialName={nasaLibrary.name} close={() => setNasaLibrary(null)} />}
-    {studio?.deep?<DeepPanel s={studio} change={setStudio} close={()=>setStudio(null)}/>:studio?.nature?<NaturePanel s={studio} change={setStudio} close={()=>setStudio(null)}/>:studio&&<FlightPanel settings={studio} change={setStudio} close={()=>setStudio(null)}/>}
-    {replay==='desk'?<MissionDesk date={+simDate} close={()=>setReplay(false)} jump={(id,time)=>{setReplay(false);setTelescope(false);setMeasuring(false);if(!localView)switchOutlook('system');setInstrument(null);setCategory('All objects');setLayers(old=>({...old,Spacecraft:true,Icons:true}));showDate(time);choose(id);setMissionNote(missionById.get(id))}}/>:replay==='tracking'?<Tracking date={+simDate} close={()=>setReplay(false)}
+    {studio?.story?<StoryPanel s={studio} change={setStudio} close={()=>{setStudio(null);setReplay("stories")}}/>:studio?.deep?<DeepPanel s={studio} change={setStudio} close={()=>setStudio(null)}/>:studio?.nature?<NaturePanel s={studio} change={setStudio} close={()=>setStudio(null)}/>:studio&&<FlightPanel settings={studio} change={setStudio} close={()=>setStudio(null)}/>}
+    {(replay==='desk'||replay==='stories')?<MissionDesk storiesOpen={replay==='stories'} fly={m=>{setReplay(false);setTelescope(false);setMeasuring(false);if(!localView)switchOutlook('system');setStudio(startStory(m))}} date={+simDate} close={()=>setReplay(false)} jump={(id,time)=>{setReplay(false);setTelescope(false);setMeasuring(false);if(!localView)switchOutlook('system');setInstrument(null);setCategory('All objects');setLayers(old=>({...old,Spacecraft:true,Icons:true}));showDate(time);choose(id);setMissionNote(missionById.get(id))}}/>:replay==='tracking'?<Tracking date={+simDate} close={()=>setReplay(false)}
       jump={(id,time)=>{setReplay(false);setTelescope(false);setMeasuring(false);showDate(time);choose(id)}}/>:replay && <Replay tool={replay} close={() => setReplay(false)} />}
     <TimeArc barRef={timeBar} date={simDate} live={live} playing={playing} rate={rate} mode={mode} speed={speed}
       onLive={goLive} onRate={setRateControl} onStep={step} onPlay={() => {

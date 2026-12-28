@@ -122,9 +122,9 @@ const stories=[
  ['05 Dec 2022','Return flyby','A powered lunar pass aimed Orion back toward Earth for a high-speed reentry.'],
  ['11 Dec 2022','Splashdown','Orion used a skip entry to control range before parachutes slowed its descent into the Pacific.']]}
 ];
-function Stories(){
+function Stories({fly}){
  const [id,set]=useState(0);
- return <><div className="mdrow wide">{stories.map((s,i)=><button key={s.name} aria-pressed={id===i} onClick={()=>set(i)}>{s.name}</button>)}</div><Sequence key={id} story={stories[id]}/></>
+ return <><div className="mdrow wide"><strong>3D flybys</strong>{['Voyager 1','Voyager 2','New Horizons'].map((n,i)=><button key={n} onClick={()=>fly(i)}>▶ {n}</button>)}</div><div className="mdrow wide">{stories.map((s,i)=><button key={s.name} aria-pressed={id===i} onClick={()=>set(i)}>{s.name}</button>)}</div><Sequence key={id} story={stories[id]}/></>
 }
 const instruments=[
  ['High-gain antenna',225,98,'3.7 m dish','A narrow radio beam links Voyager with Earth’s Deep Space Network. Precise pointing keeps the weak downlink aimed at Earth.'],
@@ -169,14 +169,14 @@ function Control({date,jump}){
  <Source url="https://ssd.jpl.nasa.gov/horizons/"/></div></>
 }
 const tabs=['Mars landing','SLS launch','Stories','Instruments','Mission control'];
-export function MissionDesk({date,close,jump}){
- const ref=useRef(null),[tab,set]=useState(0);
+export function MissionDesk({date,close,jump,fly,storiesOpen}){
+ const ref=useRef(null),[tab,set]=useState(storiesOpen?2:0);
  useEffect(()=>{const d=ref.current;d.showModal();return ()=>d.close()},[]);
  return <dialog ref={ref} className="mdesk" aria-label="Mission desk" onCancel={close}>
  <style>{css}</style>
  <div className="mdrow"><strong>ORBIT　/　Mission desk</strong><button style={{marginLeft:'auto'}} onClick={close}>Close ×</button></div>
  <div className="mdrow">{tabs.map((name,i)=><button aria-pressed={i===tab} key={name} onClick={()=>set(i)}>{name}</button>)}</div>
- <div className="mdgrid" key={tab}>{tab<2?<Sequence mars={tab===0}/>:tab===2?<Stories/>:tab===3?<Instruments/>:<Control date={date} jump={jump}/>}</div>
+ <div className="mdgrid" key={tab}>{tab<2?<Sequence mars={tab===0}/>:tab===2?<Stories fly={fly}/>:tab===3?<Instruments/>:<Control date={date} jump={jump}/>}</div>
  </dialog>
 }
 const css=`

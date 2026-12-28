@@ -74,9 +74,32 @@ function normalizeModel(scene, fit) {
   return normalized;
 }
 
+// Entries in the local archive point to self-contained, independently decodable GLBs.
+// A server without range support returns the whole file once.
+const packs=new Map();
+async function packedModel(url) {
+  const [file, range]=url.split('#');
+  const [first,last]=range.split('-').map(Number);
+  let bytes=packs.get(file);
+  if(!bytes){
+    const response=await fetch(file,{headers:{Range:'bytes='+range}});
+    if(!response.ok) throw Error('Model archive unavailable');
+    bytes=await response.arrayBuffer();
+    if(response.status===206){
+      if(bytes.byteLength!==last-first+1) throw Error('Incomplete model');
+      return (await loader.parseAsync(bytes,'')).scene;
+    }
+    packs.set(file,bytes);
+  }
+  return (await loader.parseAsync(bytes.slice(first,last+1),'')).scene;
+}
+
 export async function loadArchiveModel(url, fit = 'sphere') {
   try {
-    const source = url.endsWith('.obj') ? await new OBJLoader().loadAsync(url) : (await loader.loadAsync(url)).scene;
+    const source = url.includes('.bin#') ? await packedModel(url) : url.endsWith('.obj') ? await new OBJLoader().loadAsync(url) : (await loader.loadAsync(url)).scene;
+    source.traverse(node=>{
+      if(node.isMesh && !node.geometry.attributes.normal)node.geometry.computeVertexNormals();
+    });
     return normalizeModel(source, fit);
   } catch {
     return null;
@@ -98,12 +121,12 @@ function RockyModel({ id, color }) {
     const rock = new THREE.IcosahedronGeometry(1, 4);
     const vertices = rock.attributes.position;
     const phase = [...id].reduce((sum, char) => sum * 1.73 + char.charCodeAt(0), 0) % (2 * Math.PI);
-    const shape = id === 'Halley' ? [1, 0.57, 0.55] : id === '67P' ? [1, 0.66, 0.71] : [0.91, 0.72, 0.78];
+    const shape = id === 'Apophis' ? [1,.47,.5] : id === 'Halley' ? [1, 0.57, 0.55] : id === '67P' ? [1, 0.66, 0.71] : [0.91, 0.72, 0.78];
     for (let index = 0; index < vertices.count; index++) {
       const x = vertices.getX(index), y = vertices.getY(index), z = vertices.getZ(index);
       const roughness = 0.94 + 0.085 * Math.sin(x * 7 + y * 3 + phase) * Math.cos(z * 6 - y * 4)
         + 0.045 * Math.cos((x + y - z) * 13);
-      const neck = id === '67P' ? 1 - 0.27 * Math.exp(-20 * x * x) : 1;
+      const neck = id === 'Apophis' ? 1-.23*Math.exp(-14*(x-.2)**2) : id === '67P' ? 1 - 0.27 * Math.exp(-20 * x * x) : 1;
       vertices.setXYZ(index, x * shape[0] * roughness, y * shape[1] * roughness * neck,
         z * shape[2] * roughness * neck);
     }

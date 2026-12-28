@@ -68,7 +68,8 @@ export function NasaModelLibrary({ initialName, close }) {
   const needle = query.trim().toLowerCase();
   const filtered = entries?.filter(item => (!kind || item.category === kind)
     && (!needle || item.name.toLowerCase().includes(needle))) ?? [];
-  const selected = filtered.find(item => item.url === key) ?? filtered[0];
+  const selected = filtered.find(item => item.url === key)
+    ?? filtered.find(item=>item.name.toLowerCase()===needle) ?? filtered[0];
   useEffect(() => {
     setModel(null);
     setModelError(false);
@@ -84,20 +85,20 @@ export function NasaModelLibrary({ initialName, close }) {
     return () => { active = false; disposeModel(resource); };
   }, [selected?.url]);
 
-  return <dialog ref={dialog} onClose={close} aria-labelledby="nasa-library-heading"
+  return <dialog className="flight-library" ref={dialog} onClose={close} aria-labelledby="nasa-library-heading"
     style={{ width: 'min(850px, 94vw)', maxHeight: '94vh', color: '#eef5ff',
-      background: '#0b1020', border: '1px solid #455574', borderRadius: 12, padding: 18 }}>
+      background: '#0c1016', border: '1px solid #333d49', borderRadius: 12, padding: 18 }}>
     <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-      <h2 id="nasa-library-heading" style={{ margin: 0 }}>NASA 3D Model Library</h2>
+      <h2 id="nasa-library-heading" style={{ margin: 0 }}>3D Model Library</h2>
       <button type="button" onClick={() => dialog.current.close()}>Close library</button>
     </header>
-    <p>Explore official models independently of the orbit map. Drag to rotate and scroll to zoom.</p>
+    <p>Drag to rotate · Scroll to zoom · Right-drag to pan</p>
     {catalogError && <p role="status">The model catalog could not load. <a href="https://github.com/nasa/NASA-3D-Resources">Open NASA 3D Resources</a>.</p>}
-    {!entries && !catalogError && <p role="status">Loading NASA model catalog…</p>}
+    {!entries && !catalogError && <p role="status">Loading model catalog…</p>}
     {entries && <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-        <label>Search <input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        <label>Category <select value={kind} onChange={event => setKind(event.target.value)}>
+        <label>Search <input type="search" value={query} onChange={event => {setKey('');setQuery(event.target.value)}} /></label>
+        <label>Category <select value={kind} onChange={event => {setKey('');setKind(event.target.value)}}>
           <option value="">All categories</option>
           {[...new Set(entries.map(item => item.category))].sort().map(category => <option key={category}>{category}</option>)}
         </select></label>
@@ -108,12 +109,12 @@ export function NasaModelLibrary({ initialName, close }) {
           {filtered.map(item => <option value={item.url} key={item.url}>{item.name} · {item.category}</option>)}
         </select></label>
         <div style={{ height: 'clamp(210px, 46vh, 500px)', marginTop: 10, background: '#03060d', borderRadius: 8 }}>
-          {model?.url === selected.url ? <Canvas key={selected.url} camera={{ position: [2, 1.45, 2.5], fov: 45 }}>
+          {model?.url === selected.url ? <Canvas dpr={[1,1.4]} camera={{ position: [2, 1.45, 2.5], fov: 45 }}>
             <ModelScene object={model.object} />
-          </Canvas> : <p role="status" style={{ padding: 12 }}>{modelError ? 'This model could not render here. Its original NASA page is linked below.' : 'Loading ' + selected.name + '…'}</p>}
+          </Canvas> : <p role="status" style={{ padding: 12 }}>{modelError ? 'This model could not render here. Choose another model or check the source.' : 'Loading ' + selected.name + '…'}</p>}
         </div>
-        <p><a href={selected.source} target="_blank" rel="noreferrer">{selected.credit ?? 'Official NASA source'}</a></p>
-      </> : <p>No downloadable models match this filter. <button type="button" onClick={() => { setKind(''); setQuery(''); }}>Show all models</button></p>}
+        <p>{selected.illustration ? 'ORBIT illustration · approximate geometry, not a measured model.' : <a href={selected.source} target="_blank" rel="noreferrer">{selected.credit ?? 'NASA model archive'}</a>}</p>
+      </> : <p>No models match this filter. <button type="button" onClick={() => { setKind(''); setQuery(''); }}>Show all models</button></p>}
     </>}
   </dialog>;
 }

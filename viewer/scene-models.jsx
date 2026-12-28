@@ -20,6 +20,12 @@ const aliases = {
   ISS: ['International Space Station', 'International Space Station (ISS) (B)'],
   Tiangong: ['Tiangong Space Station'],
   'Parker Solar Probe': ['Parker Solar Probe'],
+  'Pioneer 11': ['Pioneer 10'],
+  'sat-27424': ['Aqua (A)'],
+  'sat-37849': ['Suomi NPP'],
+  'sat-25994': ['Terra'],
+  'sat-39084': ['Landsat 8'],
+  'sat-25544': ['International Space Station'],
   Mars: ['Mars', 'Planet Mars'],
   MAVEN: ['Mars Atmosphere and Volatile EvolutioN (MAVEN) (A)'],
   MESSENGER: ['MErcury Surface, Space ENvironment, GEochemistry, and Ranging (MESSENGER)'],
@@ -44,8 +50,17 @@ export function useSceneCatalog() {
   return catalog;
 }
 
+const lookups = new WeakMap();
 export function sceneModelFor(catalog, id, name = id, category) {
-  if (!id || id.startsWith('belt-')) return null;
+  if (!catalog?.length || !id || id.startsWith('belt-')) return null;
+  let cache = lookups.get(catalog);
+  if (!cache) lookups.set(catalog, cache = new Map());
+  const key = [id, name, category].join('|');
+  if (!cache.has(key)) cache.set(key, findModel(catalog, id, name, category));
+  return cache.get(key);
+}
+
+function findModel(catalog, id, name, category) {
   const names = [...(aliases[id] ?? []), ...(aliases[name] ?? []), name, id].filter(Boolean);
   const candidates = category ? catalog.filter(item => item.category === category) : catalog;
   for (const value of names) {
@@ -74,6 +89,7 @@ function requestModel(url, fit, priority) {
       drain();
     });
     requests.set(key, request);
+    request.then(model=>{ if(!model)requests.delete(key); });
   }
   return requests.get(key);
 }
@@ -87,14 +103,19 @@ export function SceneSourceModel({ entry, radius, force = false, enabled = true,
   const [loaded, setLoaded] = useState(null);
   const { size } = useThree();
   const url = entry?.url;
-  const object = enabled && loaded?.url === url ? loaded?.object : null;
+  const object = enabled && (near || force) && loaded?.url === url ? loaded?.object : null;
+  const [failed,setFailed]=useState(null);
   useFrame(({ camera }) => {
-    if (!url || !enabled || !anchor.current || near || force) return;
+    if (!url || !enabled || !anchor.current || force) return;
     for (let node = anchor.current; node; node = node.parent) if (!node.visible) return;
     anchor.current.getWorldPosition(point);
     const distance = point.distanceTo(camera.position);
     const pixels = radius * size.height / (Math.max(distance, 1e-20) * Math.tan(MathUtils.degToRad(camera.fov / 2)));
-    if (pixels < 14) return;
+    if (near) {
+      if (pixels < 7) setNear(false);
+      return;
+    }
+    if (pixels < 16) return;
     point.project(camera);
     if (Math.abs(point.x) < 1.1 && Math.abs(point.y) < 1.1 && point.z > -1 && point.z < 1) setNear(true);
   });
@@ -102,7 +123,9 @@ export function SceneSourceModel({ entry, radius, force = false, enabled = true,
     if (!url || !enabled || (!near && !force)) return;
     let active = true;
     requestModel(url, fit, force).then(model => {
-      if (active && model) setLoaded({ url, object: model.clone(true) });
+      if (!active) return;
+      if(model)setLoaded({ url, object: model.clone(true) });
+      else setFailed(url);
     });
     return () => { active = false; };
   }, [url, near, enabled, force, fit]);
@@ -126,7 +149,8 @@ export function SceneSourceModel({ entry, radius, force = false, enabled = true,
     });
   }, [object, decorateMaterial]);
   useEffect(() => { onReady?.(Boolean(object)); }, [object, onReady]);
+  const pending=Boolean(enabled&&url&&force&&failed!==url);
   return <group ref={anchor}>
-    {object ? <group scale={modelScale}><primitive object={object} /></group> : children}
+    {object ? <group scale={modelScale}><primitive object={object} /></group> : pending ? <mesh><icosahedronGeometry args={[.15,1]}/><meshBasicMaterial color="#e9bc87"/></mesh> : children}
   </group>;
 }

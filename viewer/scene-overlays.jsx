@@ -30,12 +30,24 @@ function waypoints(samples) {
 }
 export const missions = [...horizonsSpacecraft.map(mission => ({
   ...mission,
+  // Do not overwrite asteroid 16 Psyche's position or geometry with the probe.
+  name: mission.name==='Psyche' ? 'Psyche spacecraft' : mission.name,
   waypoints: waypoints(mission.samples),
+  transfer: historical.find(route => route.name === mission.name)?.waypoints,
   reference: mission.reference && {
     body: bodies.find(body => body.id === mission.reference.name),
     waypoints: waypoints(mission.reference.samples)
   }
-})), ...historical];
+})), ...historical.filter(route => !horizonsSpacecraft.some(item => item.name === route.name))];
+
+// Keep the launch illustration available without interpolating across years
+// with no samples, or overwriting a JPL vector with an illustrative position.
+export function missionTrack(route, time) {
+  const transfer = route.transfer;
+  if (transfer && time < route.waypoints[0].time &&
+      time >= transfer[0].time && time <= transfer.at(-1).time) return transfer;
+  return route.waypoints;
+}
 
 const skyRotation = Rotation_EQJ_ECL();
 const skyRadius = 136;
@@ -276,7 +288,9 @@ function interpolateState(stops, time) {
 }
 
 export function positionOnMission(route, time) {
-  const point = interpolateState(route.waypoints, time);
+  const track = missionTrack(route, time);
+  if (track !== route.waypoints) return interpolateState(track, time);
+  const point = interpolateState(track, time);
   if (!point || !route.reference) return point;
   // Preserve the JPL planet-relative displacement even when the viewer's
   // planetary ephemeris differs from DE441 by more than the orbital altitude.
@@ -336,6 +350,15 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
         line.material.opacity = frame.orbitOpacity * (activeMission === route.name || hovered === route.name ? 0.86 : 0.34);
       }
       if (!point || !position) continue;
+      // Keep the mesh, but clear unrelated text and markers off a globe's face.
+      let overDisc = false;
+      if (frame.discs && activeMission !== route.name && hovered !== route.name) {
+        projected.copy(position).project(camera);
+        const sx = (projected.x + 1) * size.width / 2;
+        const sy = (1 - projected.y) * size.height / 2;
+        overDisc = frame.discs.some(d => Math.hypot(sx - d.x, sy - d.y) < d.r + 7);
+        if (overDisc) marker.visible = false;
+      }
       marker.position.copy(position);
       marker.quaternion.copy(camera.quaternion);
       marker.scale.setScalar(Math.max(0.000000003,
@@ -350,8 +373,9 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
         const key = Math.floor(time / trailRefreshMs);
         let cached = lastDrawn.current[route.name];
         if (cached?.key !== key || cached?.geometry !== geometry || cached?.trueScale !== trueScale) {
-          const earliest = route.waypoints[0].time;
-          const latest = route.waypoints.at(-1).time;
+          const track = missionTrack(route, time);
+          const earliest = track[0].time;
+          const latest = track.at(-1).time;
           const end = Math.max(earliest, key * trailRefreshMs);
           const start = Math.max(earliest, end - Math.min(28 * day, (latest - earliest) * 0.05));
           const points = [];
@@ -376,7 +400,7 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
           line.visible = true;
         }
       }
-      if (label && (marker.visible || (model?.visible && modelsReady.current[route.name]))) {
+      if (label && !overDisc && (marker.visible || (model?.visible && modelsReady.current[route.name]))) {
         projected.copy(marker.position).project(camera);
         const x = (projected.x + 1) * size.width / 2;
         const y = (1 - projected.y) * size.height / 2;

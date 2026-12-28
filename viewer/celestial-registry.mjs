@@ -41,6 +41,12 @@ const nasaPreviews = {
 };
 
 const missionSummaries = {
+  'Psyche spacecraft': 'The spacecraft uses solar electric propulsion to reach asteroid 16 Psyche. A magnetometer, imagers and a spectrometer will help reveal how this metal-rich world formed.',
+  Lucy: 'Lucy visits asteroids that travel along Jupiter’s orbit. These Trojan swarms preserve clues to the early migration of the giant planets.',
+  BepiColombo: 'Two orbiters travel together to Mercury. One will map its surface and interior while the other studies its magnetic environment.',
+  'Solar Orbiter': 'Repeated encounters with Venus tilt the spacecraft’s orbit, giving its telescopes a view of the Sun’s polar regions.',
+  'Pioneer 10': 'The first spacecraft to cross the asteroid belt and visit Jupiter, Pioneer 10 measured the planet’s intense radiation belts.',
+  'Pioneer 11': 'A Jupiter gravity assist sent Pioneer 11 toward Saturn, where it crossed the ring plane and measured the magnetic field.',
   'Voyager 1': 'After flying past Jupiter and Saturn, Voyager 1 crossed the heliopause in 2012. It samples particles and fields in interstellar space.',
   'Voyager 2': 'Voyager 2 flew past all four giant planets and crossed the heliopause in 2018.',
   'James Webb Space Telescope': 'An infrared observatory near Sun–Earth L2 that studies the early universe, star formation and exoplanet atmospheres.',
@@ -51,6 +57,12 @@ const missionSummaries = {
   'Mars Reconnaissance Orbiter': 'The orbiter examines Mars from orbit and relays data for missions on the surface.',
 };
 const flightMetadata = {
+  'Psyche spacecraft': ['2023-10-13','Psyche','Asteroid mission'],
+  Lucy: ['2021-10-16','Sun','Trojan asteroid mission'],
+  BepiColombo: ['2018-10-20','Mercury','Mercury mission',null,'ESA / JAXA'],
+  'Solar Orbiter': ['2020-02-10','Sun','Solar observations',null,'ESA / NASA'],
+  'Pioneer 10': ['1972-03-03','Sun','Contact ended in 2003'],
+  'Pioneer 11': ['1973-04-06','Sun','Contact ended in 1995'],
   'Voyager 1': ['1977-09-05', 'Sun', 'Interstellar mission', 'PIA17046'],
   'Voyager 2': ['1977-08-20', 'Sun', 'Interstellar mission', 'PIA17046'],
   'James Webb Space Telescope': ['2021-12-25', 'Earth', 'Operating at Sun–Earth L2', 'PIA24492', 'NASA / ESA / CSA'],

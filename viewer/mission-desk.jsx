@@ -1,3 +1,4 @@
+import {missionStoryEntries} from './stories.jsx';
 import React,{useState,useEffect,useRef} from 'react';
 import {missions,positionOnMission} from './scene-overlays.jsx';
 import {distancesAt,au} from './ephemeris.mjs';
@@ -100,13 +101,6 @@ function Sequence({mars,story}){
 }
 function Source({url}){return <a target="_blank" rel="noreferrer" href={url}>NASA reference ↗</a>}
 const stories=[
- {name:'Cassini–Huygens',color:'#c28f4c',url:'https://science.nasa.gov/mission/cassini/',steps:[
- ['15 Oct 1997','Launch','Cassini carried ESA’s Huygens probe. Two Venus passes, Earth and Jupiter supplied gravity assists.'],
- ['01 Jul 2004','Saturn orbit','A long braking burn captured Cassini into orbit after it passed through a gap in the rings.'],
- ['14 Jan 2005','Titan landing','Huygens descended through methane haze and returned images of drainage channels and rounded pebbles.'],
- ['2005','Enceladus','Cassini discovered icy jets at the south pole, allowing samples of a subsurface ocean to be studied in space.'],
- ['26 Apr 2017','Grand Finale','The first of 22 passages between Saturn and the inner rings began.'],
- ['15 Sep 2017','Final transmission','Cassini transmitted atmospheric measurements until contact was lost, protecting potentially habitable moons from contamination.']]},
  {name:'Artemis I',color:'#737f9c',url:'https://www.nasa.gov/mission/artemis-i/',steps:[
  ['16 Nov 2022','First SLS flight','The uncrewed Orion launched to test deep-space systems and the heat shield for future crews.'],
  ['21 Nov 2022','Outbound flyby','A close lunar flyby and engine burn redirected Orion toward a distant retrograde orbit.'],
@@ -116,8 +110,15 @@ const stories=[
  ['11 Dec 2022','Splashdown','Orion used a skip entry to control range before parachutes slowed its descent into the Pacific.']]}
 ];
 function Stories({fly}){
- const [id,set]=useState(0);
- return <><div className="mdrow wide"><button onClick={()=>fly(6)} style={{width:"100%",textAlign:"left",padding:"18px",background:"linear-gradient(95deg,#071324 35%,transparent),url(./assets/enceladus.webp) right center / 200px auto no-repeat #040912"}}><small style={{color:"#a0d8ff"}}>CINEMATIC STORY　/　CASSINI</small><br/><strong style={{fontSize:24}}>Discovery at Enceladus ↗</strong><br/>Beneath the ice · 7 chapters</button><strong>3D missions</strong><button onClick={()=>fly(7)}>Voyagers · The Grand Tour</button>{['New Horizons','Parker Solar Probe','Cassini','Juno'].map((n,i)=><button key={n} onClick={()=>fly(i+2)}>▶ {n}</button>)}</div><div className="mdrow wide">{stories.map((s,i)=><button key={s.name} aria-pressed={id===i} onClick={()=>set(i)}>{s.name}</button>)}</div><Sequence key={id} story={stories[id]}/></>
+ const [story]=stories;
+ return <>
+  <div className="mdrow wide">
+   <strong>3D missions</strong>
+   {missionStoryEntries.map(({id,label})=><button key={id} onClick={()=>fly(id)}>{label}</button>)}
+  </div>
+  <div className="mdrow wide"><strong>{story.name}</strong></div>
+  <Sequence story={story}/>
+ </>;
 }
 const instruments=[
  ['High-gain antenna',225,98,'3.7 m dish','A narrow radio beam links Voyager with Earth’s Deep Space Network. Precise pointing keeps the weak downlink aimed at Earth.'],

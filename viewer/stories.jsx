@@ -60,9 +60,12 @@ function gallery(code){
 const V=T.Vector3,AU=149597870.7;
 // A single playback clock. Cruise and encounter vectors have different origins,
 // so switch frames at matching TDB dates instead of blending incompatible XYZs.
-export function startStory(m=0){
- if(m===6)return iceStory();
- if(m===0||m===1||m===7)return startVoyagers();
+export const missionStoryEntries = [
+ {id:7,label:'Voyagers · The Grand Tour'},
+ {id:3,label:'Parker Solar Probe'},
+];
+export function startStory(m=7){
+ if(m!==3)return startVoyagers();
  const cruise=buildShot(m,-1), shots=chapters[m].map(i=>buildShot(m,i));
  const legs=[], listeners=new Set();
  let duration=0, elapsed=0, current;
@@ -288,7 +291,7 @@ function JourneyPanel({s:tour,change,close}){
  const phase=cruise?(next?'Next · '+label(next.i):'After '+label(chapters[m].at(-1))):'Encounter '+(chapters[m].indexOf(i)+1)+' / '+chapters[m].length;
  return <div className={'flight-story'+(m===2?' horizons-film':'')}>
  <style>{styles+(m===2?horizonsStyles:'')}</style>
- <div className="fs-top"><select aria-label="Mission story" value={m} onChange={e=>change(startStory(+e.target.value))}><option value="7">Voyagers</option>{names.map((n,j)=>j>=2&&<option key={n} value={j}>{n}</option>)}<option value="6">Discovery at Enceladus · Cassini</option></select>
+ <div className="fs-top"><select aria-label="Mission story" value={m} onChange={e=>change(startStory(+e.target.value))}>{missionStoryEntries.map(({id,label})=><option key={id} value={id}>{label}</option>)}</select>
  <select aria-label="Story camera" value={r.cam} onChange={e=>{r.cam=e.target.value;refresh()}}>{['Cinematic','Follow','Planet'].map(v=><option key={v}>{v}</option>)}</select>
  <button onClick={close}>Exit ×</button></div>
  <aside key={m+'-'+s.index}>

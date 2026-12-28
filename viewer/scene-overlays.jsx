@@ -52,7 +52,13 @@ export function missionTrack(route, time) {
 const skyRotation = Rotation_EQJ_ECL();
 const skyRadius = 136;
 // D3-Celestial figure lines and label anchors in J2000 RA/Dec degrees.
-export const constellations = constellationCatalog.map(([id, name, rank, label, paths]) => ({ id, name, rank, label, paths }));
+// Serpens has two disjoint sets of paths and one catalog ID.
+const skyFigures = new Map();
+for (const [id, name, rank, label, paths] of constellationCatalog) {
+  if (skyFigures.has(id)) skyFigures.get(id).paths.push(...paths);
+  else skyFigures.set(id, { id, name, rank, label, paths: [...paths] });
+}
+export const constellations = [...skyFigures.values()];
 
 function toSkyPoint([rightAscension, declination]) {
   const ra = rightAscension * Math.PI / 180, dec = declination * Math.PI / 180;
@@ -364,9 +370,8 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
       marker.scale.setScalar(Math.max(0.000000003,
         camera.position.distanceTo(marker.position) * (activeMission === route.name ? 0.04 : 0.007)));
       if (line && frame.orbitOpacity > 0) {
-        // Keep the trail in spacecraft-local coordinates. Compressed mode may
-        // move a marker away from its physical position to clear its parent.
-        // Apply that same translation to the whole trail, not just the endpoint.
+        // Compute differences before uploading float32 vertices so nearby
+        // portions of the trail stay attached to the probe at high zoom.
         line.position.copy(position);
         const geometry = line.geometry;
         const attribute = geometry.attributes.position;
@@ -404,7 +409,9 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
         projected.copy(marker.position).project(camera);
         const x = (projected.x + 1) * size.width / 2;
         const y = (1 - projected.y) * size.height / 2;
-        label.hidden = projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 0.94
+        const acrossGlobe = frame.discs?.some(d => d.foreground &&
+          Math.hypot(THREE.MathUtils.clamp(d.x, x+6, x+6+route.name.length*7)-d.x, y-12-d.y) < d.r+10);
+        label.hidden = acrossGlobe || projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 0.94
           || Math.abs(projected.y) > 0.92
           || (activeMission !== route.name && occupied.some(label => Math.abs(label.x - x) < 85 && Math.abs(label.y - y) < 16));
         if (!label.hidden) {

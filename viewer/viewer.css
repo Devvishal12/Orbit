@@ -849,7 +849,14 @@ body:not(.immersive) #system .map-frame { height: max(460px, calc(100dvh - var(-
 #solar-flight-viewer .fly-rail{border-radius:16px;overflow-y:auto;max-height:calc(100% - 2 * var(--hud-gutter));scrollbar-width:none}
 #solar-flight-viewer .fly-rail button{border-radius:10px;font-family:system-ui,sans-serif}
 #solar-flight-viewer .fly-label[data-world]{border:none;background:#0006;font:500 12px "DM Sans",sans-serif;text-shadow:0 1px 4px black;letter-spacing:.02em}
-#solar-flight-viewer .fly-label[data-world]::before{content:"";display:inline-block;width:5px;height:5px;background:var(--orbit-tint);border-radius:100%;margin:0 5px 2px 0;box-shadow:0 0 7px var(--orbit-tint)}
+#solar-flight-viewer .fly-label[data-world]{padding-bottom:6px}
+#solar-flight-viewer .fly-label[data-marker]:not([data-marker=""])::before{
+  content:"";position:absolute;bottom:0;left:50%;transform:translate(-50%,50%);width:5px;height:5px;
+  background:var(--orbit-tint);border-radius:50%;box-shadow:0 0 7px var(--orbit-tint)
+}
+#solar-flight-viewer .fly-label[data-world][data-marker="0"]::before{left:0}
+#solar-flight-viewer .fly-label[data-world][data-marker="100"]::before{left:100%}
+#solar-flight-viewer .fly-label[data-primary=true][data-overlap]::before{visibility:visible}
 #solar-flight-viewer .fly-label[data-world="Planets"]{color:#f1f7ff;font-weight:700}
 #solar-flight-viewer .fly-label[data-world]:hover{background:#143451;color:white}
 #solar-flight-viewer .fly-controls{border-radius:12px}
@@ -923,7 +930,6 @@ html[data-atlas] body:has(.fly-hud-root):not(:has(main>section:not(#system):targ
 #solar-flight-viewer .fly-hud-root .flight-views button[aria-pressed=true]{background:#ffffff18;color:#fff}
 #solar-flight-viewer .fly-hud-root .fly-label{font:500 11px/1.25 var(--body);letter-spacing:.035em;background:transparent;border:none;color:#bac5d4;text-shadow:0 0 6px #000,0 1px 2px black}
 #solar-flight-viewer .fly-hud-root .fly-label[data-primary=true]{font:600 12px/1.2 var(--body);letter-spacing:.13em;text-transform:uppercase;color:#f5f7ff}
-#solar-flight-viewer .fly-hud-root[data-physical=false] .fly-label[data-primary=true]::before{display:none}
 #solar-flight-viewer .fly-hud-root .fly-label:is(:hover,[data-selected=true]){color:#ffca99}
 #solar-flight-viewer .fly-spacecraft-labels .fly-label{color:#a7dadd;font-size:11px}
 #solar-flight-viewer .fly-hud-root .fly-time-arc{

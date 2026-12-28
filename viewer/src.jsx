@@ -26,7 +26,7 @@ import { au, bodies, day, distancesAt, ephemerisAt, j2000, julianDate, measureDi
 import { asteroidBelt, beltPosition, catalogMissions, catalogPosition, CELESTIAL_REGISTRY, missionById, registerBeltAsteroid, satelliteCatalogId, satellitesById } from './celestial-registry.mjs';
 import { InspectorData, paintTelemetry } from './inspector.jsx';
 import { Horizon, initialTelescope, observationRotation, surfaceCamera, surfaceFrame, TelescopeControls, TelescopeHud, TelescopeSurface, zoomTelescope } from './telescope.jsx';
-import { CloseupModel, isRockyCloseup, spacecraftRadius, spacecraftSpanMeters } from './closeup-model.jsx';
+import { loadArchiveModel, CloseupModel, isRockyCloseup, spacecraftRadius, spacecraftSpanMeters } from './closeup-model.jsx';
 import { StudioCamera, FlightPanel, makeStudio } from './studio.jsx';
 import { Tracking } from './tracking.jsx';
 import { Replay } from './replay.jsx';
@@ -375,6 +375,83 @@ function Bodies({ studio, sunPosition, register, radius, select, hover, show, li
   });
 }
 
+// Concatenated NASA Science GLBs. Each GLB records its source URL in asset.extras.
+// Inclusive byte ranges allow loading one moon without downloading the other 16.
+const moonRanges = {
+  Ariel: [0, 656603],
+  Callisto: [656604, 1708111],
+  Charon: [1708112, 1883999],
+  Deimos: [1884000, 2708815],
+  Dione: [2708816, 3912799],
+  Enceladus: [3912800, 5195303],
+  Europa: [5195304, 6072055],
+  Ganymede: [6072056, 7025047],
+  Io: [7025048, 7860767],
+  Miranda: [7860768, 8388199],
+  Oberon: [8388200, 8962791],
+  Phobos: [8962792, 10078107],
+  Rhea: [10078108, 11447915],
+  Titan: [11447916, 11930283],
+  Titania: [11930284, 12586035],
+  Triton: [12586036, 13282763],
+  Umbriel: [13282764, 13780683],
+};
+const lunarAssets = new Map();
+let completePack;
+async function moonBytes(id) {
+  const [first,last] = moonRanges[id];
+  if (!completePack) {
+    const response = await fetch('./assets/moons-v1.bin',{headers:{Range:'bytes='+first+'-'+last}});
+    if (response.status===206) return response.blob();
+    if (!response.ok) throw Error('Moon geometry unavailable');
+    // Some static hosts ignore Range. Retain their full response once.
+    completePack = await response.blob();
+  }
+  return completePack.slice(first,last+1);
+}
+async function loadMoon(id) {
+  if (id==='Moon') {
+    const map = await new THREE.TextureLoader().loadAsync('./lunar-map.webp');
+    map.colorSpace=THREE.SRGBColorSpace;
+    return {map};
+  }
+  const url=URL.createObjectURL(await moonBytes(id));
+  try {
+    const model=await loadArchiveModel(url,'body');
+    if (!model) throw Error('Invalid moon geometry');
+    return {model};
+  } finally {URL.revokeObjectURL(url)}
+}
+const moonSubscribers = new Set();
+function subscribeMoon(callback) {
+  moonSubscribers.add(callback);
+  return ()=>moonSubscribers.delete(callback);
+}
+function requestMoon(id) {
+  const publish = result=>{
+    lunarAssets.set(id,result);
+    moonSubscribers.forEach(notify=>notify());
+  };
+  publish('loading');
+  loadMoon(id).then(publish,()=>publish('error'));
+}
+function useMoonAsset(id,active) {
+  const asset=React.useSyncExternalStore(subscribeMoon,()=>lunarAssets.get(id));
+  useEffect(()=>{
+    if (active && (id==='Moon'||moonRanges[id]) && !lunarAssets.has(id)) requestMoon(id);
+  },[active,id]);
+  return asset;
+}
+function MoonStatus({id}) {
+  const asset=useMoonAsset(id,true);
+  return <div style={{marginBlock:8,fontSize:12,color:'#c1d8ef'}} role="status">
+    {asset==='error'?<button onClick={()=>requestMoon(id)}>Retry {id} surface</button>:
+     !asset || asset==='loading'?'Loading '+id+' surface…':
+     <a href={id==='Moon'?'https://svs.gsfc.nasa.gov/4720/':'https://science.nasa.gov/resource/'+id.toLowerCase()+'-3d-model/'} target="_blank" rel="noreferrer">NASA · {id==='Moon'?'LRO lunar map':'3D surface'} ↗</a>}
+    {bodiesById[id]?.parent==='Uranus' && <div>Voyager 2 coverage is partial. Gray areas lack imagery.</div>}
+  </div>;
+}
+
 function OrbitBody({ body, register, size, sunPosition, select, hover, visible, lighting, earthTexture, corona, archive,
   detailed, nearby, texture }) {
     const rings = ringSizes[body.id];
@@ -394,6 +471,14 @@ function OrbitBody({ body, register, size, sunPosition, select, hover, visible, 
   const decorateModel = React.useCallback(material => addArchiveRingShadow(material, sunPosition, center, size),
     [sunPosition, center, size]);
   const group = useRef();
+  const [resolved,setResolved]=useState(false);
+  const lunar=useMoonAsset(body.id,visible && (detailed || resolved));
+  useFrame(({camera,size:viewport})=>{
+    if (!body.parent || resolved || !visible || !group.current || !moonRanges[body.id] && body.id!=='Moon') return;
+    if (size*viewport.height > camera.position.distanceTo(group.current.position)*5) setResolved(true);
+  });
+  const moonModel=useMemo(()=>lunar?.model?.clone(true),[lunar]);
+  if (lunar?.map) texture=lunar.map;
   useFrame(() => { if (group.current && rings) center.copy(group.current.position); });
     return <group ref={object => { group.current = object; register(body.id, object); }} visible={visible}>
       <group name="axialTiltGroup" quaternion={tilts[body.id]}>
@@ -403,14 +488,14 @@ function OrbitBody({ body, register, size, sunPosition, select, hover, visible, 
         onPointerOver={event => { event.stopPropagation(); hover(body.id); }}
         onPointerOut={() => hover(null)}
       >
-        <SceneSourceModel entry={archive} radius={size} force={detailed} onReady={setSourceReady} decorateMaterial={rings ? decorateModel : undefined}
+        {moonModel ? <primitive object={moonModel} dispose={null}/> : <SceneSourceModel entry={archive} radius={size} force={detailed} onReady={setSourceReady} decorateMaterial={rings ? decorateModel : undefined}
           enabled={visible && !(body.id === 'Earth' && earthTexture)} modelScale={saturn ? rings[1] : 1}>
-          {rock ? <CloseupModel id={body.id} type="rock" color={body.color} /> : <mesh geometry={nearby ? detailSphere : overviewSphere}>
+          {rock ? <CloseupModel id={body.id} type="rock" color={body.color} /> : <mesh geometry={nearby || resolved ? detailSphere : overviewSphere}>
             {body.id === 'Sun' || lighting === 'Flood'
               ? <meshBasicMaterial map={texture} />
               : <meshStandardMaterial map={texture} roughness={1} />}
           </mesh>}
-        </SceneSourceModel>
+        </SceneSourceModel>}
       </group>
       {nearby && body.id === 'Earth' && earthTexture && <mesh raycast={() => null}>
         <sphereGeometry args={[size * 1.001, 48, 32]} />
@@ -596,6 +681,13 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
   const moonMotion = useRef({ revision: 0, elapsed: 1, last: {}, from: {} });
   const basis = useRef({ origin: new THREE.Vector3(), previousId: null, previousScale: trueScale, previousFocus: false, flight: null });
   const zoom = useRef(new Set());
+  // Integrate wheel and button impulses in log distance, from AU down to metres.
+  const pendingZoom = useRef(0);
+  const queueZoom = amount => {
+    basis.current.flight = basis.current.survey = null;
+    pendingZoom.current = THREE.MathUtils.clamp(pendingZoom.current + amount, -4, 4);
+    interaction.current.idleUntil = performance.now() + 650;
+  };
   const inspection = useRef({ body: null, angle: 0 });
   const show = body => (studio && textureIds.has(body.id)) || body.id === selected || body.id === 'Sun' || (layers[body.layer] &&
     (category === 'All objects' || (body.parent ? category === 'Moons' : body.layer.toLowerCase() === category.toLowerCase())));
@@ -623,7 +715,11 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
     const wheel = event => {
       const current = telescopeState.current;
       if (!current.telescope) {
-        zoomedOut.current = event.deltaY > 0;
+        if (!controls.enabled) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
+        queueZoom(THREE.MathUtils.clamp(event.deltaY * unit * (event.ctrlKey ? .009 : .0026), -.65, .65));
         return;
       }
       event.preventDefault();
@@ -631,7 +727,7 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
       const steps = THREE.MathUtils.clamp(event.deltaY * scale / 430, -0.65, 0.65);
       current.adjustSite(previous => ({ fov: zoomTelescope(previous.fov, steps) }));
     };
-    element.addEventListener('wheel', wheel, { passive: false });
+    element.addEventListener('wheel', wheel, { passive: false, capture:true });
     const keyDown = event => {
       const key = event.key.toLowerCase();
       const current = telescopeState.current;
@@ -661,13 +757,15 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
         basis.current.survey = null;
         basis.current.flight = null;
         zoomedOut.current = direction[0] === 'dollyOut';
-        controls[direction[0]](direction[1]);
+        if (direction[0].startsWith('dolly')) queueZoom(zoomedOut.current ? .35 : -.35);
+        else controls[direction[0]](direction[1]);
         interaction.current.idleUntil = performance.now() + 900;
         event.preventDefault();
       }
     };
     const keyUp = event => zoom.current.delete(event.key.toLowerCase());
     const interrupt = () => {
+      pendingZoom.current = 0;
       basis.current.survey = null;
       basis.current.flight = null;
       interaction.current.idleUntil = performance.now() + 900;
@@ -713,7 +811,7 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
       element.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
       element.removeEventListener('blur', clear);
-      element.removeEventListener('wheel', wheel);
+      element.removeEventListener('wheel', wheel, true);
     };
   }, [camera, controls, gl]);
 
@@ -843,6 +941,7 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
     }
     const scaleChanged = frame.previousScale !== trueScale;
     const selectionChanged = frame.previousId !== selected;
+    if (selectionChanged || scaleChanged || studio || telescope) pendingZoom.current = 0;
     if (selectionChanged || (!focused && !scaleChanged)) {
       offset.copy(frame.origin).sub(origin);
       camera.position.add(offset);
@@ -875,6 +974,13 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
           direction.copy(side.normalize()).multiplyScalar(Math.sqrt(1 - 0.48 ** 2)).addScaledVector(sunward, 0.48);
         }
       }
+      // Voyager 2 imaged mainly the southern hemispheres of Uranus's moons.
+      // Face the mapped side initially without changing the mesh or its orbit.
+      if (selectedBody.parent === 'Uranus' && moonRanges[selected]) {
+        direction.copy(relative.Sun).normalize();
+        direction.y = -1.85;
+        direction.normalize();
+      }
       if (selectedCraft && registryParent && registryParent.id !== 'Sun') {
         const parent = relative[registryParent.id];
         if (parent && parent.length() < radius(registryParent) * 1.8) {
@@ -882,7 +988,7 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
           if (direction.dot(outward) < 0.32) direction.addScaledVector(outward, 1.38).normalize();
         }
       }
-      const framing = selected === 'Sun' ? 2.85 : selectedCraft ? 3.7 : 4.45;
+      const framing = selected === 'Sun' ? 2.85 : selectedCraft ? 3.7 : selectedBody.parent ? 3.35 : 4.45;
       const portraitFit = (ringSizes[selected]?.[1] ?? 1) * (mobile ? (ringSizes[selected] ? 3.45 : 3.78) : 2.54) / Math.min(camera.aspect, 1);
       const to = direction.multiplyScalar(bodySize * Math.max(framing, portraitFit));
       if (stateRef.current.reducedMotion) {
@@ -901,11 +1007,15 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
     frame.previousResolved = Boolean(selectedBody);
 
     const selectedRadius = targetSize;
-    controls.minDistance = focused && selected ? selectedRadius * Math.max(1.65, (ringSizes[selected]?.[1] ?? 0) * 1.05) : 0.06;
+    const clearance = selectedCraft ? 1.24 : selectedBody?.smallBody ? 1.18 : atmosphereColors[selected] ? 1.075 : 1.055;
+    controls.minDistance = focused && selected ? selectedRadius * clearance : .06;
+    const ratio = camera.position.distanceTo(controls.target) / controls.minDistance;
+    const sensitivity = THREE.MathUtils.lerp(.22, 1.8, THREE.MathUtils.smoothstep(Math.log(Math.max(1, ratio)), 0, 4));
+    controls.zoomSpeed = sensitivity;
     if (!telescope && (zoom.current.has('w') || zoom.current.has('s'))) {
       frame.flight = null;
       const direction = Number(zoom.current.has('s')) - Number(zoom.current.has('w'));
-      const speed = zoom.current.has('shift') ? 4.6 : 1.8;
+      const speed = (zoom.current.has('shift') ? 4.6 : 1.8) * sensitivity;
       offset.copy(camera.position).sub(controls.target);
       offset.setLength(THREE.MathUtils.clamp(offset.length() * Math.exp(direction * speed * delta), controls.minDistance, controls.maxDistance));
       camera.position.copy(controls.target).add(offset);
@@ -916,7 +1026,18 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
       if (command) {
         frame.flight = null;
         frame.survey = null;
-        if (command.type === 'survey') {
+        if (!command.type.startsWith('dolly')) pendingZoom.current = 0;
+        if (command.type === 'moons' && selectedBody) {
+          const extent = Math.max(targetSize, ...sceneBodies.filter(b => b.parent === selected).map(b => locals[b.id].length()+radius(b)));
+          const axis = orientations[selected]?.pole;
+          const end = axis ? spaceVector(axis,true) : overview.clone();
+          if (end.dot(relative.Sun) < 0) end.negate();
+          end.normalize().addScaledVector(relative.Sun.clone().normalize(), .27)
+            .setLength(extent * (mobile ? 4 : 3.4) / Math.min(1,camera.aspect));
+          controls.target.set(0,0,0);
+          if (stateRef.current.reducedMotion) camera.position.copy(end);
+          else frame.flight = startTargetFlight(camera.position,end);
+        } else if (command.type === 'survey') {
           const inner = command.view === 'Inner';
           const distance = inner ? (trueScale ? 5.6 : 15) : (trueScale ? 87 : 42);
           const direction = command.view === 'Polar' ? new THREE.Vector3(0, 1, .015)
@@ -942,11 +1063,20 @@ function Scene({ studio, stateRef, trueScale, selected, hovered, select, hover, 
           }
         } else if (command.type !== 'center') {
           zoomedOut.current = command.type === 'dollyOut';
-          controls[command.type](1 / 1.22);
+          queueZoom(zoomedOut.current ? .38 : -.38);
         }
       }
     }
     if (focused && selected) controls.target.set(0, 0, 0);
+    if (pendingZoom.current && controls.enabled) {
+      const change = pendingZoom.current * (stateRef.current.reducedMotion ? 1 : 1 - Math.exp(-14 * Math.min(delta,.09)));
+      pendingZoom.current -= change;
+      if (Math.abs(pendingZoom.current)<.0001) pendingZoom.current=0;
+      zoomedOut.current = change>0;
+      offset.subVectors(camera.position, controls.target);
+      const distance = THREE.MathUtils.clamp(offset.length()*Math.exp(change*sensitivity),controls.minDistance,controls.maxDistance);
+      camera.position.copy(controls.target).add(offset.setLength(distance));
+    }
     if (focused || telescope || scaleChanged) frame.survey = null;
     if (frame.survey && !flyToTarget(frame.survey, camera.position, Math.min(delta, .22))) frame.survey = null;
     trackTarget(tracking, {
@@ -1184,7 +1314,7 @@ function DeclutterLabels({ selected }) {
     const hud = gl.domElement.closest('.fly-hud-root');
     if (!hud || hud.dataset.uiHidden === 'true') return;
     const labels = Array.from(hud.querySelectorAll(labelSelector));
-    const priority = label => label.dataset.selected === 'true' || label.getAttribute('aria-pressed') === 'true'
+    const priority = label => selected && bodiesById[label.textContent]?.parent === selected ? -1 : label.dataset.selected === 'true' || label.getAttribute('aria-pressed') === 'true'
       || label.textContent === selected ? 0 : label.matches('.fly-constellation-labels > *') ? 2 : 1;
     labels.sort((a, b) => priority(a) - priority(b));
     const boxes = labels.map(label => label.getBoundingClientRect());
@@ -1650,6 +1780,7 @@ function Viewer() {
     setActiveSatellite(null);
     if (!tourStep) setTour(false);
     setIdentified(null);
+    if (bodiesById[id]?.parent) setLayers(prev=>({...prev, 'Major Moons':true}));
     if (satellitesById.has(id)) setLayers(previous => previous['Earth Orbiters'] ? previous
       : { ...previous, 'Earth Orbiters': true });
     setSelected(id || null);
@@ -2061,6 +2192,19 @@ function Viewer() {
       </div>}
       {objectTab === 'View Options' && viewOptions}
       {objectTab === 'Info' && <>
+      {localView && !telescope && bodies.some(b=>b.parent===inspected.id) &&
+        <div style={{display:'flex',flexWrap:'wrap',gap:5,marginBlock:10}}>
+          <button onClick={()=>{
+            setCategory('All objects');
+            setLayers(prev=>({...prev,'Major Moons':true,Labels:true,Planets:true}));
+            cameraCommand('moons');
+          }}>View moons ↗</button>
+          {bodies.filter(b=>b.parent===inspected.id).map(b=>
+            <button key={b.id} onClick={()=>{setCategory('All objects');choose(b.id)}}>{b.id}</button>)}
+        </div>}
+      {localView && !telescope && bodiesById[inspected.id]?.parent &&
+        <button onClick={()=>{setCategory('All objects');choose(bodiesById[inspected.id].parent);cameraCommand('moons')}}>← {bodiesById[inspected.id].parent} moons</button>}
+      {(moonRanges[inspected.id] || inspected.id==='Moon') && <MoonStatus id={inspected.id}/>}
       {['Sun','Earth','Mars','Moon'].includes(inspected.id)&&<button style={{display:'block',marginBottom:10}} onClick={()=>{setTour(false);setReplay(inspected.id)}}>{inspected.id==='Sun'?'Solar observatory':'Surface explorer'}</button>}
       {airFacts[inspected.id]&&<details style={{marginBlock:10}}>
         <summary style={{cursor:'pointer'}}>{inspected.id==='Saturn'?'Atmosphere & rings':'Atmosphere'}</summary>

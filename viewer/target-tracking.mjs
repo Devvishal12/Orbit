@@ -2,12 +2,17 @@ import { MathUtils, Quaternion, Vector3 } from 'three';
 
 export const flightDuration = 0.9;
 
-export function startTargetFlight(from, to) {
+export function startTargetFlight(from, to, view = null) {
   const startDirection = from.clone().normalize();
   const endDirection = to.clone().normalize();
   if (startDirection.lengthSq() === 0) startDirection.copy(endDirection);
+  // World changes span orders of magnitude. Allow more time for a long
+  // dolly and pan toward the new subject before the final approach.
+  const decades = Math.abs(Math.log10((from.length() || to.length()) / to.length()));
+  const duration = view ? MathUtils.clamp(1.28 + .275 * decades +
+    .21 * startDirection.angleTo(endDirection), 1.35, 4.4) : flightDuration;
   return {
-    elapsed: 0,
+    elapsed: 0, duration, view: view?.clone(),
     startDirection,
     rotation: new Quaternion().setFromUnitVectors(startDirection, endDirection),
     turn: new Quaternion(),
@@ -17,12 +22,19 @@ export function startTargetFlight(from, to) {
 }
 
 export function flyToTarget(flight, position, delta) {
-  flight.elapsed = Math.min(flightDuration, flight.elapsed + delta);
-  const progress = MathUtils.smootherstep(flight.elapsed, 0, flightDuration);
-  flight.turn.identity().slerp(flight.rotation, progress);
+  flight.elapsed = Math.min(flight.duration, flight.elapsed + delta);
+  const t = flight.elapsed / flight.duration;
+  const progress = MathUtils.smootherstep(t, 0, 1);
+  // A small trailing arc keeps the horizon moving gently through arrival.
+  const angle = flight.view ? MathUtils.smootherstep(t, .06, 1) : progress;
+  flight.turn.identity().slerp(flight.rotation, angle);
   const distance = Math.exp(MathUtils.lerp(Math.log(flight.startDistance), Math.log(flight.endDistance), progress));
   position.copy(flight.startDirection).applyQuaternion(flight.turn).multiplyScalar(distance);
-  return flight.elapsed < flightDuration;
+  if (flight.view) {
+    const bend = Math.sin(Math.PI * progress);
+    position.applyAxisAngle(up, .15 * bend * bend);
+  }
+  return flight.elapsed < flight.duration;
 }
 
 const up = new Vector3(0, 1, 0);

@@ -465,6 +465,63 @@ function MoonStatus({id}) {
   </div>;
 }
 
+let cloudMapRequest;
+
+function EarthClouds({ size }) {
+  const [cloudMap, setCloudMap] = useState(null);
+  useEffect(() => {
+    let mounted = true;
+    cloudMapRequest ??= new THREE.TextureLoader()
+      .loadAsync('./assets/planet-textures/earth-clouds.webp')
+      .catch(() => {
+        cloudMapRequest = null;
+        return null;
+      });
+    cloudMapRequest.then(map => {
+      if (mounted) setCloudMap(map);
+    });
+    return () => { mounted = false; };
+  }, []);
+  if (!cloudMap) return null;
+  return <mesh geometry={detailSphere} scale={size * 1.002} raycast={() => null}>
+    <meshLambertMaterial color="#eef5ff" alphaMap={cloudMap} alphaTest={0.035}
+      transparent opacity={0.78} depthWrite={false} />
+  </mesh>;
+}
+
+function AdaptiveResolution({ detailed }) {
+  const setDpr = useThree(state => state.setDpr);
+  const sample = useRef({ seconds: 0, frames: 0, slowWindows: 0, fastWindows: 0 });
+  const resolution = useRef(1);
+
+  useEffect(() => {
+    resolution.current = detailed ? Math.min(1.25, window.devicePixelRatio || 1) : 0.85;
+    sample.current = { seconds: 0, frames: 0, slowWindows: 0, fastWindows: 0 };
+    setDpr(resolution.current);
+  }, [detailed, setDpr]);
+
+  useFrame((_, delta) => {
+    if (!detailed || document.hidden || delta > 0.25) return;
+    const windowSample = sample.current;
+    windowSample.seconds += delta;
+    windowSample.frames++;
+    if (windowSample.seconds < 1.5) return;
+    const fps = windowSample.frames / windowSample.seconds;
+    windowSample.seconds = windowSample.frames = 0;
+    windowSample.slowWindows = fps < 32 ? windowSample.slowWindows + 1 : 0;
+    windowSample.fastWindows = fps > 55 ? windowSample.fastWindows + 1 : 0;
+
+    const ceiling = Math.min(1.25, window.devicePixelRatio || 1);
+    const next = windowSample.slowWindows >= 2 ? Math.max(0.7, resolution.current - 0.15)
+      : windowSample.fastWindows >= 4 ? Math.min(ceiling, resolution.current + 0.1) : resolution.current;
+    if (next === resolution.current) return;
+    resolution.current = next;
+    windowSample.slowWindows = windowSample.fastWindows = 0;
+    setDpr(next);
+  });
+  return null;
+}
+
 function OrbitBody({ body, register, size, sunPosition, select, hover, visible, lighting, earthTexture, corona, archive,
   detailed, nearby, texture }) {
     const rings = ringSizes[body.id];
@@ -519,10 +576,11 @@ function OrbitBody({ body, register, size, sunPosition, select, hover, visible, 
         {lighting === 'Flood' ? <meshBasicMaterial map={earthTexture} transparent alphaTest={0.05} />
           : <meshStandardMaterial map={earthTexture} transparent alphaTest={0.05} roughness={1} />}
       </mesh>}
+      {nearby && visible && body.id === 'Earth' && !earthTexture && <EarthClouds size={size} />}
       {detailed && body.id==='Sun' && <SolarLoops size={size}/> }
       {body.id === 'Pluto'  && <ReferenceMeridian size={size} />}
       {atmosphere && <mesh raycast={() => null}>
-        <sphereGeometry args={[size * (1+.023*haze), nearby ? 64 : 32, nearby ? 40 : 20]} />
+        <sphereGeometry args={[size * (1 + (body.id === 'Earth' ? 0.012 : 0.023) * haze), nearby ? 48 : 24, nearby ? 32 : 16]} />
         <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={atmosphereFragment} uniforms={atmosphereUniforms}
           blending={THREE.AdditiveBlending} transparent depthWrite={false} />
       </mesh>}
@@ -1987,7 +2045,7 @@ function Viewer() {
   return <div className="fly-hud-root" data-physical="true" data-moon-scale={moonScale} data-route-open={routeOpen} data-ui-hidden={!interfaceVisible} data-outlook={outlookScale} data-inspector-collapsed={['Toolbox', 'View Options', 'Layers', 'Observing Location'].includes(instrument)}>
     <div id="orbit-map" className="fly-canvas" ref={mapCanvas}>
     <ViewerBoundary>
-      <Canvas frameloop={mapVisible && !nasaLibrary && !replay && studio?.mode!==4 && instrument !== 'Explore' ? "always" : "never"} dpr={highDefinition ? [1, 1.4] : 1} gl={{ antialias: true, logarithmicDepthBuffer: true }}
+      <Canvas frameloop={mapVisible && !nasaLibrary && !replay && studio?.mode!==4 && instrument !== 'Explore' ? "always" : "never"} dpr={1} gl={{ antialias: false, logarithmicDepthBuffer: true }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
@@ -1995,6 +2053,7 @@ function Viewer() {
         }}
         camera={{ fov: 48, near: 0.05, far: localView ? 1000 : 700, position: skyOverview.toArray() }}
         fallback={<p className="fly-message">WebGL is unavailable. Browse the <a href="#catalog">Solar System atlas</a>.</p>}>
+        <AdaptiveResolution detailed={highDefinition} />
         {localView ? <Scene studio={studio} stateRef={stateRef} moonScale={moonScale} selected={selectedBodyId} hovered={hovered}
           select={pick} hover={setHovered} layers={studio?{Asteroids:false,Orbits:false,Trails:false}:layers} lighting={lighting} labels={labels} orbitDate={orbitDate}
           pair={measurement ? pair : []} badge={badge} category={category} zoomReadout={zoomReadout} extra={extra} telescope={telescope} site={site} adjustSite={adjustSite}
@@ -2281,6 +2340,7 @@ function Viewer() {
       {inspected.id==='Perseverance' && <p>Jezero landing site marker · not the rover’s current traverse.</p>}
       {inspected.id==='Mars Reconnaissance Orbiter' && <p>High-resolution Mars-relative track Dec 2026 through 30 Jan 2027. Earlier samples only illustrate the transfer or Mars vicinity.</p>}
       {inspected.id==='Hubble Space Telescope' && !catalogPosition(inspected.id,+simDate,distancesAt(simDate),earthElements) && <p>{orbitLoading?'Loading Hubble orbit…':'No recent orbital elements for this date.'}</p>}
+      {inspected.id === 'Earth' && <p className="fly-data-note">Cloud texture adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
       {inspected.id === 'Sun' && <p className="fly-data-note">NASA STEREO and SDO · 30 Dec 2011 · 304 Å. This ultraviolet map uses false color. The corona and loops are illustrative.</p>}
       <InspectorData item={inspected} telemetry={telemetry} sourceModel={textureIds.has(inspected.id) && inspected.id !== 'Sun' ? null : inspectedModel} />
 

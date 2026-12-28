@@ -43,9 +43,9 @@ export const atmosphereFragment = /* glsl */ `
     #include <logdepthbuf_fragment>
     vec3 normal = normalize(radial);
     vec3 view = normalize(cameraPosition - center - radial);
-    float rim = pow(max(1.0 - abs(dot(normal, view)), 0.001), 3.5);
-    float daylight = smoothstep(-0.09, 0.62, dot(normal, normalize(sunPosition - center)));
-    float mu=dot(normal,normalize(sunPosition-center));
+    float rim = pow(max(1.0 - abs(dot(normal, view)), 0.001), 2.8);
+    float mu = dot(normal, normalize(sunPosition - center));
+    float daylight = smoothstep(-0.08, 0.5, mu);
     float dusk=exp(-abs(mu)*10.);
     vec3 hue=mix(tint,vec3(1.,.34,.12),.47*dusk);
     gl_FragColor=vec4(hue,min(.86,haze*rim*(.055+.53*daylight+.23*dusk)));

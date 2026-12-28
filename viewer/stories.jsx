@@ -82,7 +82,7 @@ export function startStory(m=7){
  for(const shot of shots){
   const to=(shot.epoch-cruise.epoch)/days;
   if(to>from)add(cruise,from,to,Math.min(15,6+Math.sqrt((to-from)*days/60)),shot);
-  add(shot,0,1,18,null);
+  add(shot,0,1,shot.i===11?32:18,null);
   from=to+shot.step*shot.end/days;
  }
  if(from<1)add(cruise,from,1,Math.min(14,4+Math.sqrt((1-from)*days/60)),null);
@@ -163,7 +163,7 @@ function World({s}){
   return ()=>{alive=false;tex.dispose()};
  },[s.focus]);
  if(s.i===8)return <group><mesh position={[-.28,0,0]} scale={[.68,.57,.38]}><sphereGeometry/><meshStandardMaterial color="#b5785c"/></mesh><mesh position={[.55,.1,0]} scale={[.46,.4,.34]}><sphereGeometry/><meshStandardMaterial color="#ba8167"/></mesh></group>;
- return <><mesh><sphereGeometry args={[1,48,48]}/>{s.cruise?<meshBasicMaterial key={map?.uuid||"loading"} map={map} color="#ffce89"/>:<meshStandardMaterial key={map?.uuid||"loading"} map={map} color={map?'white':'#859fc0'}/>}</mesh>
+ return <><mesh><sphereGeometry args={[1,48,48]}/>{s.focus==='Sun'?<meshBasicMaterial key={map?.uuid||"loading"} map={map} color="#ffce89"/>:<meshStandardMaterial key={map?.uuid||"loading"} map={map} color={map?'white':'#859fc0'}/>}</mesh>
  {s.focus==='Saturn'&&<mesh rotation={[1.25,0,.3]}><ringGeometry args={[1.25,2.29,100]}/><meshBasicMaterial side={T.DoubleSide} transparent opacity={.48} color="#ebd0af"/></mesh>}</>;
 }
 // Reference frames change from Sun-relative AU to planet-relative km.
@@ -199,6 +199,14 @@ function HorizonsCruiseOrbits({s}){
   <mesh ref={node=>{markers.current[i]=node}}><sphereGeometry args={[.009,12,8]}/><meshBasicMaterial color={body.color}/></mesh>
  </group>)}</>;
 }
+// Normalize the inbound and outbound legs separately, using the JPL
+// perihelion distance rather than assuming the pass peaks at half time.
+function parkerLock(shot, radius) {
+ const boundary = shot.rig.t < shot.near ? 0 : 1;
+ const outer = shot.curve.at(boundary ? -1 : 0).length();
+ const approach = (outer - radius) / Math.max(outer - 1, 1e-9);
+ return T.MathUtils.smootherstep(approach, .25, .99);
+}
 function Flight({s,camera}){
  const frame=useRef(),track=useRef(),flown=useRef();
  const basis=useMemo(()=>new T.Matrix4(),[]);
@@ -212,10 +220,15 @@ function Flight({s,camera}){
   const p=path.getPoint(r.t).divideScalar(unit),span=Math.max(p.length(),cruise?(s.m===3?1:.14):1);
   const directed=s.m===2&&r.cam==='Cinematic';
   const chapterAngle=cruise?.2:s.i===6?.38:s.i===7?-.55:.78;
+  const solarShot=s.i===11&&r.cam==='Cinematic';
+  const lock=solarShot?parkerLock(s,p.length()):0;
   const center=p.clone().multiplyScalar(r.cam==='Planet'?0:r.cam==='Follow'?.63:.5);
+  if(solarShot)center.lerp(p,lock);
   const dir=axis.clone();
   if(r.cam==='Cinematic'){
-   const turn=directed?chapterAngle+.42*(T.MathUtils.smootherstep(r.progress,0,1)-.5):.42*Math.sin(r.t*5);
+   let turn=.42*Math.sin(r.t*5);
+   if(solarShot)turn=.32*Math.sin((r.t-s.near)*Math.PI);
+   else if(directed)turn=chapterAngle+.42*(T.MathUtils.smootherstep(r.progress,0,1)-.5);
    dir.applyAxisAngle(directed?up:p.clone().normalize(),turn);
   }
   if(r.cam==='Follow')dir.addScaledVector(p.clone().normalize(),.54).normalize();
@@ -224,7 +237,9 @@ function Flight({s,camera}){
   const zoom=cruise?1:1+(1-near)*(directed?1.9:r.cam==='Cinematic'?.85:.46);
   const dist=zoom*span*(s.focus==='Saturn'&&!cruise?1.55:1)* (r.cam==='Planet'?4.2:r.cam==='Follow'?2.85:2.65)/Math.min(1,(mobile?w:w-panel)/h);
   camera.setViewOffset(w,h,mobile?0:-panel/2,mobile?h*.156:h*.054,w,h);
-  camera.position.set(0,0,1);
+  // A logarithmic dolly gives even apparent magnification. The moving
+  // frame places Parker at the optical center before the tightest crop.
+  camera.position.set(0,0,Math.pow(7,-lock));
   camera.quaternion.identity();
   // Transform the orbit and body together. The camera moves toward the
   // spacecraft as the outgoing frame recedes; both frames meet at center.
@@ -237,12 +252,17 @@ function Flight({s,camera}){
   const size=r.cam==='Follow'?.088:.046;
   ship.current.scale.setScalar((1-ship.current.position.z)*size*(1+.26*near));
   ship.current.rotation.y=-.6+.38*near;
-  if(s.m===3&&s.i===11){
+  if(solarShot){
+   // Match the ship scale and attitude on both cruise boundaries.
+   ship.current.scale.setScalar(.046*.42);
+   ship.current.rotation.y=-.6+.85*lock;
+   ship.current.rotation.z=.15+.28*lock;
+  }else if(s.m===3&&s.i===11){
    ship.current.scale.multiplyScalar(1+1.35*near);
    ship.current.rotation.z=.38*near;
   }else ship.current.rotation.z=.15;
   const radius=cruise?.045*span:Math.min(span*(s.focus==='Saturn'?.56:.64),Math.max(stops[s.i][1]/unit,span*.20));
-  world.current.scale.setScalar(radius);
+  world.current.scale.setScalar(solarShot?stops[s.i][1]/unit:radius);
   if(s.m===3){
    if(cruise)ship.current.scale.multiplyScalar(.42);
    steer(r,camera,new V(),[ship.current],dt);

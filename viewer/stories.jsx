@@ -54,7 +54,63 @@ function gallery(code){
 }
 
 const V=T.Vector3,AU=149597870.7;
-export function startStory(m=0,i=chapters[m][0],cam='Cinematic'){
+// A single playback clock. Cruise and encounter vectors have different origins,
+// so switch frames at matching TDB dates instead of blending incompatible XYZs.
+export function startStory(m=0){
+ const cruise=buildShot(m,-1), shots=chapters[m].map(i=>buildShot(m,i));
+ const legs=[], listeners=new Set();
+ let duration=0, elapsed=0, current;
+ const rig={play:true,speed:1,cam:'Cinematic',single:false};
+ function add(shot,lo,hi,seconds,next){
+  const leg={...shot,rig,lo,hi,seconds,next,index:legs.length,start:duration};
+  duration+=seconds;
+  legs.push(leg);
+ }
+ const days=cruise.end*cruise.step;
+ let from=0;
+ for(const shot of shots){
+  const to=(shot.epoch-cruise.epoch)/days;
+  if(to>from)add(cruise,from,to,Math.min(15,6+Math.sqrt((to-from)*days/60)),shot);
+  add(shot,0,1,18,null);
+  from=to+shot.step*shot.end/days;
+ }
+ if(from<1)add(cruise,from,1,Math.min(14,4+Math.sqrt((1-from)*days/60)),null);
+ function seek(time){
+  elapsed=T.MathUtils.clamp(time,0,duration);
+  const leg=legs.find(x=>elapsed<x.start+x.seconds)||legs.at(-1);
+  const changed=current!==leg;
+  current=leg;
+  rig.active=leg.index;
+  rig.progress=T.MathUtils.clamp((elapsed-leg.start)/leg.seconds,0,1);
+  rig.t=T.MathUtils.lerp(leg.lo,leg.hi,rig.progress);
+  rig.total=elapsed/duration;
+  if(changed)listeners.forEach(fn=>fn());
+ }
+ function jump(i,closest=false){
+  const leg=legs.find(x=>x.i===i);
+  rig.single=false;
+  seek(leg.start+(closest?leg.near*leg.seconds:0));
+  rig.play=!closest;
+ }
+ function advance(dt){
+  if(!rig.play)return;
+  const next=elapsed+Math.min(dt,.2)*rig.speed;
+  if(rig.single&&next>=current.start+current.seconds){
+   seek(current.start+current.seconds-1e-7);
+   rig.play=false;
+  }else{
+   seek(next);
+   if(next>=duration)rig.play=false;
+  }
+ }
+ seek(0);
+ return {story:true,mode:6,a:'Earth',m,rig,legs,duration,advance,seek,jump,
+  snapshot:()=>current,subscribe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}};
+}
+function useShot(tour){
+ return React.useSyncExternalStore(tour.subscribe,tour.snapshot);
+}
+function buildShot(m,i){
  const name=names[m],cruise=i===-1,rows=cruise&&m<3?(data.routes[name]||outbound):null;
  const record=cruise?archive.journeys[m-3]:archive.passes[i-9];
  const [epoch,list]=record?[record.epoch,record.vectors]:cruise?[rows[0][0],rows.map(row=>row.slice(1))]:encounters[i];
@@ -73,8 +129,8 @@ export function startStory(m=0,i=chapters[m][0],cam='Cinematic'){
  const focus=cruise?'Sun':stops[i][0];
  const unit=cruise?points.reduce((r,v)=>Math.max(r,v.length()),0):path.getPoint(near).length();
  const curve=path.getPoints(end*2).map(p=>p.divideScalar(unit));
- const rig={t:cruise?0:.33,play:true,speed:1,cam};
- return {record,story:true,mode:6,a:'Earth',m,i,name,focus,rig,axis,unit,curve,path,near,epoch,end,step,cruise};
+
+ return {record,story:true,mode:6,a:'Earth',m,i,name,focus,axis,unit,curve,path,near,epoch,end,step,cruise};
 }
 function World({s}){
  const [map,set]=useState(null);
@@ -95,17 +151,15 @@ function Flight({s,camera}){
  const sky=useMemo(()=>Float32Array.from({length:4500},(_,i)=>Math.sin(i*129.351+i*i)*550),[]);
  useFrame(({size:{width:w,height:h}},dt)=>{
   const {rig:r,axis,unit,path,cruise}=s;
-  if(r.play){
-   r.t=Math.min(1,r.t+Math.min(dt,.15)*r.speed/(cruise?40:31));
-   if(r.t===1)r.play=false;
-  }
+  if(r.active!==s.index)return;
   const p=path.getPoint(r.t).divideScalar(unit),span=Math.max(p.length(),cruise?(s.m===3?1:.14):1);
   const center=p.clone().multiplyScalar(r.cam==='Planet'?0:r.cam==='Follow'?.63:.5);
   const dir=axis.clone();
   if(r.cam==='Cinematic')dir.applyAxisAngle(p.clone().normalize(),.42*Math.sin(r.t*5));
   if(r.cam==='Follow')dir.addScaledVector(p.clone().normalize(),.54).normalize();
   const mobile=w<700, panel=Math.min(326,w*.34);
-  const dist=span*(s.focus==='Saturn'&&!cruise?1.55:1)* (r.cam==='Planet'?4.2:r.cam==='Follow'?2.85:2.65)/Math.min(1,(mobile?w:w-panel)/h);
+  const zoom=r.cam==='Cinematic'&&!cruise?1+.42*Math.pow(2*r.progress-1,2):1;
+  const dist=zoom*span*(s.focus==='Saturn'&&!cruise?1.55:1)* (r.cam==='Planet'?4.2:r.cam==='Follow'?2.85:2.65)/Math.min(1,(mobile?w:w-panel)/h);
   camera.setViewOffset(w,h,mobile?0:-panel/2,mobile?h*.156:h*.054,w,h);
   camera.position.copy(center).addScaledVector(dir,dist);
   camera.up.copy(cruise?new V(0,0,-1):path.getTangent(s.near));
@@ -123,12 +177,15 @@ function Flight({s,camera}){
  {[false,true].map(active=><line key={String(active)}><bufferGeometry ref={active?trail:null}><bufferAttribute attach="attributes-position" args={[coords,3]}/></bufferGeometry><lineBasicMaterial transparent opacity={active?1:.38} color={active?'#ffc47a':'#94d5ff'}/></line>)}
  </>;
 }
-export function StoryView({s}){
+export function StoryView({s:tour}){
+ const s=useShot(tour);
+ useFrame((_,dt)=>tour.advance(dt),-2);
  const [scene,camera]=useMemo(()=>[new T.Scene(),new T.PerspectiveCamera(43,1,.0001,2000)],[]);
  useFrame(({gl})=>gl.render(scene,camera),1);
  return createPortal(<Flight key={s.m+'-'+s.i} s={s} camera={camera}/>,scene);
 }
-export function StoryPanel({s,change,close}){
+export function StoryPanel({s:tour,change,close}){
+ const s=useShot(tour);
  const [,tick]=useState(0),refresh=()=>tick(v=>v+1);
  useEffect(()=>{
   let last=-1;
@@ -136,43 +193,56 @@ export function StoryPanel({s,change,close}){
   return ()=>clearInterval(timer);
  },[s]);
  const {m,i,rig:r,name,focus,cruise,epoch,path,end,step}=s;
- const [, ,code,caption,story]=stops[i]||[];
+ const imageIndex=cruise&&s.index>0?tour.legs[s.index-1].i:i;
+ const [, ,code,caption,story]=stops[imageIndex]||[];
  const launch=launches[m-3];
  const photo=launch?{url:gallery(launch),credit:name+' launch · NASA'}:observationPhoto(name);
  const direct=code?.startsWith('https:');
- const source=direct?(i===11?'https://science.nasa.gov/science-research/heliophysics/nasas-parker-solar-probe-snaps-closest-ever-images-to-sun/':'https://www.nasa.gov/general/parker-solar-probe-captures-its-first-images-of-venus-surface-in-visible-light-confirmed/'):code?'https://images.nasa.gov/details/PIA'+code:photo?.url;
- const url=cruise?photo.url:direct?code:code?gallery(code):'https://science.nasa.gov/wp-content/uploads/2018/11/arrokoth-1920x640-1.jpg';
+ const source=direct?(imageIndex===11?'https://science.nasa.gov/science-research/heliophysics/nasas-parker-solar-probe-snaps-closest-ever-images-to-sun/':'https://www.nasa.gov/general/parker-solar-probe-captures-its-first-images-of-venus-surface-in-visible-light-confirmed/'):code?'https://images.nasa.gov/details/PIA'+code:photo?.url;
+ const url=imageIndex===-1?photo.url:direct?code:code?gallery(code):'https://science.nasa.gov/wp-content/uploads/2018/11/arrokoth-1920x640-1.jpg';
  const a=Math.max(0,r.t-.0001),b=Math.min(1,r.t+.0001);
  const j=Math.min(end-1,Math.floor(r.t*end));
  const vectors=s.record?.vectors;
  const speed=vectors?Math.hypot(...[3,4,5].map(k=>T.MathUtils.lerp(vectors[j][k],vectors[j+1][k],r.t*end-j))):path.getPoint(a).distanceTo(path.getPoint(b))*(cruise?AU:1)/((b-a)*step*end*86400);
  const date=new Date(Math.round((epoch+r.t*end*step)*86400)*1000).toISOString().slice(0,cruise?10:s.record?19:16).replace('T',' ');
- const seek=t=>{r.play=false;r.t=t;refresh()};
- const pick=k=>change(startStory(m,k,r.cam));
+ const seek=t=>{r.play=false;tour.seek(r.single?s.start+Math.min(t*s.seconds,s.seconds-1e-7):t*tour.duration);refresh()};
+ const pick=k=>{tour.jump(k);refresh()};
+ const replay=()=>{tour.seek(r.single?s.start:0);r.play=true;refresh()};
+ const ended=r.single?r.progress>.99999:r.total===1;
+ const next=s.next;
+ const label=k=>stops[k][5]||stops[k][0];
+ const phase=cruise?(next?'Next · '+label(next.i):'After '+label(chapters[m].at(-1))):'Encounter '+(chapters[m].indexOf(i)+1)+' / '+chapters[m].length;
  return <div className="flight-story">
  <style>{styles}</style>
+ <div key={'fade'+m+'-'+s.index} className="fs-fade" aria-hidden="true"/>
  <div className="fs-top"><select aria-label="Mission story" value={m} onChange={e=>change(startStory(+e.target.value))}>{names.map((n,j)=><option key={n} value={j}>{n}</option>)}</select>
  <select aria-label="Story camera" value={r.cam} onChange={e=>{r.cam=e.target.value;refresh()}}>{['Cinematic','Follow','Planet'].map(v=><option key={v}>{v}</option>)}</select>
  <button onClick={close}>Exit ×</button></div>
- <aside>
+ <aside key={m+'-'+s.index}>
+ <strong className="fs-phase" aria-live="polite">{phase}</strong>
  <small>{date} TDB</small>
- <h2>{cruise?(s.record?'Mission overview':'Outbound journey'):(i===11?'Solar perihelion':i===13?'Saturn capture':i===16?'Saturn ring dive':focus+' flyby')}</h2>
+ <h2>{cruise?(next?'Bound for '+next.focus:'Onward journey'):(i===11?'Solar perihelion':i===13?'Saturn capture':i===16?'Saturn ring dive':focus+' flyby')}</h2>
  <b>{cruise?path.getPoint(r.t).length().toFixed(3)+' AU':Math.round(path.getPoint(r.t).length()).toLocaleString('en-US')+' km'} · {speed.toFixed(2)} km/s</b>
  <small>{i===8?'Model estimate · ':''}Relative to {focus}’s center</small>
  {s.record&&!cruise&&<small>{Math.round(path.getPoint(r.t).length()-stops[i][1]).toLocaleString('en-US')} km above mean radius · {r.t<s.near-.0001?'Approach':r.t>s.near+.0001?'Departure':'Closest pass'}</small>}
  {i===8&&<a href="https://science.nasa.gov/mission/new-horizons/" target="_blank" rel="noreferrer">NASA reports a closest pass of ~3,500 km. Separately fitted Horizons tracks give ~5,473 km here. ↗</a>}
  <a href={source} target="_blank" rel="noreferrer"><img key={url} alt={caption||photo.credit} src={url} onError={e=>{e.target.hidden=true}}/>
- {cruise?photo.credit:caption+' · NASA ↗'}</a>
- <p>{cruise?departure[m]:story}</p>
+ {imageIndex===-1?photo.credit:(cruise?'Last encounter · ':'')+caption+' · NASA ↗'}</a>
+ <p>{!cruise?story:s.index===0?departure[m]:next?
+  'After '+label(tour.legs[s.index-1].i)+', '+name+' heads toward '+next.focus+'. The camera will follow the encounter on '+new Date((next.epoch+next.near*next.end*next.step)*86400000).toISOString().slice(0,10)+'.':
+  ['Voyager 1 continued above the planetary plane and crossed the heliopause in 2012.','Voyager 2 headed south of the planetary plane and crossed the heliopause in 2018.','New Horizons continued into the Kuiper Belt after Arrokoth.','Parker continued its orbit after the record solar approach.','Cassini continued its Grand Finale dives before atmospheric entry on 15 September 2017.','Juno continued in orbit around Jupiter after the Io encounter.'][m]}</p>
  {s.record&&<a href={'https://science.nasa.gov/mission/'+missionPages[m-3]+'/'} target="_blank" rel="noreferrer">NASA mission overview ↗</a>}
  <small><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ↗</a> · {s.record?(cruise?step+'-day overview · approximate between samples':s.record.seconds+' s samples · '+(s.record.seconds>=60?Math.round(step*end*240)/10+' h':Math.round(step*end*1440)+' min')+' window'):cruise?'20-day samples from day two':'5-minute samples · 24 h window'} · interpolated. Sizes enlarged and orientation illustrative.</small>
  </aside>
  <section>
  <div>{[-1,...chapters[m]].map(k=><button key={k} aria-pressed={i===k} onClick={()=>pick(k)}>{k===-1?'Journey':(stops[k][5]||stops[k][0])}</button>)}</div>
- <input aria-label="Flight timeline" type="range" min="0" max="1" step=".00001" value={r.t} onChange={e=>seek(+e.target.value)}/>
- <div><button onClick={()=>{if(r.t===1)r.t=0;r.play=!r.play;refresh()}}>{r.play?'Pause':'Play'}</button>
- <button onClick={()=>{r.t=0;r.play=true;refresh()}}>Replay</button>
- {!cruise&&<button onClick={()=>seek(s.near)}>Closest pass</button>}
+ <div className="fs-track">
+ {!r.single&&tour.legs.filter(x=>!x.cruise).map(x=><span key={x.i} style={{left:100*(x.start+x.seconds*x.near)/tour.duration+'%'}}/>)}
+ <input aria-label="Flight timeline"  type="range" min="0" max="1" step=".00001" value={r.single?r.progress:r.total} onChange={e=>seek(+e.target.value)}/></div>
+ <div><button onClick={()=>{if(ended)return replay();r.play=!r.play;refresh()}}>{r.play?'Pause':'Play'}</button>
+ <button onClick={replay}>Replay</button>
+ <button onClick={()=>{if(cruise)tour.jump(next?.i??chapters[m].at(-1),true);else seek(s.near);refresh()}}>Closest pass</button>
+ {!cruise&&<button aria-pressed={r.single} onClick={()=>{r.single=!r.single;refresh()}}>{r.single?'Full journey':'Solo'}</button>}
  <select aria-label="Flight speed" value={r.speed} onChange={e=>{r.speed=+e.target.value;refresh()}}>{[.1,.5,1,2,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></div>
  </section></div>;
 }
@@ -191,11 +261,19 @@ const styles=`
 .flight-story :is(section div,.fs-top){display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
 .flight-story :is(select,button){border-radius:10px;border:1px solid #ffffff32;color:white;background:#101e30;padding:7px;font:13px system-ui;cursor:pointer}
 .flight-story :is(button:hover,[aria-pressed=true]){background:#b2e6ff;color:#07111d}
+.flight-story .fs-phase{color:#ffc47a;display:block;margin-bottom:4px}
+.flight-story .fs-track{position:relative}
+.flight-story .fs-track span{position:absolute;top:0;height:5px;width:2px;background:#ffca83;pointer-events:none}
+@keyframes story-cut{from{opacity:.82}to{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+.flight-story .fs-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;animation:story-cut .55s ease-out}
+.flight-story aside{animation:story-in .45s ease-out}}
+@keyframes story-in{from{opacity:.35;transform:translateY(6px)}}
 .flight-story input{width:100%;accent-color:#ffca83;margin:8px 0}
 @media(max-width:699px){.flight-story :is(section,aside,.fs-top){max-width:none;left:6px;right:6px;width:auto}
-.flight-story aside{top:auto;bottom:150px;max-height:24%;padding:9px}
+.flight-story aside{top:auto;bottom:158px;max-height:24%;padding:9px}
 .flight-story img{float:left;width:28%;height:84px;margin:3px 9px 3px 0}
-.flight-story section{bottom:4px;max-height:142px;overflow:auto}
+.flight-story section{bottom:4px;max-height:150px;overflow:auto}
 .flight-story :is(button,select){font-size:11px;padding:5px}
 .flight-story aside h2{font-size:17px;margin:3px 0}
 .flight-story p{margin:3px 0;font-size:12px}}

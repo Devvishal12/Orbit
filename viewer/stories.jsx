@@ -75,6 +75,7 @@ export function startStory(m=0){
   from=to+shot.step*shot.end/days;
  }
  if(from<1)add(cruise,from,1,Math.min(14,4+Math.sqrt((1-from)*days/60)),null);
+ legs.at(-1).last=true;
  function seek(time){
   elapsed=T.MathUtils.clamp(time,0,duration);
   const leg=legs.find(x=>elapsed<x.start+x.seconds)||legs.at(-1);
@@ -145,7 +146,22 @@ function World({s}){
  return <><mesh><sphereGeometry args={[1,48,48]}/>{s.cruise?<meshBasicMaterial key={map?.uuid||"loading"} map={map} color="#ffce89"/>:<meshStandardMaterial key={map?.uuid||"loading"} map={map} color={map?'white':'#859fc0'}/>}</mesh>
  {s.focus==='Saturn'&&<mesh rotation={[1.25,0,.3]}><ringGeometry args={[1.25,2.29,100]}/><meshBasicMaterial side={T.DoubleSide} transparent opacity={.48} color="#ebd0af"/></mesh>}</>;
 }
+// Reference frames change from Sun-relative AU to planet-relative km.
+// Project each into a common camera frame with the craft as the shared anchor.
+// The quintic curve reaches each boundary with zero velocity and acceleration.
+function framing(s){
+ const {progress:u}=s.rig;
+ const ramp=Math.min(s.seconds*.43,s.cruise?2.7:4.5);
+ const entering=s.index===0?1:u*s.seconds/ramp;
+ const leaving=s.last?1:(1-u)*s.seconds/ramp;
+ const wide=T.MathUtils.smootherstep(Math.min(entering,leaving),0,1);
+ const near=s.cruise?0:T.MathUtils.smootherstep(u<s.near?u/s.near:(1-u)/(1-s.near),0,1);
+ return {wide,near};
+}
 function Flight({s,camera}){
+ const frame=useRef(),track=useRef(),flown=useRef();
+ const basis=useMemo(()=>new T.Matrix4(),[]);
+ const up=useMemo(()=>s.cruise?new V(0,0,-1):s.path.getTangent(s.near),[s]);
  const ship=useRef(),world=useRef(),trail=useRef();
  const coords=useMemo(()=>new Float32Array(s.curve.flatMap(p=>p.toArray())),[s]);
  const sky=useMemo(()=>Float32Array.from({length:4500},(_,i)=>Math.sin(i*129.351+i*i)*550),[]);
@@ -158,23 +174,39 @@ function Flight({s,camera}){
   if(r.cam==='Cinematic')dir.applyAxisAngle(p.clone().normalize(),.42*Math.sin(r.t*5));
   if(r.cam==='Follow')dir.addScaledVector(p.clone().normalize(),.54).normalize();
   const mobile=w<700, panel=Math.min(326,w*.34);
-  const zoom=r.cam==='Cinematic'&&!cruise?1+.42*Math.pow(2*r.progress-1,2):1;
+  const {wide,near}=framing(s);
+  const zoom=cruise?1:1+(1-near)*(r.cam==='Cinematic'?.85:.46);
   const dist=zoom*span*(s.focus==='Saturn'&&!cruise?1.55:1)* (r.cam==='Planet'?4.2:r.cam==='Follow'?2.85:2.65)/Math.min(1,(mobile?w:w-panel)/h);
   camera.setViewOffset(w,h,mobile?0:-panel/2,mobile?h*.156:h*.054,w,h);
-  camera.position.copy(center).addScaledVector(dir,dist);
-  camera.up.copy(cruise?new V(0,0,-1):path.getTangent(s.near));
-  camera.lookAt(center);
-  ship.current.position.copy(p);
-  ship.current.scale.setScalar(camera.position.distanceTo(p)*(r.cam==='Follow'?(s.record&&!cruise?.075:.112):.052));
-  world.current.scale.setScalar(Math.min(span*(s.focus==='Saturn'?.56:.64),Math.max(cruise?0:stops[s.i][1]/unit,span*(cruise?.045:.20))));
+  camera.position.set(0,0,1);
+  // Transform the orbit and body together. The camera moves toward the
+  // spacecraft as the outgoing frame recedes; both frames meet at center.
+  const group=frame.current;
+  group.quaternion.setFromRotationMatrix(basis.lookAt(dir,new V(),up)).invert();
+  const scale=wide/dist;
+  group.scale.setScalar(scale);
+  group.position.copy(center).applyQuaternion(group.quaternion).multiplyScalar(-scale);
+  ship.current.position.copy(p).sub(center).applyQuaternion(group.quaternion).multiplyScalar(scale);
+  const size=r.cam==='Follow'?.088:.046;
+  ship.current.scale.setScalar((1-ship.current.position.z)*size*(1+.26*near));
+  ship.current.rotation.y=-.6+.38*near;
+  const radius=cruise?.045*span:Math.min(span*(s.focus==='Saturn'?.56:.64),Math.max(stops[s.i][1]/unit,span*.20));
+  world.current.scale.setScalar(radius);
+  // Fade out the long trajectory before its coordinate basis changes.
+  group.visible=wide>.00001;
+  track.current.material.opacity=wide*.38;
+  flown.current.material.opacity=wide;
   trail.current.setDrawRange(0,Math.floor(r.t*(s.curve.length-1))+1);
  },-1);
  return <>
  <points><bufferGeometry><bufferAttribute attach="attributes-position" args={[sky,3]}/></bufferGeometry><pointsMaterial size={1} sizeAttenuation={false} color="#a8bcd5"/></points>
- <ambientLight intensity={1.15}/><directionalLight position={s.axis.clone().multiplyScalar(5).add(new V(5,4,2))} intensity={3}/>
- <group ref={world}><World s={s}/></group>
+ <ambientLight intensity={1.15}/><directionalLight position={[4,5,6]} intensity={3}/>
+
  <group ref={ship} rotation={[.2,-.6,.15]}><CloseupModel id={s.name==='Cassini'?'Cassini–Huygens':s.name} type="spacecraft"/></group>
- {[false,true].map(active=><line key={String(active)}><bufferGeometry ref={active?trail:null}><bufferAttribute attach="attributes-position" args={[coords,3]}/></bufferGeometry><lineBasicMaterial transparent opacity={active?1:.38} color={active?'#ffc47a':'#94d5ff'}/></line>)}
+ <group ref={frame}>
+ <group ref={world}><World key={s.focus} s={s}/></group>
+ {[false,true].map(active=><line ref={active?flown:track} key={s.index+String(active)}><bufferGeometry ref={active?trail:null}><bufferAttribute attach="attributes-position" args={[coords,3]}/></bufferGeometry><lineBasicMaterial transparent opacity={active?1:.38} color={active?'#ffc47a':'#94d5ff'}/></line>)}
+ </group>
  </>;
 }
 export function StoryView({s:tour}){
@@ -182,7 +214,7 @@ export function StoryView({s:tour}){
  useFrame((_,dt)=>tour.advance(dt),-2);
  const [scene,camera]=useMemo(()=>[new T.Scene(),new T.PerspectiveCamera(43,1,.0001,2000)],[]);
  useFrame(({gl})=>gl.render(scene,camera),1);
- return createPortal(<Flight key={s.m+'-'+s.i} s={s} camera={camera}/>,scene);
+ return createPortal(<Flight key={s.m} s={s} camera={camera}/>,scene);
 }
 export function StoryPanel({s:tour,change,close}){
  const s=useShot(tour);
@@ -214,7 +246,6 @@ export function StoryPanel({s:tour,change,close}){
  const phase=cruise?(next?'Next · '+label(next.i):'After '+label(chapters[m].at(-1))):'Encounter '+(chapters[m].indexOf(i)+1)+' / '+chapters[m].length;
  return <div className="flight-story">
  <style>{styles}</style>
- <div key={'fade'+m+'-'+s.index} className="fs-fade" aria-hidden="true"/>
  <div className="fs-top"><select aria-label="Mission story" value={m} onChange={e=>change(startStory(+e.target.value))}>{names.map((n,j)=><option key={n} value={j}>{n}</option>)}</select>
  <select aria-label="Story camera" value={r.cam} onChange={e=>{r.cam=e.target.value;refresh()}}>{['Cinematic','Follow','Planet'].map(v=><option key={v}>{v}</option>)}</select>
  <button onClick={close}>Exit ×</button></div>
@@ -264,9 +295,7 @@ const styles=`
 .flight-story .fs-phase{color:#ffc47a;display:block;margin-bottom:4px}
 .flight-story .fs-track{position:relative}
 .flight-story .fs-track span{position:absolute;top:0;height:5px;width:2px;background:#ffca83;pointer-events:none}
-@keyframes story-cut{from{opacity:.82}to{opacity:0}}
 @media(prefers-reduced-motion:no-preference){
-.flight-story .fs-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;animation:story-cut .55s ease-out}
 .flight-story aside{animation:story-in .45s ease-out}}
 @keyframes story-in{from{opacity:.35;transform:translateY(6px)}}
 .flight-story input{width:100%;accent-color:#ffca83;margin:8px 0}

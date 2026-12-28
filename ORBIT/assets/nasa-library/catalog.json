@@ -361,7 +361,7 @@
     "category": "Spacecraft",
     "name": "Curiosity",
     "source": "https://science.nasa.gov/resource/curiosity-3d-model/",
-    "url": "./assets/mission-models/curiosity.glb"
+    "url": "./assets/nasa-library/probes-v1.bin#0-1126727"
   },
   {
     "name": "Cyclone Global Navigation Satellite System (CYGNSS)",
@@ -379,7 +379,7 @@
     "category": "Spacecraft",
     "name": "Europa Clipper",
     "source": "https://science.nasa.gov/resource/europa-clipper-3d-model/",
-    "url": "./assets/mission-models/clipper.glb"
+    "url": "./assets/nasa-library/probes-v1.bin#1126728-2603563"
   },
   {
     "name": "Explorer Jupiter-C Rocket",
@@ -415,7 +415,7 @@
     "category": "Spacecraft",
     "name": "Hubble Space Telescope",
     "source": "https://science.nasa.gov/resource/hubble-space-telescope-3d-model/",
-    "url": "./assets/mission-models/hubble.glb"
+    "url": "./assets/nasa-library/probes-v1.bin#2603564-2930471"
   },
   {
     "name": "Hubble Space Telescope (A)",
@@ -469,7 +469,7 @@
     "category": "Spacecraft",
     "name": "InSight",
     "source": "https://science.nasa.gov/resource/insight-3d-model/",
-    "url": "./assets/mission-models/insight.glb"
+    "url": "./assets/nasa-library/probes-v1.bin#2930472-5004603"
   },
   {
     "name": "InSight Cruise Lander (arm deployed)",
@@ -613,7 +613,7 @@
     "name": "Mars 2020 Perseverance Rover",
     "category": "Spacecraft",
     "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%202020%20Perseverance%20Rover",
-    "url": "./assets/mission-models/perseverance.glb"
+    "url": "./assets/nasa-library/probes-v1.bin#5004604-8378267"
   },
   {
     "name": "Mars Atmosphere and Volatile EvolutioN (MAVEN) (A)",
@@ -667,7 +667,7 @@
     "category": "Spacecraft",
     "name": "Mars Reconnaissance Orbiter",
     "source": "https://science.nasa.gov/resource/mars-reconnaissance-orbiter-3d-model/",
-    "url": "./assets/mission-models/mro.glb"
+    "url": "./assets/nasa-library/probes-v1.bin#8378268-8761903"
   },
   {
     "name": "Mars Reconnaissance Orbiter (MRO) (A)",
@@ -709,7 +709,7 @@
     "category": "Spacecraft",
     "name": "New Horizons",
     "source": "https://science.nasa.gov/resource/new-horizons-3d-model/",
-    "url": "./assets/mission-models/new-horizons.glb"
+    "url": "./assets/nasa-library/probes-v1.bin#8761904-8951951"
   },
   {
     "category": "Spacecraft",
@@ -727,7 +727,7 @@
     "name": "Pioneer 10",
     "category": "Spacecraft",
     "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Pioneer%2010",
-    "url": "./assets/mission-models/pioneer.glb"
+    "url": "./assets/nasa-library/probes-v1.bin#8951952-9296735"
   },
   {
     "name": "Polar Operational Environmental Satellite (POES)",

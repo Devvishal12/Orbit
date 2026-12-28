@@ -98,7 +98,12 @@ export async function loadArchiveModel(url, fit = 'sphere') {
   try {
     const source = url.includes('.bin#') ? await packedModel(url) : url.endsWith('.obj') ? await new OBJLoader().loadAsync(url) : (await loader.loadAsync(url)).scene;
     source.traverse(node=>{
-      if(node.isMesh && !node.geometry.attributes.normal)node.geometry.computeVertexNormals();
+      if (!node.isMesh) return;
+      if (!node.geometry.attributes.normal) node.geometry.computeVertexNormals();
+      // Preserve oblique surface detail without adding a second material pass.
+      for (const material of [].concat(node.material)) {
+        if (material?.map) material.map.anisotropy = 2;
+      }
     });
     return normalizeModel(source, fit);
   } catch {

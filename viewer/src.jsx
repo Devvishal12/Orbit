@@ -2,7 +2,7 @@ import {StoryView,StoryPanel,startStory} from './stories.jsx';
 import {DeepPanel,DeepView,deepStart} from './deep.jsx';
 import { NatureView,NaturePanel,natureStart } from './nature.jsx';
 import { MissionDesk } from './mission-desk.jsx';
-import { atmosphereFragment, ringFragment, surfaceEffectVertex, solarSurfaceFragment, coronaFragment } from './observatory-lighting.mjs';
+import { globeFragment, atmosphereFragment, ringFragment, surfaceEffectVertex, solarSurfaceFragment, coronaFragment } from './observatory-lighting.mjs';
 import { alignOrbitTrack, orbitTrackGeometry } from './orbit-track.mjs';
 import { SceneSourceModel, sceneModelFor, useSceneCatalog } from './scene-models.jsx';
 import { NasaModelLibrary } from './nasa-library.jsx';
@@ -402,7 +402,7 @@ const airFacts={
 };
 const atmosphereColors = { Earth: "#4ca6ff", Venus: "#e8c27a", Mars: "#d97a54", Jupiter: "#d8b896", Saturn: "#dfd0a8", Uranus: "#7de2e8", Neptune: "#4a7dff", Titan: "#e0a958" };
 
-function Bodies({ studio, sunPosition, register, radius, select, hover, show, lighting, sceneBodies, earthTexture, highDefinition, detailId, parentId, sourceModels }) {
+function Bodies({ motion, studio, sunPosition, register, radius, select, hover, show, lighting, sceneBodies, earthTexture, highDefinition, detailId, parentId, sourceModels }) {
   const sunModel = sceneModelFor(sourceModels, 'Sun', 'Sun', 'Star')?.url;
   const { previews, details } = usePlanetSurfaces(textureIds.has(detailId) ? detailId : parentId, highDefinition, sunModel);
   const second = usePlanetSurfaces(studio?.mode===3 ? studio.b : null, highDefinition, sunModel);
@@ -428,7 +428,7 @@ function Bodies({ studio, sunPosition, register, radius, select, hover, show, li
     // Keep those and the native moon packs instead of fetching a second copy.
     const archive = textureIds.has(body.id) || moonRanges[body.id] || body.id==='Moon'
       ? null : sceneModelFor(sourceModels, body.id, item?.name ?? body.id, category);
-    return <OrbitBody key={body.id} body={body} register={register} size={radius(body)} sunPosition={sunPosition} select={select}
+    return <OrbitBody motion={motion} highDefinition={highDefinition} key={body.id} body={body} register={register} size={radius(body)} sunPosition={sunPosition} select={select}
       hover={hover} visible={show(body)} lighting={lighting} earthTexture={earthTexture} corona={corona}
       archive={archive} detailed={detailId === body.id}
       nearby={detailId === body.id || parentId === body.id || Boolean(second.details[body.id])}
@@ -514,28 +514,118 @@ function MoonStatus({id}) {
   </div>;
 }
 
-let cloudMapRequest;
+// Independent grayscale WebPs. Ranges let the viewer fetch only a selected
+// body's maps. Slopes are for visual shading, never elevations for navigation.
+const terrainLayers = {
+  Earth:   [53004, 123697, 1.35, 'USGS GMTED2010 & NOAA ETOPO1 via Mapzen', 'https://registry.opendata.aws/terrain-tiles/'],
+  Moon:    [123698, 301691, 2.2, 'LRO · LOLA', 'https://svs.gsfc.nasa.gov/4720/'],
+  Mars:    [301692, 362463, 2.4, 'Mars Global Surveyor · MOLA', 'https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg016/'],
+  Mercury: [362464, 492837, 1.7, 'MESSENGER · MDIS', 'https://planetarydata.jpl.nasa.gov/img/data/messenger/MESSDEM_1001/DEM/GLOBAL/JPEG2000/'],
+  Venus:   [492838, 567911, 1.5, 'Magellan · GTDR', 'https://pds-geosciences.wustl.edu/mgn/urn-nasa-pds-magellan_gxdr/data/sinusoidal/'],
+};
+const nightLayer = [0, 53003];
+const layerBytes = new Map();
+let wholeLightingPack;
 
-function EarthClouds({ size }) {
+async function layerBlob(layer) {
+  const [first, last] = layer;
+  if (!wholeLightingPack) {
+    const response = await fetch('./assets/planet-textures/lighting-v1.bin', {
+      headers: { Range: 'bytes=' + first + '-' + last },
+    });
+    if (!response.ok) throw Error('Surface layer unavailable');
+    const data = await response.blob();
+    if (response.status === 206) {
+      if (data.size !== last - first + 1) throw Error('Incomplete surface layer');
+      return data.slice(0, data.size, 'image/webp');
+    }
+    if (data.size !== terrainLayers.Venus[1] + 1) throw Error('Incomplete lighting archive');
+    wholeLightingPack = data;
+  }
+  return wholeLightingPack.slice(first, last + 1, 'image/webp');
+}
+
+// Cache only compressed source bytes across visits. Release the decoded
+// texture when leaving a world. A missing layer never blocks the base map.
+function useSurfaceLayer(layer) {
+  const [loaded, setLoaded] = useState(null);
+  useEffect(() => {
+    if (!layer) return;
+    let active = true, map;
+    const timer = setTimeout(async () => {
+      let url;
+      try {
+        if (!layerBytes.has(layer)) layerBytes.set(layer, layerBlob(layer));
+        const blob = await layerBytes.get(layer);
+        if (!active) return;
+        url = URL.createObjectURL(blob);
+        map = await new THREE.TextureLoader().loadAsync(url);
+        if (!active) return map.dispose();
+        map.wrapS = THREE.RepeatWrapping;
+        setLoaded({ layer, map });
+      } catch {
+        layerBytes.delete(layer);
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+      }
+    }, 320);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      map?.dispose();
+      setLoaded(null);
+    };
+  }, [layer]);
+  return loaded && loaded.layer === layer ? loaded.map : null;
+}
+
+let cloudMapRequest;
+function SunlitGlobe({ id, texture, sunPosition, lighting, detail, hd, daily, motion, haze, tint }) {
+  const earth = id === 'Earth';
+  const useClouds = earth && detail && !daily;
+  const relief = useSurfaceLayer(detail && hd && lighting !== 'Flood' ? terrainLayers[id] : null);
+  const night = useSurfaceLayer(earth && detail && lighting === 'Natural' ? nightLayer : null);
   const [cloudMap, setCloudMap] = useState(null);
   useEffect(() => {
+    if (!useClouds) return;
     let mounted = true;
-    cloudMapRequest ??= new THREE.TextureLoader()
-      .loadAsync('./assets/planet-textures/earth-clouds.webp')
-      .catch(() => {
-        cloudMapRequest = null;
-        return null;
-      });
-    cloudMapRequest.then(map => {
-      if (mounted) setCloudMap(map);
-    });
+    cloudMapRequest ??= new THREE.TextureLoader().loadAsync('./assets/planet-textures/earth-clouds.webp')
+      .then(map => { map.wrapS = THREE.RepeatWrapping; return map; })
+      .catch(() => { cloudMapRequest = null; return null; });
+    cloudMapRequest.then(map => { if (mounted) setCloudMap(map); });
     return () => { mounted = false; };
-  }, []);
-  if (!cloudMap) return null;
-  return <mesh geometry={detailSphere} scale={size * 1.002} raycast={() => null}>
-    <meshLambertMaterial color="#eef5ff" alphaMap={cloudMap} alphaTest={0.035}
-      transparent opacity={0.78} depthWrite={false} />
-  </mesh>;
+  }, [useClouds]);
+
+  const shader = useRef();
+  const phase = useRef(0);
+  const uniforms = useMemo(() => ({
+    sunPosition: { value: sunPosition }, tint: { value: tint }, haze: { value: haze },
+    surfaceMap: { value: texture }, earth: { value: earth }, daily: { value: !!daily },
+    dailyMap: { value: daily ?? null }, nightMap: { value: night }, cities: { value: !!night },
+    cloudMap: { value: cloudMap }, clouds: { value: useClouds && !!cloudMap },
+    heightMap: { value: relief }, relief: { value: relief ? terrainLayers[id][2] : 0 },
+    lightMode: { value: lighting === 'Flood' ? 1 : lighting === 'Shadow' ? -1 : 0 },
+    wind: { value: phase.current },
+  }), [id, texture, sunPosition, lighting, earth, daily, cloudMap, useClouds, relief, night, haze, tint]);
+  useFrame((_, delta) => {
+    if (!useClouds || !cloudMap || !shader.current || !motion.current.spinPreview || document.hidden) return;
+    phase.current = (phase.current + Math.min(delta, .1) * .00125) % 1;
+    shader.current.uniforms.wind.value = phase.current;
+  });
+  return <shaderMaterial ref={shader} vertexShader={surfaceEffectVertex}
+    fragmentShader={globeFragment} uniforms={uniforms} />;
+}
+
+function LightingCredit({ id }) {
+  const layer = terrainLayers[id];
+  if (!layer) return null;
+  return <details style={{marginBlock:10}}>
+    <summary>Surface & lighting data</summary>
+    <p className="fly-data-note">Terrain · <a href={layer[4]} target="_blank" rel="noreferrer">{layer[3]} ↗</a>.
+      Slopes are exaggerated for visibility in High Definition. Distances and radii stay unchanged.</p>
+    {id === 'Earth' && <p className="fly-data-note">City lights · <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noreferrer">NASA Black Marble 2016 ↗</a> in Natural Lighting.
+      Cloud drift is illustrative. Daily NASA imagery uses its own cloud cover.</p>}
+  </details>;
 }
 
 function AdaptiveResolution({ detailed }) {
@@ -573,7 +663,7 @@ function AdaptiveResolution({ detailed }) {
   return null;
 }
 
-function OrbitBody({ body, register, size, sunPosition, select, hover, visible, lighting, earthTexture, corona, archive,
+function OrbitBody({ motion, highDefinition, body, register, size, sunPosition, select, hover, visible, lighting, earthTexture, corona, archive,
   detailed, nearby, texture }) {
     const rings = ringSizes[body.id];
     const atmosphere = atmosphereColors[body.id];
@@ -584,9 +674,10 @@ function OrbitBody({ body, register, size, sunPosition, select, hover, visible, 
   } : null, [texture,body.id]);
   const saturn = body.id === 'Saturn';
   const haze=({Venus:1.5,Mars:.46,Earth:1,Jupiter:.8,Saturn:.72,Uranus:.9,Neptune:.82,Titan:1.65})[body.id]??1;
+  const thickness = ({Earth:.012, Venus:.022, Mars:.006, Jupiter:.005, Saturn:.006, Uranus:.009, Neptune:.009, Titan:.035})[body.id] ?? .012;
   const atmosphereUniforms = useMemo(() => ({
-    sunPosition: { value: sunPosition }, haze:{value:haze}, tint: { value: new THREE.Color(atmosphere ?? '#000') },
-  }), [sunPosition, atmosphere]);
+    sunPosition: { value: sunPosition }, haze:{value:haze}, thickness:{value:thickness}, tint: { value: new THREE.Color(atmosphere ?? '#000') },
+  }), [sunPosition, atmosphere, haze, thickness]);
   const ringMaterial=useRef();
   const ringUniforms = useMemo(() => ({
     sunPosition: { value: sunPosition }, radius: { value: size }, saturn: { value: Number(saturn) },
@@ -617,21 +708,20 @@ function OrbitBody({ body, register, size, sunPosition, select, hover, visible, 
           {rock ? <CloseupModel id={body.id} type="rock" color={body.color} /> : <mesh geometry={nearby || resolved ? detailSphere : overviewSphere}>
             {body.id === 'Sun'
               ? <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={solarSurfaceFragment} uniforms={solarUniforms}/>
+              : textureIds.has(body.id) || body.id === 'Moon'
+                ? <SunlitGlobe id={body.id} texture={texture} sunPosition={sunPosition}
+                    detail={visible && nearby} hd={highDefinition && !navigator.connection?.saveData}
+                    lighting={lighting} haze={atmosphere ? haze : 0} tint={atmosphereUniforms.tint.value}
+                    daily={body.id === 'Earth' && nearby ? earthTexture : null} motion={motion} />
               : lighting === 'Flood' ? <meshBasicMaterial map={texture} />
               : <meshStandardMaterial map={texture} roughness={1} />}
           </mesh>}
         </SceneSourceModel>}
       </group>
-      {nearby && body.id === 'Earth' && earthTexture && <mesh raycast={() => null}>
-        <sphereGeometry args={[size * 1.001, 48, 48]} />
-        {lighting === 'Flood' ? <meshBasicMaterial map={earthTexture} transparent alphaTest={0.05} />
-          : <meshStandardMaterial map={earthTexture} transparent alphaTest={0.05} roughness={1} />}
-      </mesh>}
-      {nearby && visible && body.id === 'Earth' && !earthTexture && <EarthClouds size={size} />}
       {detailed && body.id==='Sun' && <SolarLoops size={size}/> }
       {body.id === 'Pluto'  && <ReferenceMeridian size={size} />}
       {atmosphere && <mesh raycast={() => null}>
-        <sphereGeometry args={[size * (1 + (body.id === 'Earth' ? 0.012 : 0.023) * haze), nearby ? 48 : 24, nearby ? 48 : 16]} />
+        <sphereGeometry args={[size * (1 + thickness), nearby ? 48 : 24, nearby ? 48 : 16]} />
         <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={atmosphereFragment} uniforms={atmosphereUniforms}
           blending={THREE.AdditiveBlending} transparent depthWrite={false} />
       </mesh>}
@@ -1408,7 +1498,7 @@ function Scene({ studio, stateRef, moonScale, selected, hovered, select, hover, 
       <lineBasicMaterial color="#b4aabf" vertexColors transparent opacity={0.85} depthWrite={false} />
     </line>}
     <Suspense fallback={null}>
-      <Bodies studio={studio} sunPosition={sunPosition} sceneBodies={sceneBodies} register={(id, node) => { nodes.current[id] = node; }} radius={radius}
+      <Bodies motion={stateRef} studio={studio} sunPosition={sunPosition} sceneBodies={sceneBodies} register={(id, node) => { nodes.current[id] = node; }} radius={radius}
         select={id => {
           const body = id === extra?.body.id ? extra.body : bodiesById[id];
         if (show(body) && (!telescope || (id !== selected && relativeRef.current?.relative[id]?.clone()
@@ -2393,6 +2483,7 @@ function Viewer() {
       {inspected.id==='Hubble Space Telescope' && !catalogPosition(inspected.id,+simDate,distancesAt(simDate),earthElements) && <p>{orbitLoading?'Loading Hubble orbit…':'No recent orbital elements for this date.'}</p>}
       {(inspected.id === 'Earth' || closeupRanges[inspected.id]) && <p className="fly-data-note">{inspected.id === 'Earth' ? 'Cloud' : 'Close-up'} texture adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
       {inspected.id === 'Sun' && <p className="fly-data-note">NASA STEREO and SDO · 30 Dec 2011 · 304 Å. This ultraviolet map uses false color. The corona and loops are illustrative.</p>}
+      <LightingCredit id={inspected.id} />
       <InspectorData item={inspected} telemetry={telemetry} sourceModel={textureIds.has(inspected.id) && inspected.id !== 'Sun' ? null : inspectedModel} />
 
       {activeSatellite && <button type="button" onClick={() => setInstrument('Info')}>Earth ground track</button>}

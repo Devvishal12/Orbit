@@ -61,7 +61,7 @@ const telescopeMoons = Object.entries(moonsByPlanet).flatMap(([parent, rows]) =>
     .filter(row => row.id && !telescopeWorlds.some(body => body.id === row.id)));
 const gasGiants = new Set(['Jupiter', 'Saturn', 'Uranus', 'Neptune']);
 const overviewSphere = new THREE.SphereGeometry(1, 28, 20);
-const detailSphere = new THREE.SphereGeometry(1, 48, 32);
+const detailSphere = new THREE.SphereGeometry(1, 48, 48);
 const surfaceTextures = new Map();
 const fallbackTextures = new Map();
 let atlasRequest;
@@ -113,10 +113,47 @@ async function solarMap(url) {
   return texture;
 }
 
+// Solar System Scope 8K maps downsampled to 2560/3072px, CC BY 4.0.
+// Inclusive byte ranges in closeups-v1.bin. Keep the regular maps for small devices.
+const closeupRanges = {
+  Mercury: [0, 508381], Venus: [508382, 893477], Mars: [893478, 1413663],
+  Jupiter: [1413664, 1650087], Saturn: [1650088, 1715811],
+};
+let fullCloseups;
+async function closeupMap(id) {
+  const [first, last] = closeupRanges[id];
+  let image;
+  if (!fullCloseups) {
+    const response = await fetch('./assets/planet-textures/closeups-v1.bin', {
+      headers: { Range: 'bytes=' + first + '-' + last },
+    });
+    if (!response.ok) throw Error('Close-up unavailable');
+    const blob = await response.blob();
+    if (response.status === 206) image = blob.slice(0, blob.size, 'image/webp');
+    else fullCloseups = blob;
+  }
+  image ??= fullCloseups.slice(first, last + 1, 'image/webp');
+  if (image.size !== last - first + 1) throw Error('Incomplete surface');
+  const url = URL.createObjectURL(image);
+  try { return await new THREE.TextureLoader().loadAsync(url); }
+  finally { URL.revokeObjectURL(url); }
+}
+
+// The main view, comparison and telescope can share a texture. Evict only
+// unused entries so changing one selection cannot dispose another view's map.
+function trimSurfaces() {
+  for (const [key, entry] of surfaceTextures) {
+    if (surfaceTextures.size <= 2) break;
+    if (entry.users) continue;
+    surfaceTextures.delete(key);
+    entry.task.then(texture => texture?.dispose());
+  }
+}
+
 function usePlanetSurfaces(id, highDefinition, solarModel) {
   const { gl } = useThree();
   const [previews, setPreviews] = useState({});
-  const [loaded, setLoaded] = useState({});
+  const [loaded, setLoaded] = useState(null);
   useEffect(() => {
     let active = true;
     requestSurfacePreviews().then(textures => {
@@ -127,27 +164,37 @@ function usePlanetSurfaces(id, highDefinition, solarModel) {
   useEffect(() => {
     if (!highDefinition || !textureIds.has(id) || (id === 'Sun' && !solarModel)) return;
     let active = true;
-    let cancelUpload;
+    let cancelUpload, entry;
     const launch = setTimeout(() => {
-      let task = surfaceTextures.get(id);
-      if (!task) {
+      const large = closeupRanges[id] && gl.capabilities.maxTextureSize >= 3072
+        && !navigator.connection?.saveData && (navigator.deviceMemory ?? 4) >= 4
+        && (navigator.hardwareConcurrency ?? 4) >= 4;
+      const key = large ? id + ':large' : id;
+      entry = surfaceTextures.get(key);
+      if (!entry) {
+        const regular = () => new THREE.TextureLoader().loadAsync('./assets/planet-textures/' + id.toLowerCase() + '.webp');
         const request = id === 'Sun' ? solarMap(solarModel)
-          : new THREE.TextureLoader().loadAsync('./assets/planet-textures/' + id.toLowerCase() + '.webp');
-        task = request.then(texture => {
+          : large ? closeupMap(id).catch(regular) : regular();
+        const task = request.then(texture => {
           texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy() || 1);
           return texture;
         }).catch(() => {
-          surfaceTextures.delete(id);
+          if (surfaceTextures.get(key) === entry) surfaceTextures.delete(key);
           return null;
         });
-        surfaceTextures.set(id, task);
+        entry = { task, users: 0 };
       }
-      task.then(texture => {
+      entry.users++;
+      surfaceTextures.delete(key);
+      surfaceTextures.set(key, entry);
+      trimSurfaces();
+      entry.task.then(texture => {
         if (!active || !texture) return;
         const apply = () => {
           if (!active) return;
           gl.initTexture(texture);
-          setLoaded(previous => previous[id] === texture ? previous : { ...previous, [id]: texture });
+          setLoaded({ [id]: texture });
         };
         if (typeof requestIdleCallback === 'function') {
           const request = requestIdleCallback(apply, { timeout: 900 });
@@ -162,11 +209,12 @@ function usePlanetSurfaces(id, highDefinition, solarModel) {
       active = false;
       clearTimeout(launch);
       cancelUpload?.();
+      if (entry) { entry.users--; trimSurfaces(); }
     };
   }, [id, highDefinition, gl, solarModel]);
   return {
     previews,
-    details: highDefinition ? loaded : {},
+    details: highDefinition && loaded?.[id] ? loaded : {},
   };
 }
 
@@ -383,7 +431,7 @@ function Bodies({ studio, sunPosition, register, radius, select, hover, show, li
     return <OrbitBody key={body.id} body={body} register={register} size={radius(body)} sunPosition={sunPosition} select={select}
       hover={hover} visible={show(body)} lighting={lighting} earthTexture={earthTexture} corona={corona}
       archive={archive} detailed={detailId === body.id}
-      nearby={detailId === body.id || parentId === body.id || Boolean(details[body.id])}
+      nearby={detailId === body.id || parentId === body.id || Boolean(second.details[body.id])}
       texture={details[body.id] ?? second.details[body.id] ?? previews[body.id] ?? fallbackSurface(body.color)} />;
   });
 }
@@ -426,6 +474,7 @@ async function loadMoon(id) {
   if (id==='Moon') {
     const map = await new THREE.TextureLoader().loadAsync('./lunar-map.webp');
     map.colorSpace=THREE.SRGBColorSpace;
+    map.anisotropy=2;
     return {map};
   }
   const url=URL.createObjectURL(await moonBytes(id));
@@ -491,19 +540,22 @@ function EarthClouds({ size }) {
 
 function AdaptiveResolution({ detailed }) {
   const setDpr = useThree(state => state.setDpr);
+  const pixels = useThree(state => state.size.width * state.size.height);
+  const ceiling = Math.min(detailed ? 1.25 : 0.85, window.devicePixelRatio || 1,
+    Math.sqrt(2200000 / Math.max(1, pixels)));
   const sample = useRef({ seconds: 0, frames: 0, slowWindows: 0, fastWindows: 0 });
   const resolution = useRef(1);
 
   useEffect(() => {
-    resolution.current = detailed ? Math.min(1.25, window.devicePixelRatio || 1) : 0.85;
+    resolution.current = ceiling;
     sample.current = { seconds: 0, frames: 0, slowWindows: 0, fastWindows: 0 };
     setDpr(resolution.current);
-  }, [detailed, setDpr]);
+  }, [ceiling, detailed, setDpr]);
 
   useFrame((_, delta) => {
-    if (!detailed || document.hidden || delta > 0.25) return;
+    if (!detailed || document.hidden) return;
     const windowSample = sample.current;
-    windowSample.seconds += delta;
+    windowSample.seconds += Math.min(delta, 0.25);
     windowSample.frames++;
     if (windowSample.seconds < 1.5) return;
     const fps = windowSample.frames / windowSample.seconds;
@@ -511,8 +563,7 @@ function AdaptiveResolution({ detailed }) {
     windowSample.slowWindows = fps < 32 ? windowSample.slowWindows + 1 : 0;
     windowSample.fastWindows = fps > 55 ? windowSample.fastWindows + 1 : 0;
 
-    const ceiling = Math.min(1.25, window.devicePixelRatio || 1);
-    const next = windowSample.slowWindows >= 2 ? Math.max(0.7, resolution.current - 0.15)
+    const next = windowSample.slowWindows >= 2 ? Math.max(Math.min(ceiling, 0.7), resolution.current - 0.15)
       : windowSample.fastWindows >= 4 ? Math.min(ceiling, resolution.current + 0.1) : resolution.current;
     if (next === resolution.current) return;
     resolution.current = next;
@@ -572,7 +623,7 @@ function OrbitBody({ body, register, size, sunPosition, select, hover, visible, 
         </SceneSourceModel>}
       </group>
       {nearby && body.id === 'Earth' && earthTexture && <mesh raycast={() => null}>
-        <sphereGeometry args={[size * 1.001, 48, 32]} />
+        <sphereGeometry args={[size * 1.001, 48, 48]} />
         {lighting === 'Flood' ? <meshBasicMaterial map={earthTexture} transparent alphaTest={0.05} />
           : <meshStandardMaterial map={earthTexture} transparent alphaTest={0.05} roughness={1} />}
       </mesh>}
@@ -580,7 +631,7 @@ function OrbitBody({ body, register, size, sunPosition, select, hover, visible, 
       {detailed && body.id==='Sun' && <SolarLoops size={size}/> }
       {body.id === 'Pluto'  && <ReferenceMeridian size={size} />}
       {atmosphere && <mesh raycast={() => null}>
-        <sphereGeometry args={[size * (1 + (body.id === 'Earth' ? 0.012 : 0.023) * haze), nearby ? 48 : 24, nearby ? 32 : 16]} />
+        <sphereGeometry args={[size * (1 + (body.id === 'Earth' ? 0.012 : 0.023) * haze), nearby ? 48 : 24, nearby ? 48 : 16]} />
         <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={atmosphereFragment} uniforms={atmosphereUniforms}
           blending={THREE.AdditiveBlending} transparent depthWrite={false} />
       </mesh>}
@@ -2340,7 +2391,7 @@ function Viewer() {
       {inspected.id==='Perseverance' && <p>Jezero landing site marker · not the rover’s current traverse.</p>}
       {inspected.id==='Mars Reconnaissance Orbiter' && <p>High-resolution Mars-relative track Dec 2026 through 30 Jan 2027. Earlier samples only illustrate the transfer or Mars vicinity.</p>}
       {inspected.id==='Hubble Space Telescope' && !catalogPosition(inspected.id,+simDate,distancesAt(simDate),earthElements) && <p>{orbitLoading?'Loading Hubble orbit…':'No recent orbital elements for this date.'}</p>}
-      {inspected.id === 'Earth' && <p className="fly-data-note">Cloud texture adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
+      {(inspected.id === 'Earth' || closeupRanges[inspected.id]) && <p className="fly-data-note">{inspected.id === 'Earth' ? 'Cloud' : 'Close-up'} texture adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
       {inspected.id === 'Sun' && <p className="fly-data-note">NASA STEREO and SDO · 30 Dec 2011 · 304 Å. This ultraviolet map uses false color. The corona and loops are illustrative.</p>}
       <InspectorData item={inspected} telemetry={telemetry} sourceModel={textureIds.has(inspected.id) && inspected.id !== 'Sun' ? null : inspectedModel} />
 

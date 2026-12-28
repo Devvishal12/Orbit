@@ -100,13 +100,6 @@ function Sequence({mars,story}){
 }
 function Source({url}){return <a target="_blank" rel="noreferrer" href={url}>NASA reference ↗</a>}
 const stories=[
- {name:'Voyager 2',color:'#317aba',url:'https://science.nasa.gov/mission/voyager/voyager-2/',steps:[
- ['20 Aug 1977','Departure','Voyager 2 left Cape Canaveral before Voyager 1. A rare alignment enabled a tour of four giant planets.'],
- ['09 Jul 1979','Jupiter','Images revealed long cracks across Europa. Jupiter’s gravity redirected the spacecraft toward Saturn.'],
- ['25 Aug 1981','Saturn','A close pass probed the atmosphere with radio waves and set up the next gravity assist.'],
- ['24 Jan 1986','Uranus','Voyager found a strongly tilted magnetic field and photographed the enormous cliffs of Miranda.'],
- ['25 Aug 1989','Neptune','The final planetary encounter revealed a dark storm and active plumes on Triton.'],
- ['05 Nov 2018','Interstellar space','Measurements showed the solar wind giving way to interstellar plasma beyond the heliopause.']]},
  {name:'Cassini–Huygens',color:'#c28f4c',url:'https://science.nasa.gov/mission/cassini/',steps:[
  ['15 Oct 1997','Launch','Cassini carried ESA’s Huygens probe. Two Venus passes, Earth and Jupiter supplied gravity assists.'],
  ['01 Jul 2004','Saturn orbit','A long braking burn captured Cassini into orbit after it passed through a gap in the rings.'],
@@ -124,7 +117,7 @@ const stories=[
 ];
 function Stories({fly}){
  const [id,set]=useState(0);
- return <><div className="mdrow wide"><button onClick={()=>fly(6)} style={{width:"100%",textAlign:"left",padding:"18px",background:"linear-gradient(95deg,#071324 35%,transparent),url(./assets/enceladus.webp) right center / 200px auto no-repeat #040912"}}><small style={{color:"#a0d8ff"}}>CINEMATIC STORY　/　CASSINI</small><br/><strong style={{fontSize:24}}>Discovery at Enceladus ↗</strong><br/>Beneath the ice · 7 chapters</button><strong>3D flybys</strong>{['Voyager 1','Voyager 2','New Horizons','Parker Solar Probe','Cassini','Juno'].map((n,i)=><button key={n} onClick={()=>fly(i)}>▶ {n}</button>)}</div><div className="mdrow wide">{stories.map((s,i)=><button key={s.name} aria-pressed={id===i} onClick={()=>set(i)}>{s.name}</button>)}</div><Sequence key={id} story={stories[id]}/></>
+ return <><div className="mdrow wide"><button onClick={()=>fly(6)} style={{width:"100%",textAlign:"left",padding:"18px",background:"linear-gradient(95deg,#071324 35%,transparent),url(./assets/enceladus.webp) right center / 200px auto no-repeat #040912"}}><small style={{color:"#a0d8ff"}}>CINEMATIC STORY　/　CASSINI</small><br/><strong style={{fontSize:24}}>Discovery at Enceladus ↗</strong><br/>Beneath the ice · 7 chapters</button><strong>3D missions</strong><button onClick={()=>fly(7)}>Voyagers · The Grand Tour</button>{['New Horizons','Parker Solar Probe','Cassini','Juno'].map((n,i)=><button key={n} onClick={()=>fly(i+2)}>▶ {n}</button>)}</div><div className="mdrow wide">{stories.map((s,i)=><button key={s.name} aria-pressed={id===i} onClick={()=>set(i)}>{s.name}</button>)}</div><Sequence key={id} story={stories[id]}/></>
 }
 const instruments=[
  ['High-gain antenna',225,98,'3.7 m dish','A narrow radio beam links Voyager with Earth’s Deep Space Network. Precise pointing keeps the weak downlink aimed at Earth.'],

@@ -877,3 +877,164 @@ body:has(#solar-flight-viewer .fly-hud-root) #orbit-language{background:#111d;co
  #solar-flight-viewer .fly-transport button{padding:3px 5px}
 }
 #solar-flight-viewer .fly-transport button[aria-pressed]{font-size:17px;line-height:1;min-width:31px}
+
+/* Keep the map chrome independent of article themes and the Space Lab. */
+html[data-atlas] body:has(#solar-flight-viewer .fly-hud-root):not(:has(main>section:not(#system):target,main>section:not(#system) :target)) .orbit-bar {
+  background:#05070aeF;color:#dfe5ed;border-bottom:1px solid #ffffff19;
+  font:500 14px DM,"DM Sans",system-ui;padding-inline:clamp(14px,2.25vw,42px)
+}
+html[data-atlas] body:has(.fly-hud-root):not(:has(main>section:not(#system):target,main>section:not(#system) :target)) .orbit-bar :is(.palette,.sections){
+  box-shadow:none!important;border:1px solid #ffffff30!important;border-radius:6px!important;
+  background:#101318!important;color:#e1e8f1!important;font:500 13px DM,system-ui
+}
+html[data-atlas] body:has(.fly-hud-root):not(:has(main>section:not(#system):target,main>section:not(#system) :target)) .orbit-bar .primary a[aria-current]{
+  color:#ffc498;text-decoration:none;position:relative
+}
+html[data-atlas] body:has(.fly-hud-root):not(:has(main>section:not(#system):target,main>section:not(#system) :target)) .orbit-bar .primary a[aria-current]::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:1px;background:currentColor}
+#solar-flight-viewer{
+  --hud-muted:#aab5c3;--hud-surface:rgba(10,13,18,.88);--hud-border:#d0dcf02b;
+  --flight-accent:#ffbc89;--display:Space,"Space Grotesk",system-ui;--body:DM,"DM Sans",system-ui;
+  font:14px/1.45 var(--body);font-variant-numeric:tabular-nums
+}
+#solar-flight-viewer .fly-hud-root :is(.flight-views,.flight-command,.fly-rail,.fly-controls,.fly-time-arc) {
+  border-radius:9px;background:var(--hud-surface);border:1px solid var(--hud-border);
+  color:#edeff5;backdrop-filter:blur(16px);box-shadow:0 6px 24px #0004
+}
+#solar-flight-viewer .fly-hud-root :is(.fly-controls,.flight-views,.flight-command,.fly-rail) :is(button,select){
+  border-radius:5px;background:#ffffff07;border-color:#ffffff24;color:#d1dae6;box-shadow:none;font:500 13px/1.4 var(--body)
+}
+#solar-flight-viewer .fly-hud-root :is(.flight-command,.flight-views,.fly-rail) button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;
+  background:none;border:0;white-space:nowrap
+}
+#solar-flight-viewer .fly-hud-root .flight-command{background:none;box-shadow:none;border:none;backdrop-filter:none;padding:0;gap:7px}
+#solar-flight-viewer .fly-hud-root .flight-command button{
+  background:#0b1017c9;border:1px solid var(--hud-border);padding:8px 12px;min-height:39px;border-radius:7px
+}
+#solar-flight-viewer .flight-command kbd{font:11px monospace;border:1px solid #ffffff3d;border-radius:3px;color:#aab4c1;padding:1px 5px}
+#solar-flight-viewer .flight-command .quick-stories svg{color:var(--flight-accent)}
+#solar-flight-viewer .fly-hud-root .flight-views{background:#080b11aa;padding:3px;gap:2px}
+#solar-flight-viewer .fly-hud-root .flight-views button{padding:5px 14px;color:#aeb8c6}
+#solar-flight-viewer .fly-hud-root .fly-rail{width:44px;padding:4px;gap:1px;scrollbar-width:thin}
+#solar-flight-viewer .fly-hud-root .fly-rail button{width:100%;padding:0;min-height:36px}
+#solar-flight-viewer .fly-hud-root :is(.flight-views,.flight-command,.fly-controls,.fly-rail) button:is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true]){
+  color:var(--flight-accent);border-color:#fcbe8f55;background:#ffc09315
+}
+#solar-flight-viewer .fly-hud-root .flight-views button[aria-pressed=true]{background:#ffffff18;color:#fff}
+#solar-flight-viewer .fly-hud-root .fly-label{font:500 11px/1.25 var(--body);letter-spacing:.035em;background:transparent;border:none;color:#bac5d4;text-shadow:0 0 6px #000,0 1px 2px black}
+#solar-flight-viewer .fly-hud-root .fly-label[data-primary=true]{font:600 12px/1.2 var(--body);letter-spacing:.13em;text-transform:uppercase;color:#f5f7ff}
+#solar-flight-viewer .fly-hud-root[data-physical=false] .fly-label[data-primary=true]::before{display:none}
+#solar-flight-viewer .fly-hud-root .fly-label:is(:hover,[data-selected=true]){color:#ffca99}
+#solar-flight-viewer .fly-spacecraft-labels .fly-label{color:#a7dadd;font-size:11px}
+#solar-flight-viewer .fly-hud-root .fly-time-arc{
+ width:min(610px,calc(100% - 28px));padding:9px 18px 8px;
+ background:linear-gradient(125deg,#10151cd9,#06090dd9);border-color:#ebf3ff30;border-radius:11px
+}
+#solar-flight-viewer .fly-time-arc-info{font-family:var(--body);gap:4px}
+#solar-flight-viewer .fly-time-arc time{font:500 13px/1.35 var(--body);letter-spacing:.05em;color:#e5ebf4}
+#solar-flight-viewer .fly-time-arc .fly-real-rate{color:var(--flight-accent);letter-spacing:.06em;background:transparent;font-size:11px}
+#solar-flight-viewer .fly-time-arc .fly-live{background:transparent;color:#bec8d6}
+#solar-flight-viewer .fly-time-arc .fly-live[aria-pressed=true]{background:#6fdab812;color:#96ecbe;border-radius:4px}
+#solar-flight-viewer .fly-arc-slider{height:23px;background:repeating-linear-gradient(90deg,#ffffff42 0 1px,transparent 1px 2.5%) left center/100% 5px no-repeat}
+#solar-flight-viewer .fly-arc-slider::before{content:"";position:absolute;top:50%;inset-inline:0;height:1px;background:#bac9dd66}
+#solar-flight-viewer .fly-arc-slider svg{display:none}
+#solar-flight-viewer .fly-arc-knob{top:50%;background:var(--flight-accent);box-shadow:0 0 0 4px #ffb17821;border:1px solid #ffdcbe;width:10px;height:10px}
+#solar-flight-viewer .fly-transport button{font:500 12px/1 var(--body);min-height:30px;padding:4px 12px;border-radius:5px;background:none;border:none;color:#cad6e3}
+#solar-flight-viewer .fly-transport button[aria-pressed]{font-size:21px}
+#solar-flight-viewer .fly-transport button.fly-play{color:#16110c;background:#ffc092;min-width:76px;font-weight:700}
+#solar-flight-viewer .fly-transport button:hover{background:#ffffff22;color:#fff}
+#solar-flight-viewer .fly-hud-root .fly-location{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#solar-flight-viewer .fly-location :is(h2,.fly-location-controls){grid-column:1/-1}
+#solar-flight-viewer .fly-hud-root .fly-location>button{margin:0!important;text-align:left;padding:9px 8px;min-height:43px}
+#solar-flight-viewer .fly-location-controls{margin-top:8px}
+#solar-flight-viewer .fly-location-controls select{min-width:0;flex:1}
+#solar-flight-viewer .fly-hud-root .fly-controls :is(h2,h3){font-family:var(--display);letter-spacing:-.02em}
+#solar-flight-viewer .fly-controls .fly-body-heading h3{font-size:24px}
+#solar-flight-viewer .fly-controls a{color:#ffd1af}
+#solar-flight-viewer .fly-controls :is(input,select){color-scheme:dark;accent-color:var(--flight-accent)}
+#solar-flight-viewer .fly-controls select option{background:#10161d;color:#fff}
+#solar-flight-viewer .fly-hud-root .fly-inspector{padding:18px;scrollbar-width:thin}
+#solar-flight-viewer .fly-controls :is(p,dt){line-height:1.55;color:#bdc7d3}
+#solar-flight-viewer .fly-controls .fly-data-note{font-size:12px}
+#solar-flight-viewer .fly-inspector .moon-jumps button{font-size:12px;padding:4px 7px}
+#solar-flight-viewer .fly-object-tabs{margin:14px 0 12px}
+#solar-flight-viewer .fly-inspector-image{border-radius:6px;overflow:hidden}
+#solar-flight-viewer .fly-inspector-image img{object-fit:contain}
+#solar-flight-viewer .fly-telemetry{font-size:12px;overflow-wrap:anywhere;grid-template-columns:1fr minmax(0,1fr)}
+#solar-flight-viewer .fly-hud-root .fly-explore{max-width:940px;margin-inline:auto;z-index:8;padding:20px}
+#solar-flight-viewer .fly-explore .find-line{display:flex;gap:8px;flex-wrap:wrap}
+#solar-flight-viewer .find-line input{background:#10151a;border:1px solid #ffffff30;padding:10px 12px;flex:1;min-width:170px}
+#solar-flight-viewer .fly-explore-grid{grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:20px}
+#solar-flight-viewer .fly-explore-grid section{gap:1px}
+#solar-flight-viewer .fly-explore-grid h3{color:var(--flight-accent);margin-bottom:8px}
+#solar-flight-viewer .fly-hud-root .fly-explore-grid button{width:100%;border:none;background:none;min-height:33px}
+#solar-flight-viewer .fly-explore-grid .fly-result-icon{width:19px;height:19px;background-size:cover;background-position:center}
+@media(min-width:1001px) and (max-width:1220px){#solar-flight-viewer .flight-views{left:auto;right:84px;transform:none}}
+@media(max-width:1000px){
+ #solar-flight-viewer .flight-views{top:calc(var(--hud-gutter) + 50px)}
+ #solar-flight-viewer .fly-hud-root .flight-command{gap:4px}
+ #solar-flight-viewer .fly-hud-root .flight-command button{padding:6px 8px;gap:5px;font-size:12px}
+}
+@media(max-width:700px){
+ #solar-flight-viewer .fly-hud-root .flight-command{max-width:calc(100% - 68px);flex-wrap:wrap}
+ #solar-flight-viewer .flight-command :is(kbd,svg){display:none}
+ #solar-flight-viewer .fly-hud-root .flight-command button{padding:6px;font-size:11px;min-height:34px}
+ #solar-flight-viewer .fly-hud-root .flight-views button{font-size:11px;padding:4px 8px;min-height:30px}
+ #solar-flight-viewer .fly-hud-root .flight-views{top:calc(var(--hud-gutter) + 41px)}
+ #solar-flight-viewer .fly-hud-root .fly-rail{width:38px;padding:2px}
+ #solar-flight-viewer .fly-hud-root .fly-rail button{min-height:33px}
+ #solar-flight-viewer .fly-hud-root .fly-time-arc{width:calc(100% - 20px);padding:7px 9px}
+ #solar-flight-viewer .fly-time-arc time{font-size:10px;letter-spacing:0}
+ #solar-flight-viewer .fly-time-arc-info{gap:0}
+ #solar-flight-viewer .fly-transport button{padding:4px 7px}
+ #solar-flight-viewer .fly-hud-root .fly-inspector{padding:12px}
+ #solar-flight-viewer .fly-hud-root .fly-label[data-primary=true]{font-size:10px;letter-spacing:.06em}
+ #solar-flight-viewer .fly-hud-root .fly-explore{padding:12px}
+ #solar-flight-viewer .fly-hud-root .fly-explore-grid{gap:12px}
+}
+@media(max-width:360px){
+ #solar-flight-viewer .flight-command .scale-mode span{display:none}
+ #solar-flight-viewer .flight-command .scale-mode svg{display:block}
+ #solar-flight-viewer .fly-hud-root .flight-command button{font-size:10px}
+}
+#solar-flight-viewer .fly-hud-root .object-feature{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:11px}
+#solar-flight-viewer .fly-hud-root .object-feature button{display:inline-flex;align-items:center;gap:6px;padding:8px;color:#ffccaa;background:#f4b18b0d;border-color:#efb38240}
+#solar-flight-viewer .object-feature small{color:#b2becd}
+#solar-flight-viewer .flight-library::backdrop{background:#010305d9;backdrop-filter:blur(6px)}
+#solar-flight-viewer .flight-library{margin:auto;overflow:auto;font:14px var(--body);color-scheme:dark}
+#solar-flight-viewer .flight-library :is(button,input,select){max-width:100%;background:#151b22;border:1px solid #ffffff30;padding:7px 9px;border-radius:5px;font:inherit}
+#solar-flight-viewer .flight-library h2{font:600 23px var(--display)}
+#solar-flight-viewer .flight-library label{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%;min-width:0}
+#solar-flight-viewer .flight-library select{min-width:0;margin:0;flex:1;max-width:100%}
+#solar-flight-viewer .flight-library :is(p,a){color:#bac6d6;margin:12px 0}
+#solar-flight-viewer .flight-library a{color:var(--flight-accent)}
+#solar-flight-viewer .fly-hud-root:has(.fly-explore) :is(.fly-inspector,.fly-breadcrumb){visibility:hidden}
+#solar-flight-viewer .fly-hud-root .fly-explore-grid section{min-width:0}
+#solar-flight-viewer .fly-explore-grid h3 span{font:11px monospace;color:var(--hud-muted);margin-left:4px}
+#solar-flight-viewer .fly-explore-grid section[data-group=Stories]{order:1}
+#solar-flight-viewer .fly-explore-grid section[data-group=Constellations]{order:2}
+#solar-flight-viewer .fly-explore-grid .fly-result-icon{background-color:var(--body-color);box-shadow:inset -5px -4px 6px #0007;flex-shrink:0}
+#solar-flight-viewer .fly-hud-root .fly-explore-grid button{display:flex;gap:5px;align-items:center}
+#solar-flight-viewer .fly-explore-grid section:only-child{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr))}
+#solar-flight-viewer .fly-explore-grid section:only-child h3{grid-column:1/-1}
+#solar-flight-viewer .fly-hud-root:has(.fly-explore) .fly-explore{background:#090c11f5}
+#solar-flight-viewer .fly-time-arc .fly-time-arc-info{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1.3fr)}
+#solar-flight-viewer .fly-time-arc .fly-real-rate{padding-inline:5px}
+#solar-flight-viewer .fly-hud-root .flight-command .scale-mode{font-variant-numeric:tabular-nums}
+@media(max-width:740px){
+ body:has(#solar-flight-viewer .fly-hud-root):not(:has(main>section:not(#system):target,main>section:not(#system) :target)) #orbit-language{bottom:121px;right:13px}
+ #solar-flight-viewer .fly-hud-root .fly-inspector{bottom:calc(var(--hud-time-height,105px) + 23px);max-height:31%;width:calc(100% - 72px)}
+ #solar-flight-viewer .fly-hud-root .fly-breadcrumb{overflow:auto;white-space:nowrap}
+ #solar-flight-viewer .fly-hud-root:has(.fly-inspector) .flight-command{top:calc(var(--hud-gutter) + 42px)}
+ #solar-flight-viewer .fly-hud-root .fly-controls .fly-body-heading h3{font-size:18px}
+ #solar-flight-viewer .fly-inspector .fly-object-tabs{margin:8px 0}
+ #solar-flight-viewer .fly-hud-root .fly-controls .fly-object-tabs button{font-size:11px}
+ #solar-flight-viewer .fly-hud-root .fly-library{width:100%}
+ #solar-flight-viewer .fly-hud-root .fly-explore-grid section{max-width:100%}
+ #solar-flight-viewer .fly-hud-root .fly-time-arc .fly-time-arc-info{grid-template-columns:auto 1fr 1fr}
+ #solar-flight-viewer .fly-hud-root .fly-time-arc .fly-real-rate{grid-row:2;position:absolute;bottom:13px;left:8px;font-size:9px;max-width:19%;white-space:normal;line-height:1.1;padding:0;background:none}
+ #solar-flight-viewer .fly-transport{padding:0;gap:1px}
+ #solar-flight-viewer .fly-hud-root .fly-transport button{padding:3px 5px;font-size:11px}
+ #solar-flight-viewer .fly-hud-root .fly-transport .fly-play{min-width:48px}
+ #solar-flight-viewer .fly-hud-root .fly-transport button[aria-pressed]{min-width:23px;font-size:16px}
+}

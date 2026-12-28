@@ -1,3 +1,4 @@
+import { weatherGLSL } from './planet-weather.mjs';
 import { Vector3, Vector4, MathUtils } from 'three';
 
 // Meter the visible solar disc in camera space without reading the framebuffer.
@@ -164,12 +165,13 @@ const eclipseGLSL = /* glsl */ `
 const shadow = /* glsl */ `
   // Approximate radii in km, NASA PDS Ring-Moon Systems Node.
   float bandProfile(float km) {
-    if(km<66900. || km>136775.)return 0.;
-    if(abs(km-133590.)<163. || abs(km-136505.)<21.)return 0.;
-    if(km<74658.)return .055;
-    if(km<92000.)return .29;
-    if(km<117580.)return .94;
-    if(km<122170.)return .085;
+    if(km>=139826. && km<=140612.)return .063;
+    if(km<66900. || km>136770.)return 0.;
+    if(abs(km-133584.)<161. || abs(km-136505.)<21.)return 0.;
+    if(km<74491.)return .055;
+    if(km<91975.)return abs(km-87476.)<133. ? .04 : .29;
+    if(km<117570.)return km<99000. ? .78 : .94;
+    if(km<122050.)return .065;
     return .65;
   }
   // Trace a surface-to-Sun ray through the equatorial ring plane.
@@ -179,7 +181,7 @@ const shadow = /* glsl */ `
     if (abs(elevation) < .0001) return 1.;
     float t = -dot(n,pole)/elevation;
     if (t <= 0. || t > 3.3) return 1.;
-    float km = length(n + t*sun) * 60268.;
+    float km = length(n + t*sun) * 58232.;
     float penumbra = min(1400., 30. * t / abs(elevation));
     float opacity = .50*bandProfile(km) + .25*(bandProfile(km-penumbra)+bandProfile(km+penumbra));
     return .065 + .935*pow(1.-opacity, 1./max(.24,abs(elevation)));
@@ -195,11 +197,12 @@ const shadow = /* glsl */ `
 export const surfaceEffectVertex = /* glsl */ `
   #include <common>
   #include <logdepthbuf_pars_vertex>
-  varying vec3 radial;
+  varying vec3 radial, localPoint;
   varying vec3 center, northPole;
   varying vec2 uvPoint;
   void main() {
     uvPoint = uv;
+    localPoint = position;
     northPole = normalize(modelMatrix[1].xyz);
     radial = mat3(modelMatrix) * position;
     center = modelMatrix[3].xyz;
@@ -218,9 +221,11 @@ export const globeFragment = /* glsl */ `
   uniform sampler2D surfaceMap, heightMap, nightMap, cloudMap, dailyMap;
   uniform float haze, relief, wind, lightMode, flowTime;
   uniform int jets;
-  uniform bool cities, clouds, daily, earth, saturnGlobe, lunar;
+  uniform bool cities, clouds, daily, earth, saturnGlobe, ringShadow, lunar;
   ${eclipseGLSL}
   ${shadow}
+
+  ${weatherGLSL}
 
   // Bounded advection avoids winding the reference photos into streaks.
   // Alternating east/west jets on Jupiter, broad equatorial flow on Saturn;
@@ -281,6 +286,20 @@ export const globeFragment = /* glsl */ `
     }
 
     vec3 ground = jets>0 ? cloudBands(uvPoint) : texture2D(surfaceMap, uvPoint).rgb;
+    #ifdef VENUS
+      // Radar comes from the existing false-colour surface texture + GTDR.
+      // Never show the solid surface through the natural or UV cloud deck.
+      ground=mix(venusCover(normalize(localPoint)),ground,radarMix);
+      normal=normalize(mix(n,normal,radarMix));
+    #endif
+    float dust=0.;
+    #ifdef MARS
+      if(dustMix>0. && detailLevel>0.) {
+        dust=dustColumn(normalize(localPoint))*smoothstep(0.,.19,detailLevel);
+        ground=mix(ground,vec3(.76,.32,.125),dust);
+        normal=normalize(mix(normal,n,dust));
+      }
+    #endif
     if (daily) {
       vec4 pixel = texture2D(dailyMap, uvPoint);
       ground = mix(ground, pixel.rgb, pixel.a);
@@ -298,7 +317,7 @@ export const globeFragment = /* glsl */ `
       color = mix(ground, vec3(.93, .96, 1.), cloud);
     } else {
       float beam = directSun(n);
-      if (saturnGlobe) beam *= ringTransmission(n, normalize(northPole), l);
+      if (saturnGlobe && ringShadow) beam *= ringTransmission(n, normalize(northPole), l);
       float fill = lightMode < -.5 ? 0. : .022;
       float lit = max(0., dot(normal, l)) * smoothstep(-.01, .07, mu);
       float sky = haze * .085 * smoothstep(-.09, .36, mu);
@@ -323,6 +342,15 @@ export const globeFragment = /* glsl */ `
       color = mix(color, vec3(.90,.94,1.) * (fill + beam * (sky + max(mu,0.) * 1.12)), cloud);
       float grazing = (1. - viewCos) * (1. - viewCos);
       color = mix(color, tint * beam * (.16 + .25 * max(mu,0.)), .36 * haze * grazing * smoothstep(-.12,.3,mu));
+      #ifdef MARS
+        // Longer sight lines through airborne dust redden the sunlit limb.
+        float path=1.-viewCos;
+        color=mix(color,vec3(.91,.38,.15)*(.19+.60*max(mu,0.))*beam,
+          dust*(.20+.64*path)*smoothstep(-.13,.32,mu));
+      #endif
+      #ifdef THUNDER
+        color+=lightning(uvPoint,mu,daily ? max(ground.g-ground.r*.65,0.) : cloud,ground);
+      #endif
     }
     gl_FragColor = vec4(color, 1.);
     #include <tonemapping_fragment>
@@ -361,25 +389,84 @@ export const atmosphereFragment = /* glsl */ `
   }
 `;
 
+// NASA PDS Ring-Moon Systems Node tables, distances from planet centre (km).
+// Widths below a pixel are filtered and boosted, not physical optical depths.
+export const ringBoundsKm = {
+  Jupiter:[89000,225000], Saturn:[66500,141500],
+  Uranus:[41300,52200], Neptune:[40500,63700],
+};
+
 export const ringFragment = /* glsl */ `
   #include <logdepthbuf_pars_fragment>
   uniform vec3 sunPosition;
-  uniform float radius;
-  uniform float saturn, flood;
-  varying vec3 radial;
-  varying vec3 center;
+  uniform float radius, planetKm, flood, arcPhase;
+  uniform int systemId;
+  varying vec3 radial, center;
   varying vec2 uvPoint;
   ${shadow}
+
+  float strip(float km,float mid,float halfWidth,float pixel) {
+    float x=abs(km-mid);
+    return 1.-smoothstep(max(0.,halfWidth-.45*pixel),halfWidth+.8*pixel,x);
+  }
+  float arc(float angle,float mid,float width) {
+    return smoothstep(cos(width),cos(.45*width),cos(angle-mid));
+  }
   void main() {
     #include <logdepthbuf_fragment>
-    float r = length(uvPoint - 0.5) * 2.0;
-    float km=length(radial)/radius*60268.;
-    float density=bandProfile(km);
-    float bands=.86+.07*sin(r*148.)+.07*sin(r*231.)+.045*sin(r*700.)/(1.+fwidth(r)*700.);
-    vec3 ice = mix(vec3(0.67, 0.57, 0.47), vec3(0.92, 0.85, 0.73), smoothstep(0.70, 0.81, r));
-    vec3 tint = mix(vec3(0.35, 0.56, 0.60), ice, saturn);
-    float sunlight = mix(ringSunlight(radial, sunPosition - center, radius),1.,flood);
-    gl_FragColor = vec4(tint * sunlight, bands * mix(0.30, density, saturn));
+    vec2 xy=uvPoint-.5;
+    float km=length(radial)/radius*planetKm;
+    float px=max(1.,fwidth(km));
+    vec3 sun=normalize(sunPosition-center);
+    vec3 eye=normalize(cameraPosition-center-radial);
+    vec3 normal=normalize(cross(dFdx(radial),dFdy(radial)));
+    float elevation=abs(dot(normal,eye));
+    float lit=abs(dot(normal,sun));
+    float scatter=pow(max(.001,-dot(eye,sun)),4.);
+    float density;
+    vec3 tint;
+    if (systemId==1) {
+      float halo=smoothstep(89400.,123000.,km)*strip(km,106200.,16800.,px);
+      float mainRing=strip(km,125970.,2970.,px);
+      float amalthea=strip(km,155145.,26205.,px);
+      float thebe=strip(km,175420.,46480.,px);
+      density=(.072*halo+.215*mainRing+.034*amalthea+.024*thebe)*(.82+.40*scatter);
+      tint=vec3(.62,.45,.32);
+    } else if(systemId==2) {
+      float bands=.88+.065*sin(km*.0027)/(1.+px*.001)+.045*sin(km*.0062)/(1.+px*.002)
+        +(.055*sin(km*.028)+.04*sin(km*.077))/(1.+px*.018);
+      // Integrate the narrow gaps over a pixel. A binary step here
+      // produces crawling black dashes in the Encke and Keeler gaps.
+      float c=.29*strip(km,83233.,8742.,px)*(1.-.88*strip(km,87476.,133.,px));
+      float b=mix(.78,.94,smoothstep(98400.,99600.,km))*strip(km,104772.5,12797.5,px);
+      float a=.65*strip(km,129410.,7360.,px)
+        *(1.-.98*strip(km,133584.,161.,px))*(1.-.38*strip(km,136505.,21.,px));
+      float division=.065*strip(km,119810.,2240.,px);
+      density=(a+b+c+division+.055*strip(km,70695.,3795.,px))*bands;
+      density+=.063*strip(km,140219.,393.,px)+.27*strip(km,140219.,55.,px);
+      tint=mix(vec3(.52,.43,.36),vec3(.98,.91,.78),smoothstep(74000.,110000.,km));
+      tint=mix(tint,vec3(.83,.78,.69),smoothstep(117500.,122050.,km));
+    } else if(systemId==3) {
+      float epsilon=51149.*(1.-.00794*normalize(xy).x);
+      float inner=strip(km,41837.,.75,px)+strip(km,42234.,1.,px)+strip(km,42571.,1.,px);
+      float core=strip(km,44718.,4.,px)+strip(km,45661.,4.,px)+strip(km,47176.,.8,px)
+        +strip(km,47627.,1.5,px)+strip(km,48300.,2.5,px);
+      density=.16*inner+.31*core+.17*strip(km,50024.,1.,px)
+        +.72*strip(km,epsilon,29.-19.*normalize(xy).x,px);
+      tint=vec3(.30,.36,.39);
+    } else {
+      // Adams ring clumps. Relative pattern illustrative, not a longitude forecast.
+      float a=atan(xy.y,xy.x)-arcPhase;
+      float clumps=arc(a,0.,.036)+arc(a,.095,.038)+arc(a,.22,.062)+arc(a,.39,.115);
+      density=.105*strip(km,42000.,1000.,px)+.31*strip(km,53200.,45.,px)
+        +.055*strip(km,55200.,2000.,px)+.16*strip(km,57200.,85.,px)
+        +(.36+.61*clumps)*strip(km,62933.,7.5+clumps*30.,px);
+      tint=mix(vec3(.39,.40,.44),vec3(.84,.77,.66),clumps);
+    }
+    float optical=density*mix(1.45,1.,elevation);
+    float alpha=clamp(optical,0.,.98)*(1.-smoothstep(.022,.095,px/planetKm));
+    float light=ringSunlight(radial,sunPosition-center,radius)*(.46+.54*sqrt(lit)+.14*scatter);
+    gl_FragColor=vec4(tint*mix(light,1.,flood),alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

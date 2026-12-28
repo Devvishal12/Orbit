@@ -1,11 +1,12 @@
+import archive from './story-vectors.json';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {useFrame,createPortal} from '@react-three/fiber';
 import * as T from 'three';
 import {CloseupModel,observationPhoto} from './closeup-model.jsx';
 import data from './deep-data.json';
 
-const names=['Voyager 1','Voyager 2','New Horizons'];
-const chapters=[[0,1],[2,3,4,5],[6,7,8]];
+const names=['Voyager 1','Voyager 2','New Horizons','Parker Solar Probe','Cassini','Juno'];
+const chapters=[[0,1],[2,3,4,5],[6,7,8],[9,10,11],[12,13,14,15,16],[17,18,19,20,21]];
 const departure=[
  '5 Sep 1977 · A faster departure let Voyager 1 overtake its twin. Jupiter redirected it toward Saturn, where a close Titan pass sent it above the planetary plane.',
  '20 Aug 1977 · A rare planetary alignment allowed four giant-planet encounters. Each gravitational turn changed the next destination within reach.',
@@ -22,15 +23,47 @@ const stops=[
  ['Pluto',1188.3,'20201','High-resolution Pluto mosaic','The first close reconnaissance of Pluto revealed mountains of water ice and flowing nitrogen ice in Sputnik Planitia. The probe flew past without braking into orbit.'],
  ['Arrokoth',18,null,'Arrokoth · contact binary','Two lobes joined gently in the early Kuiper Belt. This distant flyby sampled a relic of planet formation. The shape here is schematic.']
 ];
+const venus='https://www.nasa.gov/wp-content/uploads/2022/02/';
+const corona='https://assets.science.nasa.gov/dynamicimage/assets/science/hpd/solar-physics/WISPR%20screencap.png?width=600';
+// Targets, mean radii in km, NASA archive images, caption, narrative and chapter label.
+stops.push(
+ ['Venus',6051.8,venus+'wispr_4thflyby_985-1.gif','WISPR · fourth encounter, 2021','On its fourth Venus pass, Parker looked through the night-side clouds. Thermal emission from the hot surface made cooler highlands look dark. This gravity assist reduced the spacecraft’s orbital energy around the Sun.','Venus IV'],
+ ['Venus',6051.8,venus+'compare_wispr_3rdflyby-1.jpg','Earlier WISPR comparison · 2020','The seventh and last Venus assist redirected Parker toward a record solar approach. It skimmed within about 380 km of Venus. The image compares an earlier night-side view with mapped terrain.','Venus VII'],
+ ['Sun',695700,corona,'WISPR · December 2024 corona','On 24 December 2024, Parker passed about 6.2 million km above the visible solar surface. Moving at about 191 km/s, it sampled the solar wind directly while WISPR watched structures streaming through the corona.','Solar record'],
+ ['Jupiter',69911,'04866','Cassini · Jupiter portrait','A broad swing past Jupiter changed Cassini’s speed and direction relative to the Sun. Galileo was already orbiting Jupiter, so the two probes could study the same magnetosphere from different locations.','Jupiter'],
+ ['Saturn',58232,'05983','Saturn · Cassini views','Cassini crossed the ring plane and fired its main engine for about 96 minutes. The braking maneuver on 1 July 2004 made it the first spacecraft to orbit Saturn. The rings here are for orientation only.','Orbit entry'],
+ ['Titan',2574.7,'06227','Titan in three views','During the first targeted Titan flyby, radar pierced the haze to map surface features. In December Cassini released ESA’s Huygens probe, which landed on Titan on 14 January 2005.','Titan'],
+ ['Enceladus',252.1,'06189','Fractured ice · earlier Cassini view','Cassini flew through the south polar plume about 49 km above the local surface. The readout uses the moon’s mean radius, which gives about 45 km here. Its mass spectrometer detected molecular hydrogen, evidence consistent with hot water interacting with rock beneath the ice.','Enceladus'],
+ ['Saturn',58232,'21622','Grand Finale · June 2017 mosaic','On 26 April 2017 Cassini made the first of 22 dives between Saturn and the inner rings. The antenna helped shield it from particles. The mission ended in Saturn’s atmosphere on 15 September 2017.','First dive'],
+ ['Earth',6371,'14447','JunoCam · Earth triptych','After looping beyond Mars, Juno returned to Earth on 9 October 2013. Earth’s gravity added about 3.9 km/s to its Sun-relative speed. The speed here is relative to Earth.','Earth'],
+ ['Jupiter',69911,'21033','JIRAM · southern aurora in infrared','After entering orbit in July 2016, Juno made its first close science pass on 27 August. Instruments measured the magnetic field, auroras and microwave radiation from below Jupiter’s clouds.','Jupiter'],
+ ['Ganymede',2634.1,'24681','JunoCam · Ganymede, June 2021','Juno passed about 1,040 km above the largest moon in the Solar System. Images showed dark terrain and long grooves. The gravity assist shortened Juno’s orbit around Jupiter from about 53 to 43 days.','Ganymede'],
+ ['Europa',1560.8,'25330','JunoCam · Europa, September 2022','Juno skimmed about 350 km above Europa. JunoCam mapped ridges and fractures while the microwave radiometer probed the icy shell. The pass shortened Juno’s orbit to about 38 days.','Europa'],
+ ['Io',1821.6,'25885','JunoCam · earlier view, March 2023','On 30 December 2023 Juno passed about 1,500 km above Io. Scientists compared visible and infrared observations to track changes in volcanic activity. A second close pass followed in February 2024.','Io']
+);
+departure.push(
+ '12 Aug 2018 · A Delta IV Heavy launched Parker. Seven Venus assists progressively reduced its angular momentum around the Sun. This overview follows the mission through the December 2024 record pass.',
+ '15 Oct 1997 · The joint NASA, ESA and ASI mission used Venus twice, Earth and Jupiter to reach Saturn. The Sun-centered track follows the cruise and Saturn years through September 2017.',
+ '5 Aug 2011 · Solar-powered Juno left Earth on an Atlas V and returned for a gravity assist. This overview follows its journey to Jupiter and polar orbit through December 2023.'
+);
+const launches=['NHQ201808120017','00747'];
+const missionPages=['parker-solar-probe','cassini','juno'];
+function gallery(code){
+ const id=code.startsWith('NHQ')?'':'PIA';
+ return 'https://images-assets.nasa.gov/image/'+id+code+'/'+id+code+'~small.jpg';
+}
+
 const V=T.Vector3,AU=149597870.7;
 export function startStory(m=0,i=chapters[m][0],cam='Cinematic'){
- const name=names[m],cruise=i===-1,rows=cruise?(data.routes[name]||outbound):null;
- const [epoch,list]=cruise?[rows[0][0],rows.map(row=>row.slice(1))]:encounters[i];
- const points=list.map(([x,y,z])=>new V(x,z,-y));
- const step=cruise?20:1/288;
+ const name=names[m],cruise=i===-1,rows=cruise&&m<3?(data.routes[name]||outbound):null;
+ const record=cruise?archive.journeys[m-3]:archive.passes[i-9];
+ const [epoch,list]=record?[record.epoch,record.vectors]:cruise?[rows[0][0],rows.map(row=>row.slice(1))]:encounters[i];
+ const points=list.map(([x,y,z])=>new V(x,z,-y).multiplyScalar(record&&cruise?1/AU:1));
+ const step=record?record.seconds/86400:cruise?20:1/288;
  const path=new T.CatmullRomCurve3(points,false,'catmullrom',.5);
  const end=points.length-1;
- let low=.49,high=.51;
+ const k=points.reduce((best,v,j)=>v.lengthSq()<points[best].lengthSq()?j:best,0);
+ let low=Math.max(0,(k-1)/end),high=Math.min(1,(k+1)/end);
  for(let k=0;k<24;k++){
   const a=(2*low+high)/3,b=(low+2*high)/3;
   if(path.getPoint(a).lengthSq()<path.getPoint(b).lengthSq())high=b;else low=a;
@@ -38,16 +71,16 @@ export function startStory(m=0,i=chapters[m][0],cam='Cinematic'){
  const near=(low+high)/2;
  const axis=cruise?new V(0,1,.45).normalize():path.getTangent(near).cross(path.getPoint(near)).normalize();
  const focus=cruise?'Sun':stops[i][0];
- const unit=cruise?points.at(-1).length():path.getPoint(near).length();
+ const unit=cruise?points.reduce((r,v)=>Math.max(r,v.length()),0):path.getPoint(near).length();
  const curve=path.getPoints(end*2).map(p=>p.divideScalar(unit));
  const rig={t:cruise?0:.33,play:true,speed:1,cam};
- return {story:true,mode:6,a:'Earth',m,i,name,focus,rig,axis,unit,curve,path,near,epoch,end,step,cruise};
+ return {record,story:true,mode:6,a:'Earth',m,i,name,focus,rig,axis,unit,curve,path,near,epoch,end,step,cruise};
 }
 function World({s}){
  const [map,set]=useState(null);
  useEffect(()=>{
   if(s.i===8)return;
-  const file=s.focus==='Pluto'?'pluto':'planet-textures/'+s.focus.toLowerCase();
+  const file=['Pluto','Io','Europa','Ganymede','Titan','Enceladus'].includes(s.focus)?s.focus.toLowerCase():'planet-textures/'+s.focus.toLowerCase();
   let alive=true;
   const tex=new T.TextureLoader().load('./assets/'+file+'.webp',v=>{v.colorSpace=T.SRGBColorSpace;if(alive)set(v)});
   return ()=>{alive=false;tex.dispose()};
@@ -66,27 +99,27 @@ function Flight({s,camera}){
    r.t=Math.min(1,r.t+Math.min(dt,.15)*r.speed/(cruise?40:31));
    if(r.t===1)r.play=false;
   }
-  const p=path.getPoint(r.t).divideScalar(unit),span=Math.max(p.length(),cruise?.14:1);
+  const p=path.getPoint(r.t).divideScalar(unit),span=Math.max(p.length(),cruise?(s.m===3?1:.14):1);
   const center=p.clone().multiplyScalar(r.cam==='Planet'?0:r.cam==='Follow'?.63:.5);
   const dir=axis.clone();
   if(r.cam==='Cinematic')dir.applyAxisAngle(p.clone().normalize(),.42*Math.sin(r.t*5));
   if(r.cam==='Follow')dir.addScaledVector(p.clone().normalize(),.54).normalize();
   const mobile=w<700, panel=Math.min(326,w*.34);
-  const dist=span*(r.cam==='Planet'?4.2:r.cam==='Follow'?2.85:2.65)/Math.min(1,(mobile?w:w-panel)/h);
+  const dist=span*(s.focus==='Saturn'&&!cruise?1.55:1)* (r.cam==='Planet'?4.2:r.cam==='Follow'?2.85:2.65)/Math.min(1,(mobile?w:w-panel)/h);
   camera.setViewOffset(w,h,mobile?0:-panel/2,mobile?h*.156:h*.054,w,h);
   camera.position.copy(center).addScaledVector(dir,dist);
   camera.up.copy(cruise?new V(0,0,-1):path.getTangent(s.near));
   camera.lookAt(center);
   ship.current.position.copy(p);
-  ship.current.scale.setScalar(camera.position.distanceTo(p)*(r.cam==='Follow'?.112:.052));
-  world.current.scale.setScalar(Math.max(cruise?0:stops[s.i][1]/unit,span*(cruise?.045:.20)));
+  ship.current.scale.setScalar(camera.position.distanceTo(p)*(r.cam==='Follow'?(s.record&&!cruise?.075:.112):.052));
+  world.current.scale.setScalar(Math.min(span*(s.focus==='Saturn'?.56:.64),Math.max(cruise?0:stops[s.i][1]/unit,span*(cruise?.045:.20))));
   trail.current.setDrawRange(0,Math.floor(r.t*(s.curve.length-1))+1);
  },-1);
  return <>
  <points><bufferGeometry><bufferAttribute attach="attributes-position" args={[sky,3]}/></bufferGeometry><pointsMaterial size={1} sizeAttenuation={false} color="#a8bcd5"/></points>
  <ambientLight intensity={1.15}/><directionalLight position={s.axis.clone().multiplyScalar(5).add(new V(5,4,2))} intensity={3}/>
  <group ref={world}><World s={s}/></group>
- <group ref={ship} rotation={[.2,-.6,.15]}><CloseupModel id={s.name} type="spacecraft"/></group>
+ <group ref={ship} rotation={[.2,-.6,.15]}><CloseupModel id={s.name==='Cassini'?'Cassini–Huygens':s.name} type="spacecraft"/></group>
  {[false,true].map(active=><line key={String(active)}><bufferGeometry ref={active?trail:null}><bufferAttribute attach="attributes-position" args={[coords,3]}/></bufferGeometry><lineBasicMaterial transparent opacity={active?1:.38} color={active?'#ffc47a':'#94d5ff'}/></line>)}
  </>;
 }
@@ -104,11 +137,16 @@ export function StoryPanel({s,change,close}){
  },[s]);
  const {m,i,rig:r,name,focus,cruise,epoch,path,end,step}=s;
  const [, ,code,caption,story]=stops[i]||[];
- const photo=observationPhoto(name);
- const url=cruise?photo.url:code?'https://images-assets.nasa.gov/image/PIA'+code+'/PIA'+code+'~small.jpg':'https://science.nasa.gov/wp-content/uploads/2018/11/arrokoth-1920x640-1.jpg';
+ const launch=launches[m-3];
+ const photo=launch?{url:gallery(launch),credit:name+' launch · NASA'}:observationPhoto(name);
+ const direct=code?.startsWith('https:');
+ const source=direct?(i===11?'https://science.nasa.gov/science-research/heliophysics/nasas-parker-solar-probe-snaps-closest-ever-images-to-sun/':'https://www.nasa.gov/general/parker-solar-probe-captures-its-first-images-of-venus-surface-in-visible-light-confirmed/'):code?'https://images.nasa.gov/details/PIA'+code:photo?.url;
+ const url=cruise?photo.url:direct?code:code?gallery(code):'https://science.nasa.gov/wp-content/uploads/2018/11/arrokoth-1920x640-1.jpg';
  const a=Math.max(0,r.t-.0001),b=Math.min(1,r.t+.0001);
- const speed=path.getPoint(a).distanceTo(path.getPoint(b))*(cruise?AU:1)/((b-a)*step*end*86400);
- const date=new Date(Math.round((epoch+r.t*end*step)*1440)*60000).toISOString().slice(0,cruise?10:16).replace('T',' ');
+ const j=Math.min(end-1,Math.floor(r.t*end));
+ const vectors=s.record?.vectors;
+ const speed=vectors?Math.hypot(...[3,4,5].map(k=>T.MathUtils.lerp(vectors[j][k],vectors[j+1][k],r.t*end-j))):path.getPoint(a).distanceTo(path.getPoint(b))*(cruise?AU:1)/((b-a)*step*end*86400);
+ const date=new Date(Math.round((epoch+r.t*end*step)*86400)*1000).toISOString().slice(0,cruise?10:s.record?19:16).replace('T',' ');
  const seek=t=>{r.play=false;r.t=t;refresh()};
  const pick=k=>change(startStory(m,k,r.cam));
  return <div className="flight-story">
@@ -118,17 +156,19 @@ export function StoryPanel({s,change,close}){
  <button onClick={close}>Exit ×</button></div>
  <aside>
  <small>{date} TDB</small>
- <h2>{cruise?'Outbound journey':focus+' flyby'}</h2>
+ <h2>{cruise?(s.record?'Mission overview':'Outbound journey'):(i===11?'Solar perihelion':i===13?'Saturn capture':i===16?'Saturn ring dive':focus+' flyby')}</h2>
  <b>{cruise?path.getPoint(r.t).length().toFixed(3)+' AU':Math.round(path.getPoint(r.t).length()).toLocaleString('en-US')+' km'} · {speed.toFixed(2)} km/s</b>
  <small>{i===8?'Model estimate · ':''}Relative to {focus}’s center</small>
+ {s.record&&!cruise&&<small>{Math.round(path.getPoint(r.t).length()-stops[i][1]).toLocaleString('en-US')} km above mean radius · {r.t<s.near-.0001?'Approach':r.t>s.near+.0001?'Departure':'Closest pass'}</small>}
  {i===8&&<a href="https://science.nasa.gov/mission/new-horizons/" target="_blank" rel="noreferrer">NASA reports a closest pass of ~3,500 km. Separately fitted Horizons tracks give ~5,473 km here. ↗</a>}
- <a href={code?'https://images.nasa.gov/details/PIA'+code:url} target="_blank" rel="noreferrer"><img key={url} alt={caption||photo.credit} src={url} onError={e=>{e.target.hidden=true}}/>
+ <a href={source} target="_blank" rel="noreferrer"><img key={url} alt={caption||photo.credit} src={url} onError={e=>{e.target.hidden=true}}/>
  {cruise?photo.credit:caption+' · NASA ↗'}</a>
  <p>{cruise?departure[m]:story}</p>
- <small><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ↗</a> · {cruise?'20-day samples from day two':'5-minute samples · 24 h window'} · interpolated. Sizes enlarged and orientation illustrative.</small>
+ {s.record&&<a href={'https://science.nasa.gov/mission/'+missionPages[m-3]+'/'} target="_blank" rel="noreferrer">NASA mission overview ↗</a>}
+ <small><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ↗</a> · {s.record?(cruise?step+'-day overview · approximate between samples':s.record.seconds+' s samples · '+(s.record.seconds>=60?Math.round(step*end*240)/10+' h':Math.round(step*end*1440)+' min')+' window'):cruise?'20-day samples from day two':'5-minute samples · 24 h window'} · interpolated. Sizes enlarged and orientation illustrative.</small>
  </aside>
  <section>
- <div>{[-1,...chapters[m]].map(k=><button key={k} aria-pressed={i===k} onClick={()=>pick(k)}>{k===-1?'Journey':stops[k][0]}</button>)}</div>
+ <div>{[-1,...chapters[m]].map(k=><button key={k} aria-pressed={i===k} onClick={()=>pick(k)}>{k===-1?'Journey':(stops[k][5]||stops[k][0])}</button>)}</div>
  <input aria-label="Flight timeline" type="range" min="0" max="1" step=".00001" value={r.t} onChange={e=>seek(+e.target.value)}/>
  <div><button onClick={()=>{if(r.t===1)r.t=0;r.play=!r.play;refresh()}}>{r.play?'Pause':'Play'}</button>
  <button onClick={()=>{r.t=0;r.play=true;refresh()}}>Replay</button>
@@ -146,16 +186,16 @@ const styles=`
 .flight-story a{font-size:12px;color:#92d9ff}
 .flight-story img{width:100%;height:clamp(88px,23vh,220px);object-fit:contain;background:black;border-radius:9px;margin:12px 0 4px}
 .flight-story section,.flight-story .fs-top{right:12px;max-width:calc(66% - 34px);padding:7px}
-.flight-story section{bottom:12px;width:600px}
+.flight-story section{bottom:12px;width:640px}
 .flight-story .fs-top{top:12px}
 .flight-story :is(section div,.fs-top){display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
 .flight-story :is(select,button){border-radius:10px;border:1px solid #ffffff32;color:white;background:#101e30;padding:7px;font:13px system-ui;cursor:pointer}
 .flight-story :is(button:hover,[aria-pressed=true]){background:#b2e6ff;color:#07111d}
 .flight-story input{width:100%;accent-color:#ffca83;margin:8px 0}
 @media(max-width:699px){.flight-story :is(section,aside,.fs-top){max-width:none;left:6px;right:6px;width:auto}
-.flight-story aside{top:auto;bottom:145px;max-height:24%;padding:9px}
+.flight-story aside{top:auto;bottom:150px;max-height:24%;padding:9px}
 .flight-story img{float:left;width:28%;height:84px;margin:3px 9px 3px 0}
-.flight-story section{bottom:4px;max-height:137px;overflow:auto}
+.flight-story section{bottom:4px;max-height:142px;overflow:auto}
 .flight-story :is(button,select){font-size:11px;padding:5px}
 .flight-story aside h2{font-size:17px;margin:3px 0}
 .flight-story p{margin:3px 0;font-size:12px}}

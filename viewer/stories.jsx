@@ -258,7 +258,7 @@ function VoyagerNarrative({tour, shot, refresh}) {
    <button key={name} aria-current={index===chapter?'step':undefined} title={name} onClick={()=>navigate(index)}>{index+1}</button>)}</nav>
   <article key={title}><small>{chapter===1?'1978 · Outer Solar System':date}</small><h2>{title}</h2><p>{copy}</p>
   {photo&&<a href={'https://photojournal.jpl.nasa.gov/catalog/PIA'+photo} target="_blank" rel="noreferrer">
-   <img src={gallery(photo)} alt={title+' · NASA/JPL archive'} onError={e=>{e.currentTarget.hidden=true}}/>NASA/JPL image ↗</a>}
+   <img src={photo==='00454'?'https://photojournal.jpl.nasa.gov/jpeg/PIA00454.jpg':gallery(photo)} alt={title+' · NASA/JPL archive'} onError={e=>{e.currentTarget.hidden=true}}/>NASA/JPL image ↗</a>}
   {chapter===7&&<p><a href="https://science.nasa.gov/mission/voyager/" target="_blank" rel="noreferrer">Current mission updates · NASA ↗</a></p>}
   {chapter<voyagerChapters.length-1&&<p><button onClick={()=>navigate(chapter+1)}>Next chapter ↓</button></p>}
   </article>

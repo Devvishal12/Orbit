@@ -1,3 +1,4 @@
+import {MouseCamera,steer} from './story-camera.jsx';
 import {bodies,heliocentricPosition,orbitSamples} from './ephemeris.mjs';
 import newHorizons from './new-horizons-vectors.json';
 import {startVoyagers,VoyagersView,VoyagersPanel} from './voyagers.jsx';
@@ -70,7 +71,7 @@ export function startStory(m=7){
  const cruise=buildShot(m,-1), shots=chapters[m].map(i=>buildShot(m,i));
  const legs=[], listeners=new Set();
  let duration=0, elapsed=0, current;
- const rig={play:true,speed:1,cam:'Cinematic',single:false};
+ const rig={intro:m===3,play:m!==3,speed:1,cam:'Cinematic',single:false};
  function add(shot,lo,hi,seconds,next){
   const leg={...shot,rig,lo,hi,seconds,next,index:legs.length,start:duration};
   duration+=seconds;
@@ -177,21 +178,23 @@ function framing(s){
  const near=s.cruise?0:T.MathUtils.smootherstep(u<s.near?u/s.near:(1-u)/(1-s.near),0,1);
  return {wide,near};
 }
+const innerPlanets=bodies.filter(body=>['Mercury','Venus','Earth','Mars'].includes(body.id));
 const horizonsPlanets=bodies.filter(body=>['Jupiter','Saturn','Uranus','Neptune','Pluto'].includes(body.id));
 function HorizonsCruiseOrbits({s}){
  const markers=useRef([]);
- const guides=useMemo(()=>horizonsPlanets.map(body=>
+ const planets=s.m===3?innerPlanets:horizonsPlanets;
+ const guides=useMemo(()=>planets.map(body=>
   orbitSamples(body,new Date(s.epoch*86400000)).map(([x,y,z])=>new V(x,z,-y).divideScalar(s.unit))
  ),[s.epoch,s.unit]);
  useFrame(()=>{
   if(s.rig.active!==s.index)return;
   const date=s.epoch+s.rig.t*s.end*s.step+2440587.5;
-  horizonsPlanets.forEach((body,index)=>{
+  planets.forEach((body,index)=>{
    const [x,y,z]=heliocentricPosition(body,date);
    markers.current[index].position.set(x,z,-y).divideScalar(s.unit);
   });
  },-1);
- return <>{horizonsPlanets.map((body,i)=><group key={body.id}>
+ return <>{planets.map((body,i)=><group key={body.id}>
   <lineLoop><bufferGeometry onUpdate={geometry=>geometry.setFromPoints(guides[i])}/><lineBasicMaterial color={body.color} transparent opacity={.26}/></lineLoop>
   <mesh ref={node=>{markers.current[i]=node}}><sphereGeometry args={[.009,12,8]}/><meshBasicMaterial color={body.color}/></mesh>
  </group>)}</>;
@@ -222,6 +225,7 @@ function Flight({s,camera}){
   const dist=zoom*span*(s.focus==='Saturn'&&!cruise?1.55:1)* (r.cam==='Planet'?4.2:r.cam==='Follow'?2.85:2.65)/Math.min(1,(mobile?w:w-panel)/h);
   camera.setViewOffset(w,h,mobile?0:-panel/2,mobile?h*.156:h*.054,w,h);
   camera.position.set(0,0,1);
+  camera.quaternion.identity();
   // Transform the orbit and body together. The camera moves toward the
   // spacecraft as the outgoing frame recedes; both frames meet at center.
   const group=frame.current;
@@ -233,8 +237,16 @@ function Flight({s,camera}){
   const size=r.cam==='Follow'?.088:.046;
   ship.current.scale.setScalar((1-ship.current.position.z)*size*(1+.26*near));
   ship.current.rotation.y=-.6+.38*near;
+  if(s.m===3&&s.i===11){
+   ship.current.scale.multiplyScalar(1+1.35*near);
+   ship.current.rotation.z=.38*near;
+  }else ship.current.rotation.z=.15;
   const radius=cruise?.045*span:Math.min(span*(s.focus==='Saturn'?.56:.64),Math.max(stops[s.i][1]/unit,span*.20));
   world.current.scale.setScalar(radius);
+  if(s.m===3){
+   if(cruise)ship.current.scale.multiplyScalar(.42);
+   steer(r,camera,new V(),[ship.current],dt);
+  }
   // Fade out the long trajectory before its coordinate basis changes.
   group.visible=wide>.00001;
   track.current.material.opacity=wide*.38;
@@ -247,7 +259,7 @@ function Flight({s,camera}){
 
  <group ref={ship} rotation={[.2,-.6,.15]}><CloseupModel id={s.name==='Cassini'?'Cassini–Huygens':s.name} type="spacecraft"/></group>
  <group ref={frame}>
- {s.m===2&&s.cruise&&<HorizonsCruiseOrbits s={s}/>}
+ {(s.m===2||s.m===3)&&s.cruise&&<HorizonsCruiseOrbits s={s}/>}
  <group ref={world}><World key={s.focus} s={s}/></group>
  {[false,true].map(active=><line ref={active?flown:track} key={s.index+String(active)}><bufferGeometry ref={active?trail:null}><bufferAttribute attach="attributes-position" args={[coords,3]}/></bufferGeometry><lineBasicMaterial transparent opacity={active?1:.38} color={active?'#ffc47a':'#94d5ff'}/></line>)}
  </group>
@@ -290,8 +302,9 @@ function JourneyPanel({s:tour,change,close}){
  const next=s.next;
  const label=k=>stops[k][5]||stops[k][0];
  const phase=cruise?(next?'Next · '+label(next.i):'After '+label(chapters[m].at(-1))):'Encounter '+(chapters[m].indexOf(i)+1)+' / '+chapters[m].length;
- return <div className={'flight-story'+(m===2?' horizons-film':'')}>
- <style>{styles+(m===2?horizonsStyles:'')}</style>
+ return <div className={'flight-story'+(m===2||m===3?' horizons-film':'')}>
+ <style>{styles+(m===2||m===3?horizonsStyles:'')}</style>
+ {m===3&&(r.intro?<button className="parker-start" onClick={()=>{r.intro=false;r.play=true;refresh()}} onWheel={()=>{r.intro=false;r.play=true;refresh()}}>Parker Solar Probe<br/><small>Closest approach to the Sun</small><em>Scroll or tap to begin ↓</em></button>:<MouseCamera state={r} names={['Parker']}/>)}
  <div className="fs-top"><select aria-label="Mission story" value={m} onChange={e=>change(startStory(+e.target.value))}>{missionStoryEntries.map(({id,label})=><option key={id} value={id}>{label}</option>)}</select>
  <select aria-label="Story camera" value={r.cam} onChange={e=>{r.cam=e.target.value;refresh()}}>{['Cinematic','Follow','Planet'].map(v=><option key={v}>{v}</option>)}</select>
  <button onClick={close}>Exit ×</button></div>
@@ -311,7 +324,7 @@ function JourneyPanel({s:tour,change,close}){
  {s.record&&m!==2&&<a href={'https://science.nasa.gov/mission/'+missionPages[m-3]+'/'} target="_blank" rel="noreferrer">NASA mission overview ↗</a>}
  <small><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ↗</a> · {s.record?(cruise?step+'-day overview · approximate between samples':s.record.seconds+' s samples · '+(s.record.seconds>=60?Math.round(step*end*240)/10+' h':Math.round(step*end*1440)+' min')+' window'):cruise?'20-day samples from day two':'5-minute samples · 24 h window'} · interpolated. Sizes enlarged and orientation illustrative.</small>
  </aside>
- {m===2&&<time className="horizons-date">{date} TDB</time>}
+ {(m===2||m===3)&&<time className="horizons-date">{date} TDB</time>}
  <section>
  <div>{[-1,...chapters[m]].map(k=><button key={k} aria-pressed={i===k} onClick={()=>pick(k)}>{k===-1?'Journey':(stops[k][5]||stops[k][0])}</button>)}</div>
  <div className="fs-track">
@@ -325,6 +338,11 @@ function JourneyPanel({s:tour,change,close}){
  </section></div>;
 }
 const horizonsStyles=`
+#solar-flight-viewer .parker-start{position:absolute;inset:0;width:100%;height:100%;background:#030509!important;color:white!important;z-index:5;font:300 clamp(25px,4vw,68px) system-ui;border:0}
+.parker-start em{position:absolute;bottom:7%;left:0;right:0;font:14px system-ui}
+.horizons-film:has(.parker-start) .fs-top{z-index:6}
+.horizons-film:has(.parker-start) .fs-top select{display:none}
+
 body:has(.horizons-film){overflow:hidden}
 body:has(.horizons-film) .orbit-bar{display:none!important}
 #solar-flight-viewer:has(.horizons-film){position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:none!important;z-index:2147483600!important;background:#030509}
@@ -509,7 +527,10 @@ function IceWorld({s,camera}){
   move('sy',surface?.49-along*.32:i===7?.51+along*.38:.5);
   const ship=craft.current;
   place(ship,a.sx,a.sy,a.ship*a.zoom,1.2);
-  if(s.tag)s.tag.style.transform='translate('+Math.round(w*(small?.5+(a.sx-.62)*1.25:a.sx)+7)+'px,'+Math.round(h*(small?.31+(a.sy-.5)*.55:a.sy)-6)+'px)';
+  camera.position.set(0,0,0);camera.quaternion.identity();
+  steer(s,camera,new V(0,0,ship.visible?-1.2:-16),[ship],dt);
+  if(s.tag){const projected=ship.position.clone().project(camera);s.tag.style.transform=`translate(${(1+projected.x)*w/2+7}px,${(1-projected.y)*h/2-6}px)`}
+
   ship.rotation.set(-.9+.17*Math.cos(t*.41),.26+2.65*ramp(t,4,17),-.46+t*.06,'YXZ');
   sky.current.rotation.y=s.clock*.002;
   const shader=plume.current.material.uniforms;
@@ -559,7 +580,7 @@ function IcePanel({s,change,close}){
   const timer=setInterval(()=>{const stamp=s.index*30+s.time;if(previous!==stamp){previous=stamp;update()}},160);
   let last=-1000,amount=0;
   function wheel(e){
-   if(e.ctrlKey)return;
+   if(e.ctrlKey||s.index>0&&!e.target.closest('article'))return;
    const article=e.target.closest('article');
    if(article&&article.scrollHeight>article.clientHeight&&
      (e.deltaY>0?article.scrollTop+article.clientHeight<article.scrollHeight-2:article.scrollTop>1))return;
@@ -583,7 +604,7 @@ function IcePanel({s,change,close}){
  return <div ref={root} tabIndex={-1} className="flight-story ice-film"
  onTouchStart={e=>touch.current=e.target.closest('article,button,a')?null:e.touches[0].clientY}
  onTouchEnd={e=>{if(touch.current===null)return;const dy=touch.current-e.changedTouches[0].clientY;if(Math.abs(dy)>48)go(i+Math.sign(dy));touch.current=null}}>
- <style>{styles+iceStyles}</style>
+ <style>{styles+iceStyles}</style>{i>0&&<MouseCamera state={s} names={['Cassini']}/>}
  {i===1&&<svg className="ice-map" style={{"--filmZoom":s.zoom}} viewBox="0 0 1000 510" aria-label="Illustrative outer solar system">
  <g transform="translate(617 255)">{[['JUPITER',66,.38,'#ce7959'],['SATURN',125,2.6,'#edbf79'],['URANUS',255,4.82,'#56baba'],['NEPTUNE',422,5.05,'#7599e8']].map(([name,r,angle,color])=><g key={name}>
  <ellipse rx={r} ry={r*.44} stroke={color} strokeOpacity=".65" fill="none"/>
@@ -592,7 +613,7 @@ function IcePanel({s,change,close}){
  {[2,4,6,7].includes(i)&&<svg className="ice-arcs" viewBox="0 0 1000 510" preserveAspectRatio="none">
  <g transform={i===2?'translate(620 260) rotate(-16)':i===7?'translate(353 210) rotate(73)':'translate(620 260) rotate(23)'}>
  {['#5dadcb','#7f95ff','#dfa665'].map((c,j)=><path key={c} d={`M-920 ${j*34} Q0 -42 900 ${j*40}`} stroke={c} fill="none" opacity=".55"/>)}</g></svg>}
- {i===7&&<span ref={node=>s.tag=node} style={{position:"absolute",top:0,left:0,font:"11px Arial",color:"#ccc",pointerEvents:"none"}}>· Cassini</span>}
+ {i===7&&!s.manualCamera?.track&&<span ref={node=>s.tag=node} style={{position:"absolute",top:0,left:0,font:"11px Arial",color:"#ccc",pointerEvents:"none"}}>· Cassini</span>}
  <div className="ice-top"><span style={{visibility:i?"visible":"hidden",padding:"7px"}}>ORBIT　/　Cassini　›　{iceChapters[0][1]}</span><button onClick={close}>Close　×</button></div>
  {!i?<button className="ice-intro" onClick={()=>go(1)}>{title}<span>Scroll to continue<br/>⌄</span></button>:<>
  <article key={i} aria-live="polite">

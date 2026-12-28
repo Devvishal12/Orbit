@@ -1,3 +1,4 @@
+import {MouseCamera,steer} from './story-camera.jsx';
 import React, {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal,useFrame} from '@react-three/fiber';
 import * as T from 'three';
@@ -65,7 +66,7 @@ function GrandTour({state,camera}){
   worlds.forEach((body,index)=>{
    const [x,y,z]=heliocentricPosition(body,jd);
    markers.current[index].position.set(x,z,-y);
-   mark(index,body.id);
+
   });
   routes.forEach((rows,index)=>{
    const offset=(epoch-rows[0][0])/20;
@@ -74,8 +75,11 @@ function GrandTour({state,camera}){
    const point=markers.current[worlds.length+index];
    point.position.copy(paths[index][low]).lerp(paths[index][Math.min(low+1,rows.length-1)],sample-low);
    trails.current[index].geometry.setDrawRange(0,offset<0?0:low+1);
-   mark(worlds.length+index,ships[index],offset>=0);
+   point.visible=offset>=0;
   });
+  steer(state,camera,target,markers.current.slice(worlds.length),dt);
+  worlds.forEach((body,index)=>mark(index,body.id));
+  ships.forEach((name,index)=>mark(worlds.length+index,name,epoch>=routes[index][0][0]));
  },-1);
  return <>
   <points><bufferGeometry><bufferAttribute attach="attributes-position" args={[stars,3]}/></bufferGeometry><pointsMaterial size={1.2} sizeAttenuation={false} color="#697384"/></points>
@@ -118,7 +122,7 @@ export function VoyagersPanel({s,close}){
  const epoch=dateAt(s);
  const event=events.findLast(event=>event.epoch<=epoch)||events[0];
  return <div className="flight-story grand-tour" ref={root}>
-  <style>{css}</style>
+  <style>{css}</style>{!opening&&<MouseCamera state={s} names={ships}/>}
   {!opening&&[...worlds.map(body=>body.id),...ships].map(name=><span key={name} className="grand-label" ref={node=>{if(node)s.labels.set(name,node);else s.labels.delete(name)}}>{name}</span>)}
   <header><span>{opening?'':'ORBIT / Voyagers'}</span><button onClick={close}>Close ×</button></header>
   {opening?<button className="grand-intro" onClick={begin}><span>Voyagers</span><small>The Grand Tour · 1977–present</small><em>Scroll or tap to begin ↓</em></button>:<>

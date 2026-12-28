@@ -111,6 +111,14 @@ react-dom/cjs/react-dom-client.production.js:
    * LICENSE file in the root directory of this source tree.
    */
 
+three/build/three.core.js:
+three/build/three.module.js:
+  /**
+   * @license
+   * Copyright 2010-2026 Three.js Authors
+   * SPDX-License-Identifier: MIT
+   */
+
 astronomy-engine/esm/astronomy.js:
   /**
       @preserve
@@ -144,14 +152,6 @@ astronomy-engine/esm/astronomy.js:
    * @fileoverview Astronomy calculation library for browser scripting and Node.js.
    * @author Don Cross <cosinekitty@gmail.com>
    * @license MIT
-   */
-
-three/build/three.core.js:
-three/build/three.module.js:
-  /**
-   * @license
-   * Copyright 2010-2026 Three.js Authors
-   * SPDX-License-Identifier: MIT
    */
 
 @react-three/fiber/dist/events-e51d7528.esm.js:

@@ -99,3 +99,58 @@ export function addArchiveRingShadow(material, sunPosition, bodyCenter, radius) 
       `);
   };
 }
+
+// A 304 Å map records the upper chromosphere. This shader keeps the measured
+// active regions fixed in solar coordinates. The limb and motion are illustrative.
+export const solarSurfaceFragment = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
+  varying vec3 radial;
+  varying vec3 center;
+  varying vec2 uvPoint;
+  uniform sampler2D solarMap;
+  uniform float invertY;
+  uniform float phase;
+  void main(){
+    #include <logdepthbuf_fragment>
+    vec3 n = normalize(radial);
+    float mu = clamp(dot(n,normalize(cameraPosition-center-radial)),0.,1.);
+    vec2 uv = vec2(uvPoint.x,mix(uvPoint.y,1.-uvPoint.y,invertY));
+    vec3 mapColor = texture2D(solarMap, uv).rgb;
+    float bright = smoothstep(.09,.85,mapColor.g);
+    float flux = .5 + .25*sin(phase*.65+uv.x*138.+uv.y*37.) + .25*sin(phase*.46-uv.y*183.);
+    vec3 c = mapColor * vec3(.97,.93,.86);
+    c *= (.71+.29*sqrt(mu))*(1.+.07*bright*(flux-.5));
+    c += vec3(.42,.20,.036)*pow(1.-mu,5.);
+    gl_FragColor = vec4(c,1.);
+    #include <colorspace_fragment>
+  }
+`;
+
+// Thin corona behind the globe. Angular structure fades as the Sun becomes
+// unresolved, leaving a compact light source in outer-system views.
+export const coronaFragment = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
+  varying vec2 uvPoint;
+  uniform float phase;
+  uniform float limb;
+  void main(){
+    #include <logdepthbuf_fragment>
+    vec2 p = uvPoint*2.-1.;
+    float r = length(p);
+    if(r>1.)discard;
+    float a = atan(p.y,p.x+.00001);
+    float near = smoothstep(.045,.345,limb);
+    float h = max(r-limb,0.);
+    float q = a + .07*h*sin(7.*a-phase*.07);
+    float strands = .5 + .22*sin(19.*q+.3*phase) + .17*cos(41.*q-.55*phase)
+                         + .09*sin(93.*q+sin(11.*q)) + .06*cos(171.*q+.4*phase);
+    float stream = .43 + .27*cos(2.*a-.4) + .17*cos(7.*q+.4) + .13*sin(13.*q);
+    float glow = (.23+.28*strands)*exp(-h*(8.-3.*stream));
+    float loops = exp(-h*(32.-11.*strands)) * (.39+.52*strands);
+    vec3 gas = vec3(1.,.38,.095)*glow + vec3(1.,.51,.13)*loops;
+    gas += vec3(1.,.76,.31)*.68*exp(-h*190.);
+    vec3 light = vec3(1.,.57,.19)*(.65*exp(-h*4.8)+.85*exp(-h*13.));
+    light += vec3(1.,.95,.77)*exp(-h*h*210.);
+    gl_FragColor = vec4(mix(light,gas,near),1.-smoothstep(.63,1.,r));
+  }
+`;

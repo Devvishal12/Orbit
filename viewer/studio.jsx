@@ -94,7 +94,7 @@ export function StudioCamera({settings:s,stateRef,radii}){
       const pos=p[id],r=radii[id],fit=r*(id==='Saturn'?2.4:1);
       toward.subVectors(p.Sun,pos).normalize();
       side.crossVectors(Y,toward).normalize();
-      camera.aspect=w/h;camera.fov=48;camera.near=.00001;camera.far=800;
+      camera.aspect=w/h;camera.fov=48;camera.near=r/200;camera.far=1000;
       camera.updateProjectionMatrix();
       const distance=fit*5.15/Math.min(1,w/h);
       if(s.mode===1){
@@ -107,8 +107,12 @@ export function StudioCamera({settings:s,stateRef,radii}){
         previous.copy(pos);
         camera.rotation.set(input.pitch,input.yaw,0,'YXZ');
         const key=k=>Number(input.keys.has(k));
+        // Match thrust to clearance in AU so a short key press doesn't
+        // skip a planet now that its displayed radius is physical.
+        const clearance = Math.max(r*.12, camera.position.distanceTo(pos)-r);
+        const cruise = Math.min(1,clearance*1.8);
         move.set(key('d')-key('a'),key('e')-key('q'),key('s')-key('w')).normalize()
-          .applyQuaternion(camera.quaternion).multiplyScalar(s.speed*(key('shift')?6:1));
+          .applyQuaternion(camera.quaternion).multiplyScalar(cruise*s.speed*(key('shift')?6:1));
         input.velocity.lerp(move,1-Math.exp(-9*dt));
         camera.position.addScaledVector(input.velocity,dt).clampLength(0,180);
         for(const name of ['Sun',...planets]){
@@ -280,7 +284,7 @@ export function FlightPanel({settings:s,change,close}){
         <button onClick={reset}>Reset</button>
       </div>
       {s.mode===1&&<div className="fs-line">{['a','w','s','d','q','e'].map((k,i)=><button key={k} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);input.keys.add(k)}} onLostPointerCapture={()=>input.keys.delete(k)}>{['←','Forward','Back','→','Down','Up'][i]}</button>)}</div>}
-      <small>{s.mode===1?'Drag to look · WASD move · Q/E vertical · Shift boost · planet-relative':s.mode===2?'Camera path only · speeds are artistic':'Drag each view to rotate · independent framing, sizes not to scale'} · Scaled view</small>
+      <small>{s.mode===1?'Drag to look · WASD move · Q/E vertical · Shift boost · planet-relative':s.mode===2?'Camera path only · speeds are artistic':'Drag each view to rotate · independent zoom'} · True distances</small>
       </>}
     </div>}
   </section>;

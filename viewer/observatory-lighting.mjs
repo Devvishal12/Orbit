@@ -1,3 +1,126 @@
+import { Vector3, Vector4, MathUtils } from 'three';
+
+// Meter the visible solar disc in camera space without reading the framebuffer.
+// Ignore bodies behind the camera, behind the Sun or hidden by a layer filter.
+export function solarMeter() {
+  const view = new Vector3(), ray = new Vector3(), toBody = new Vector3();
+  return (camera, positions, bodies, visible, au, sunRadius) => {
+    view.copy(positions.Sun).applyMatrix4(camera.matrixWorldInverse);
+    if (view.z >= 0) return 0;
+    const dist = view.length();
+    const projection = camera.projectionMatrix.elements;
+    const sx = Math.abs(-view.x*projection[0]/view.z-projection[8]);
+    const sy = Math.abs(-view.y*projection[5]/view.z-projection[9]);
+    const size = Math.min(1.5, sunRadius*projection[5]/dist);
+    const edge = Math.max(.08,size);
+    let visibleDisc = 1-MathUtils.smoothstep(Math.max(sx,sy),1-edge,1+edge);
+    if (!visibleDisc || size < .0002) return 0;
+    ray.subVectors(positions.Sun,camera.position).normalize();
+    for (const body of bodies) {
+      if (body.id === 'Sun' || !positions[body.id] || !visible(body)) continue;
+      toBody.subVectors(positions[body.id],camera.position);
+      const d = toBody.dot(ray);
+      if (d <= 0 || d >= dist) continue;
+      const beam = sunRadius*d/dist;
+      const r = body.radius/au;
+      const miss = toBody.addScaledVector(ray,-d).length();
+      if (miss >= beam+r) continue;
+      const fraction = Math.min(1,r*r/(beam*beam));
+      visibleDisc *= 1 - fraction*(1-MathUtils.smoothstep(miss,Math.abs(r-beam),r+beam));
+    }
+    return visibleDisc * MathUtils.smoothstep(Math.log(size),Math.log(.0002),Math.log(.35));
+  };
+}
+
+// Vectors are heliocentric AU in the J2000 ecliptic. Convert to local radii
+// *before* uploading: a float subtraction at Neptune would lose small moons.
+// Test the finite solar cone against the whole receiving globe on the CPU.
+export function eclipseState(body, bodies, au) {
+  const candidates = bodies.filter(other => other !== body && other.id !== 'Sun' &&
+    (other.parent === body.id || other.id === body.parent ||
+      (body.parent && other.parent === body.parent) ||
+      (!other.parent && !body.parent && !other.smallBody)));
+  const axis = new Vector4(0,0,0,0);
+  const discs = Array.from({length:4}, () => new Vector4(0,0,0,0));
+  const center = new Vector3();
+  const sunRadius = bodies.find(b => b.id === 'Sun').radius / au;
+  const unit = au / body.radius;
+  const uniforms = { eclipseAxis:{value:axis}, occultors:{value:discs} };
+  function update(vectors, enabled, position) {
+    if (position) center.copy(position);
+    const base = vectors?.[body.id];
+    axis.w = 0;
+    if (!enabled || !base || !candidates.length) return '';
+    const len = Math.hypot(...base);
+    if (!len) return '';
+    axis.set(-base[0]/len, -base[2]/len, base[1]/len, 0);
+    const slope = sunRadius / len;
+    let count = 0, names = '';
+    for (const other of candidates) {
+      const v = vectors[other.id];
+      if (!v) continue;
+      const x = (v[0]-base[0])*unit, y = (v[2]-base[2])*unit, z = (base[1]-v[1])*unit;
+      const along = x*axis.x + y*axis.y + z*axis.z;
+      if (along <= 0 || along >= len*unit) continue;
+      const r = other.radius / body.radius;
+      const reach = 1 + r + along*slope;
+      if ((x-along*axis.x)**2 + (y-along*axis.y)**2 + (z-along*axis.z)**2 >= reach*reach) continue;
+      discs[count++].set(x,y,z,r);
+      names += (names ? ', ' : '') + other.id;
+      if (count === discs.length) break;
+    }
+    if (count) {
+      axis.w = slope;
+      if (count < discs.length) discs[count].w = 0;
+    }
+    return names;
+  }
+  // Imported lunar meshes use their original material and texture.
+  function decorate(material) {
+    material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, uniforms, { eclipseCenter:{value:center}, eclipseRadius:{value:1/unit} });
+      shader.vertexShader = 'varying vec3 eclipsePoint; uniform vec3 eclipseCenter; uniform float eclipseRadius;\n' +
+        shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        eclipsePoint = (mat3(modelMatrix)*transformed + (modelMatrix[3].xyz-eclipseCenter))/eclipseRadius;`);
+      shader.fragmentShader = 'varying vec3 eclipsePoint;\n' + eclipseGLSL +
+        shader.fragmentShader.replace('#include <opaque_fragment>', `
+          outgoingLight *= .025 + .975 * directSun(eclipsePoint);
+          #include <opaque_fragment>`);
+    };
+  }
+  return { uniforms, update, decorate };
+}
+
+const eclipseGLSL = /* glsl */ `
+  uniform vec4 eclipseAxis;
+  uniform vec4 occultors[4];
+  // Fraction of a unit disc covered by another disc, including annular
+  // transits, partial overlap and totality. No shadow-map pass.
+  float overlap(float d, float r) {
+    if (d >= 1. + r) return 0.;
+    if (d <= abs(1. - r)) return min(1., r*r);
+    float a = clamp((d*d+1.-r*r)/(2.*d), -1., 1.);
+    float b = clamp((d*d+r*r-1.)/(2.*d*r), -1., 1.);
+    return clamp((acos(a) + r*r*acos(b) - d*sqrt(max(0.,1.-a*a))) / 3.14159265,0.,1.);
+  }
+  float directSun(vec3 surface) {
+    if (eclipseAxis.w <= 0.) return 1.;
+    float transmission = 1.;
+    for (int i=0; i<4; i++) {
+      vec4 disc = occultors[i];
+      if (disc.w <= 0.) break;
+      vec3 ray = disc.xyz - surface;
+      float depth = dot(ray, eclipseAxis.xyz);
+      if (depth <= 0.) continue;
+      float separation = length(ray - depth*eclipseAxis.xyz);
+      float beam = depth * eclipseAxis.w;
+      if (separation < beam + disc.w)
+        transmission *= 1. - overlap(separation/beam, disc.w/beam);
+    }
+    return transmission;
+  }
+`;
+
 const shadow = /* glsl */ `
   // Approximate radii in km, NASA PDS Ring-Moon Systems Node.
   float bandProfile(float km) {
@@ -8,6 +131,18 @@ const shadow = /* glsl */ `
     if(km<117580.)return .94;
     if(km<122170.)return .085;
     return .65;
+  }
+  // Trace a surface-to-Sun ray through the equatorial ring plane.
+  // Three taps soften the band boundaries at grazing solar elevations.
+  float ringTransmission(vec3 n, vec3 pole, vec3 sun) {
+    float elevation = dot(pole, sun);
+    if (abs(elevation) < .0001) return 1.;
+    float t = -dot(n,pole)/elevation;
+    if (t <= 0. || t > 3.3) return 1.;
+    float km = length(n + t*sun) * 60268.;
+    float penumbra = min(1400., 30. * t / abs(elevation));
+    float opacity = .50*bandProfile(km) + .25*(bandProfile(km-penumbra)+bandProfile(km+penumbra));
+    return .065 + .935*pow(1.-opacity, 1./max(.24,abs(elevation)));
   }
   float ringSunlight(vec3 offset, vec3 sunward, float radius) {
     vec3 ray = normalize(sunward);
@@ -42,7 +177,9 @@ export const globeFragment = /* glsl */ `
   uniform vec3 sunPosition, tint;
   uniform sampler2D surfaceMap, heightMap, nightMap, cloudMap, dailyMap;
   uniform float haze, relief, wind, lightMode;
-  uniform bool cities, clouds, daily, earth;
+  uniform bool cities, clouds, daily, earth, saturnGlobe, lunar;
+  ${eclipseGLSL}
+  ${shadow}
 
   float cover(vec2 uv) {
     // Slow zonal drift. Tropical and mid-latitude winds have opposite signs.
@@ -93,6 +230,8 @@ export const globeFragment = /* glsl */ `
     if (lightMode > .5) {
       color = mix(ground, vec3(.93, .96, 1.), cloud);
     } else {
+      float beam = directSun(n);
+      if (saturnGlobe) beam *= ringTransmission(n, normalize(northPole), l);
       float fill = lightMode < -.5 ? 0. : .022;
       float lit = max(0., dot(normal, l)) * smoothstep(-.01, .07, mu);
       float sky = haze * .085 * smoothstep(-.09, .36, mu);
@@ -104,15 +243,18 @@ export const globeFragment = /* glsl */ `
         float glint = pow(max(dot(reflect(-l, n), v), 0.), 80.);
         color += vec3(1., .91, .78) * glint * water * max(mu, 0.) * .55;
       }
+      color *= beam;
+      // A little refracted red light reaches the Moon inside Earth's umbra.
+      if (lunar && lightMode > -.5) color += ground * vec3(.58,.118,.036) * (1.-beam) * max(mu,0.);
       if (cities && lightMode > -.5 && mu < .04) {
         float power = texture2D(nightMap, uvPoint).r;
         float night = 1. - smoothstep(-.22, .04, mu);
         color += mix(vec3(1., .46, .14), vec3(1., .83, .59), power) * (power * night * 1.6);
       }
       // Grazing rays traverse more haze. Clouds dim the city lights below.
-      color = mix(color, vec3(.90,.94,1.) * (fill + sky + max(mu,0.) * 1.12), cloud);
+      color = mix(color, vec3(.90,.94,1.) * (fill + beam * (sky + max(mu,0.) * 1.12)), cloud);
       float grazing = (1. - viewCos) * (1. - viewCos);
-      color = mix(color, tint * (.16 + .25 * max(mu,0.)), .36 * haze * grazing * smoothstep(-.12,.3,mu));
+      color = mix(color, tint * beam * (.16 + .25 * max(mu,0.)), .36 * haze * grazing * smoothstep(-.12,.3,mu));
     }
     gl_FragColor = vec4(color, 1.);
     #include <tonemapping_fragment>
@@ -126,6 +268,7 @@ export const atmosphereFragment = /* glsl */ `
   #include <logdepthbuf_pars_fragment>
   uniform vec3 sunPosition, tint;
   uniform float haze, thickness;
+  ${eclipseGLSL}
   varying vec3 radial, center;
   void main() {
     #include <logdepthbuf_fragment>
@@ -144,7 +287,7 @@ export const atmosphereFragment = /* glsl */ `
     vec3 sky = mix(tint, sunset, .6 * twilight);
     float light = smoothstep(-.23, .32, mu);
     vec3 scatter = sky * rayleigh + vec3(.7,.78,.89) * mie * .20;
-    gl_FragColor = vec4(scatter, min(.84, column * haze * (.54 * light + .22 * twilight)));
+    gl_FragColor = vec4(scatter, min(.84, column * haze * (.54 * light + .22 * twilight) * (.08+.92*directSun(n))));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -154,7 +297,7 @@ export const ringFragment = /* glsl */ `
   #include <logdepthbuf_pars_fragment>
   uniform vec3 sunPosition;
   uniform float radius;
-  uniform float saturn;
+  uniform float saturn, flood;
   varying vec3 radial;
   varying vec3 center;
   varying vec2 uvPoint;
@@ -167,7 +310,7 @@ export const ringFragment = /* glsl */ `
     float bands=.86+.07*sin(r*148.)+.07*sin(r*231.)+.045*sin(r*700.)/(1.+fwidth(r)*700.);
     vec3 ice = mix(vec3(0.67, 0.57, 0.47), vec3(0.92, 0.85, 0.73), smoothstep(0.70, 0.81, r));
     vec3 tint = mix(vec3(0.35, 0.56, 0.60), ice, saturn);
-    float sunlight = ringSunlight(radial, sunPosition - center, radius);
+    float sunlight = mix(ringSunlight(radial, sunPosition - center, radius),1.,flood);
     gl_FragColor = vec4(tint * sunlight, bands * mix(0.30, density, saturn));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -196,57 +339,73 @@ export function addArchiveRingShadow(material, sunPosition, bodyCenter, radius) 
   };
 }
 
-// A 304 Å map records the upper chromosphere. This shader keeps the measured
-// active regions fixed in solar coordinates. The limb and motion are illustrative.
+// The 304 Å image supplies the location and fine structure of active regions.
+// Animate their emissivity without sliding the measured map across the disc.
 export const solarSurfaceFragment = /* glsl */ `
   #include <logdepthbuf_pars_fragment>
-  varying vec3 radial;
-  varying vec3 center;
+  varying vec3 radial, center;
   varying vec2 uvPoint;
   uniform sampler2D solarMap;
-  uniform float invertY;
-  uniform float phase;
+  uniform float invertY, phase, meter;
   void main(){
     #include <logdepthbuf_fragment>
-    vec3 n = normalize(radial);
-    float mu = clamp(dot(n,normalize(cameraPosition-center-radial)),0.,1.);
-    vec2 uv = vec2(uvPoint.x,mix(uvPoint.y,1.-uvPoint.y,invertY));
-    vec3 mapColor = texture2D(solarMap, uv).rgb;
-    float bright = smoothstep(.09,.85,mapColor.g);
-    float flux = .5 + .25*sin(phase*.65+uv.x*138.+uv.y*37.) + .25*sin(phase*.46-uv.y*183.);
-    vec3 c = mapColor * vec3(.97,.93,.86);
-    c *= (.71+.29*sqrt(mu))*(1.+.07*bright*(flux-.5));
-    c += vec3(.42,.20,.036)*pow(1.-mu,5.);
-    gl_FragColor = vec4(c,1.);
+    vec3 n=normalize(radial);
+    float mu=clamp(dot(n,normalize(cameraPosition-center-radial)),0.,1.);
+    vec2 uv=vec2(uvPoint.x,mix(uvPoint.y,1.-uvPoint.y,invertY));
+    vec3 base=texture2D(solarMap,uv).rgb;
+    float activeRegion=smoothstep(.24,.92,base.g);
+    float pulse=pow(.5+.5*sin(phase*.56+n.x*8.+n.y*14.),8.);
+    float filament=.5+.5*sin(phase*.69+dot(n,vec3(48.,95.,33.)));
+    vec3 color=base*vec3(1.08,1.05,.86)*(.73+.3*sqrt(mu));
+    color+=vec3(.6,.29,.052)*pow(1.-mu,4.);
+    color+=activeRegion*(.12+.70*pulse)*(.7+.3*filament)*vec3(1.,.83,.47);
+    color*=1.16-.22*meter;
+    gl_FragColor=vec4(color,1.);
     #include <colorspace_fragment>
   }
 `;
 
-// Thin corona behind the globe. Angular structure fades as the Sun becomes
-// unresolved, leaving a compact light source in outer-system views.
+// The plane follows the solar disc. Projecting solar north onto camera
+// right/up keeps the polar plumes aligned as the observer orbits the Sun.
 export const coronaFragment = /* glsl */ `
   #include <logdepthbuf_pars_fragment>
   varying vec2 uvPoint;
-  uniform float phase;
-  uniform float limb;
+  uniform float phase, limb, tilt, meter;
+  float strandSeed(float i) {
+    vec3 x = fract(vec3(i)*vec3(.1031,.11369,.13787));
+    x += dot(x,x.yzx+19.19);
+    return fract((x.x+x.y)*x.z);
+  }
+  float strands(float angle, float count) {
+    float x = (angle/6.2831853+.5)*count;
+    float k=floor(x), f=fract(x);
+    return mix(strandSeed(mod(k,count)),strandSeed(mod(k+1.,count)),f*f*(3.-2.*f));
+  }
   void main(){
     #include <logdepthbuf_fragment>
-    vec2 p = uvPoint*2.-1.;
-    float r = length(p);
-    if(r>1.)discard;
-    float a = atan(p.y,p.x+.00001);
-    float near = smoothstep(.045,.345,limb);
-    float h = max(r-limb,0.);
-    float q = a + .07*h*sin(7.*a-phase*.07);
-    float strands = .5 + .22*sin(19.*q+.3*phase) + .17*cos(41.*q-.55*phase)
-                         + .09*sin(93.*q+sin(11.*q)) + .06*cos(171.*q+.4*phase);
-    float stream = .43 + .27*cos(2.*a-.4) + .17*cos(7.*q+.4) + .13*sin(13.*q);
-    float glow = (.23+.28*strands)*exp(-h*(8.-3.*stream));
-    float loops = exp(-h*(32.-11.*strands)) * (.39+.52*strands);
-    vec3 gas = vec3(1.,.38,.095)*glow + vec3(1.,.51,.13)*loops;
-    gas += vec3(1.,.76,.31)*.68*exp(-h*190.);
-    vec3 light = vec3(1.,.57,.19)*(.65*exp(-h*4.8)+.85*exp(-h*13.));
-    light += vec3(1.,.95,.77)*exp(-h*h*210.);
-    gl_FragColor = vec4(mix(light,gas,near),1.-smoothstep(.63,1.,r));
+    vec2 p=uvPoint*2.-1.;
+    float r=length(p);
+    if(r>1.) discard;
+    float h=max(r-limb,0.);
+    vec3 halo=vec3(1.,.54,.18)*(.56*exp(-h*5.)+.94*exp(-h*13.));
+    halo+=vec3(1.,.97,.85)*exp(-h*h*235.);
+    if(limb>.04){
+      float a=atan(p.y,p.x+.00001)-tilt;
+      float b=a+.048*sin(5.*a+.12*phase)+.16*h*sin(4.*a+.1*phase)+.018*sin(14.*a);
+      float equator=cos(a)*cos(a);
+      float plume=strands(b,15.);
+      float fan=strands(b+.007*sin(phase*.26-10.*h),67.);
+      float ray=strands(b+.006*sin(phase*.14+16.*a),237.);
+      float fine=strands(b+.011*h,497.);
+      float fibers=.35+.86*fan*ray+.39*fine;
+      float corona=exp(-h*(13.-2.5*equator-6.*plume))*(.09+.33*plume+.12*fan)*fibers;
+      float arc=exp(-h*(39.-22.*fan))*(.26+.48*ray+.10*fine);
+      float burst=pow(max(0.,cos(a*4.+.45*sin(a*7.))),18.)*
+                  pow(.5+.5*cos(phase*.42+3.*a-4.*h),5.);
+      vec3 gas=vec3(1.,.59,.33)*corona+vec3(1.,.40,.075)*arc;
+      gas+=vec3(1.,.75,.37)*(.88*exp(-h*142.)+.52*burst*exp(-10.*h));
+      halo=mix(halo,gas,smoothstep(.04,.27,limb));
+    }
+    gl_FragColor=vec4(halo*(1.-.18*meter),1.-smoothstep(.59,1.,r));
   }
 `;

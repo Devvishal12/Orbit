@@ -2,7 +2,7 @@ import {StoryView,StoryPanel,startStory} from './stories.jsx';
 import {DeepPanel,DeepView,deepStart} from './deep.jsx';
 import { NatureView,NaturePanel,natureStart } from './nature.jsx';
 import { MissionDesk } from './mission-desk.jsx';
-import { globeFragment, atmosphereFragment, ringFragment, surfaceEffectVertex, solarSurfaceFragment, coronaFragment } from './observatory-lighting.mjs';
+import { solarMeter, eclipseState, globeFragment, atmosphereFragment, ringFragment, surfaceEffectVertex, solarSurfaceFragment, coronaFragment } from './observatory-lighting.mjs';
 import { alignOrbitTrack, orbitTrackGeometry } from './orbit-track.mjs';
 import { SceneSourceModel, sceneModelFor, useSceneCatalog } from './scene-models.jsx';
 import { NasaModelLibrary } from './nasa-library.jsx';
@@ -48,6 +48,9 @@ function surveyDistance(aspect, inner = false) {
 const zero = new THREE.Vector3();
 const inspectionTurnSeconds = 48;
 function siderealAngle(id, jd) {
+  // IAU Earth Rotation Angle in the fixed J2000 basis. UTC approximates UT1.
+  // The generic pole phase uses a different zero meridian for Earth.
+  if (id === 'Earth') return ((.779057273264 + 1.00273781191135448*(jd-j2000)) % 1)*2*Math.PI;
   const { hours, phase } = orientations[id];
   // Retrograde poles already point in the opposite direction.
   return phase + ((jd - j2000) * 24 / Math.abs(hours) % 1) * Math.PI * 2;
@@ -337,37 +340,75 @@ function IceGrains({size}) {
 }
 const reducedSpaceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 // Nest thin prominence arches in a few groups instead of evenly spaced spikes.
-function SolarLoops({size}) {
-  const group = useRef();
-  const paths = useMemo(() => {
-    const curves = [];
-    for (const [lon,lat,width,height] of [
-      [.18,.36,.081,.11],[1.36,-.22,.05,.072],[2.21,.19,.075,.095],
-      [3.65,-.32,.07,.13],[4.18,.26,.054,.072],[5.16,-.42,.06,.09]
-    ]) {
-      for (let strand=0; strand<4; strand++) {
-        const points = [];
-        for (let k=0; k<=24; k++) {
-          const u = k*Math.PI/24;
-          const a = lon + (width-.007*strand)*Math.cos(u);
-          const b = lat+.01*strand+.017*Math.cos(u)+.011*Math.sin(2*u);
-          const r = .998+(height-.012*strand)*Math.sin(u);
-          points.push(new THREE.Vector3(Math.cos(a)*Math.cos(b),Math.sin(b),Math.sin(a)*Math.cos(b)).multiplyScalar(r));
+// Approximate UV centroids of active regions on the 30 Dec 2011 STEREO/SDO
+// composite. Heights and timing are illustrative. Bake all arcs into one draw.
+let prominenceGeometry;
+function buildProminences() {
+  const xyz = [], uv = [], indices = [];
+  const regions = [[.019,.44],[.145,.42],[.226,.62],[.278,.63],[.32,.447],
+    [.414,.604],[.55,.45],[.636,.632],[.707,.607],[.84,.389]];
+  for (const [i,[u,v]] of regions.entries()) {
+    for (let strand=0;strand<4;strand++) {
+      const base = xyz.length/3;
+      const halfWidth = .058 + .022*Math.sin(i*3.3) - .006*strand;
+      const height = (.088+.034*Math.cos(i*1.92))*(1-.153*strand);
+      for (let step=0;step<=32;step++) {
+        const t=step/32, angle=t*Math.PI;
+        const lon=2*Math.PI*u+halfWidth*Math.cos(angle);
+        const lat=Math.PI*(.5-v)+.007*(strand-1.5)+.028*Math.sin(i)*Math.cos(angle);
+        for (const side of [-1,1]) {
+          const r=.996+(height+.004*side)*Math.sin(angle);
+          xyz.push(-r*Math.cos(lon)*Math.cos(lat), r*Math.sin(lat), r*Math.sin(lon)*Math.cos(lat));
+          uv.push(t,side,i*2.23+.2*strand);
         }
-        curves.push(new THREE.CatmullRomCurve3(points));
+        if (step) {
+          const k=base+step*2;
+          indices.push(k-2,k-1,k,k,k-1,k+1);
+        }
       }
     }
-    return curves;
-  },[]);
-  useFrame(({clock})=>{
-    if (!reducedSpaceMotion.matches) group.current.children.forEach((m,i)=>{
-      m.material.opacity = .14+.32*Math.pow(.5+.5*Math.sin(clock.elapsedTime*.6+i*.44),2);
-    });
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  geometry.setAttribute('arc',new THREE.Float32BufferAttribute(uv,3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+function SolarLoops({size}) {
+  const surface=useRef();
+  const uniforms=useMemo(()=>({phase:{value:0}}),[]);
+  useFrame((_,dt)=>{
+    if (surface.current && !reducedSpaceMotion.matches)
+      surface.current.uniforms.phase.value += Math.min(dt,.1);
   });
-  return <group ref={group} scale={size}>{paths.map((path,i)=><mesh key={i} raycast={()=>null}>
-    <tubeGeometry args={[path,24,.0019,4,false]}/>
-    <meshBasicMaterial color="#ff8133" transparent opacity={.32} blending={THREE.AdditiveBlending} depthWrite={false}/>
-  </mesh>)}</group>;
+  return <mesh scale={size} geometry={prominenceGeometry ??= buildProminences()} raycast={()=>null}>
+    <shaderMaterial ref={surface} uniforms={uniforms} transparent depthWrite={false} side={THREE.DoubleSide}
+      forceSinglePass blending={THREE.AdditiveBlending}
+      vertexShader={`
+        #include <common>
+        #include <logdepthbuf_pars_vertex>
+        uniform float phase;
+        attribute vec3 arc;
+        varying vec3 stream;
+        void main(){
+          stream=arc;
+          float lift=1.+.008*sin(phase*.58+arc.z)*sin(arc.x*3.141593);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position*lift,1.);
+          #include <logdepthbuf_vertex>
+        }`}
+      fragmentShader={`
+        #include <logdepthbuf_pars_fragment>
+        varying vec3 stream;
+        uniform float phase;
+        void main(){
+          #include <logdepthbuf_fragment>
+          float flow=.5+.5*cos(phase*2.1+stream.z-8.*stream.x);
+          float flare=pow(.5+.5*cos(phase*.48+stream.z),6.);
+          float alpha=(.12+.34*flow+.42*flare)*(1.-smoothstep(.04,1.,abs(stream.y)));
+          gl_FragColor=vec4(1.,.33+.3*flare,.085,alpha);
+        }`}/>
+  </mesh>;
 }
 
 function ReferenceMeridian({ size }) {
@@ -407,12 +448,17 @@ function Bodies({ motion, studio, sunPosition, register, radius, select, hover, 
   const { previews, details } = usePlanetSurfaces(textureIds.has(detailId) ? detailId : parentId, highDefinition, sunModel);
   const second = usePlanetSurfaces(studio?.mode===3 ? studio.b : null, highDefinition, sunModel);
   const corona = useRef();
-  useFrame(({ camera }) => {
+  const solarPole = useMemo(() => spaceVector(orientations.Sun.pole), []);
+  const poleInView = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera },dt) => {
     const halo = corona.current;
     if (!halo || !halo.parent.visible) return;
     halo.quaternion.copy(camera.quaternion);
     const uniforms = halo.material.uniforms;
-    if (!reducedSpaceMotion.matches) uniforms.phase.value = performance.now()*.001;
+    if (!reducedSpaceMotion.matches) uniforms.phase.value += Math.min(dt,.1);
+    uniforms.meter.value = motion.current.glare || 0;
+    poleInView.copy(solarPole).transformDirection(camera.matrixWorldInverse);
+    uniforms.tilt.value = Math.atan2(-poleInView.x,poleInView.y);
     const width = halo.geometry.parameters.width;
     const radius = width / 4.25;
     const span = Math.max(camera.position.distanceTo(sunPosition),radius*1.001);
@@ -580,7 +626,7 @@ function useSurfaceLayer(layer) {
 }
 
 let cloudMapRequest;
-function SunlitGlobe({ id, texture, sunPosition, lighting, detail, hd, daily, motion, haze, tint }) {
+function SunlitGlobe({ eclipse, id, texture, sunPosition, lighting, detail, hd, daily, motion, haze, tint }) {
   const earth = id === 'Earth';
   const useClouds = earth && detail && !daily;
   const relief = useSurfaceLayer(detail && hd && lighting !== 'Flood' ? terrainLayers[id] : null);
@@ -600,13 +646,14 @@ function SunlitGlobe({ id, texture, sunPosition, lighting, detail, hd, daily, mo
   const phase = useRef(0);
   const uniforms = useMemo(() => ({
     sunPosition: { value: sunPosition }, tint: { value: tint }, haze: { value: haze },
+    ...eclipse.uniforms, saturnGlobe: { value: id === 'Saturn' }, lunar: { value: id === 'Moon' },
     surfaceMap: { value: texture }, earth: { value: earth }, daily: { value: !!daily },
     dailyMap: { value: daily ?? null }, nightMap: { value: night }, cities: { value: !!night },
     cloudMap: { value: cloudMap }, clouds: { value: useClouds && !!cloudMap },
     heightMap: { value: relief }, relief: { value: relief ? terrainLayers[id][2] : 0 },
     lightMode: { value: lighting === 'Flood' ? 1 : lighting === 'Shadow' ? -1 : 0 },
     wind: { value: phase.current },
-  }), [id, texture, sunPosition, lighting, earth, daily, cloudMap, useClouds, relief, night, haze, tint]);
+  }), [eclipse, id, texture, sunPosition, lighting, earth, daily, cloudMap, useClouds, relief, night, haze, tint]);
   useFrame((_, delta) => {
     if (!useClouds || !cloudMap || !shader.current || !motion.current.spinPreview || document.hidden) return;
     phase.current = (phase.current + Math.min(delta, .1) * .00125) % 1;
@@ -626,6 +673,108 @@ function LightingCredit({ id }) {
     {id === 'Earth' && <p className="fly-data-note">City lights · <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noreferrer">NASA Black Marble 2016 ↗</a> in Natural Lighting.
       Cloud drift is illustrative. Daily NASA imagery uses its own cloud cover.</p>}
   </details>;
+}
+
+// The pack contains J2000 XHIP directions, visual magnitude and B-V, then
+// the D3-Celestial notice and the diffuse NASA SVS 4851 celestial panorama.
+let surveyRequest;
+async function readSurvey() {
+  const response = await fetch('./assets/sky-v1.bin');
+  if (!response.ok) throw Error('Sky map unavailable');
+  const bytes = await response.arrayBuffer();
+  const data = new DataView(bytes);
+  const count = data.getUint32(0,true);
+  if (count !== 5044) throw Error('Unexpected star catalogue');
+  const end = 4 + count*6;
+  const url = URL.createObjectURL(new Blob([bytes.slice(end+4+data.getUint32(end,true))],{type:'image/webp'}));
+  let map;
+  try { map = await new THREE.TextureLoader().loadAsync(url); }
+  finally { URL.revokeObjectURL(url); }
+  map.wrapS = THREE.RepeatWrapping;
+  const xyz = new Float32Array(count*3), size = new Float32Array(count), rgb = new Float32Array(count*3);
+  for (let i=0; i<count; i++) {
+    const k = 4 + i*6;
+    const ra = data.getUint16(k,true) * (2*Math.PI/65535);
+    const dec = (data.getUint16(k+2,true)/65535-.5) * Math.PI;
+    const mag = data.getUint8(k+4)/25-2;
+    const bv = data.getUint8(k+5)/100-.4;
+    const c = Math.cos(dec);
+    xyz.set([c*Math.cos(ra),Math.sin(dec),-c*Math.sin(ra)],i*3);
+    // Compress the magnitude range for a display while retaining star order.
+    const flux = .25 + .8 * Math.pow(10,-.125*(mag-1.6));
+    size[i] = 1.75+5.3*Math.pow(10,-.17*(mag+1.44));
+    rgb.set([flux*Math.min(1,.84+.29*bv),flux*(.94-.12*Math.abs(bv-.45)),
+      flux*Math.min(1,1.09-.31*bv)],i*3);
+  }
+  const points = new THREE.BufferGeometry();
+  points.setAttribute('position', new THREE.BufferAttribute(xyz,3));
+  points.setAttribute('color', new THREE.BufferAttribute(rgb,3));
+  points.setAttribute('diameter', new THREE.BufferAttribute(size,1));
+  return { points, map };
+}
+
+function SurveySky({ tracking, motion }) {
+  const [survey,setSurvey] = useState(null);
+  const field = useRef(), dust = useRef(), stars = useRef();
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      surveyRequest ??= readSurvey().catch(() => {surveyRequest=null; return false;});
+      surveyRequest.then(value => {if (active) setSurvey(value);});
+    }, 140);
+    return () => { active=false; clearTimeout(timer); };
+  }, []);
+  const uniforms = useMemo(() => ({gain:{value:1}, panorama:{value:survey?.map}}),[survey]);
+  useFrame(({camera}) => {
+    if (!field.current) return;
+    field.current.position.copy(camera.position);
+    field.current.quaternion.copy(tracking.sky);
+    const gain = 1 - .93 * (motion.current.glare || 0);
+    stars.current.uniforms.gain.value = gain;
+    dust.current.visible = motion.current.galaxy;
+    dust.current.material.uniforms.gain.value = gain;
+  },-1);
+  if (survey === false) return <DistantStars tracking={tracking} />;
+  if (!survey) return null;
+  return <group ref={field}>
+    <group rotation={[-23.4392911*Math.PI/180,0,0]}>
+      <mesh ref={dust} renderOrder={-102} frustumCulled={false} raycast={()=>null}>
+        <sphereGeometry args={[1,64,40]} />
+        <shaderMaterial uniforms={uniforms} transparent depthWrite={false} side={THREE.BackSide}
+          vertexShader={`varying vec2 skyUv;
+            void main(){
+              skyUv=vec2(1.-uv.x,uv.y);
+              gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);
+              gl_Position.z=gl_Position.w;
+            }`}
+          fragmentShader={`uniform float gain; uniform sampler2D panorama; varying vec2 skyUv;
+            void main(){
+              vec3 light=max(texture2D(panorama,skyUv).rgb-vec3(.052),vec3(0.));
+              gl_FragColor=vec4(light*vec3(.265,.292,.355)*gain,1.);
+              gl_FragDepth=1.;
+            }`} />
+      </mesh>
+      <points geometry={survey.points} renderOrder={-101} frustumCulled={false} raycast={()=>null}>
+        <shaderMaterial ref={stars} uniforms={uniforms} vertexColors transparent depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          vertexShader={`attribute float diameter; varying vec3 tint;
+            void main(){
+              tint=color;
+              gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);
+              gl_Position.z=gl_Position.w;
+              gl_PointSize=diameter;
+            }`}
+          fragmentShader={`varying vec3 tint; uniform float gain;
+            void main(){
+              vec2 xy=gl_PointCoord*2.-1.;
+              float r2=dot(xy,xy);
+              if(r2>1.)discard;
+              gl_FragDepth=1.;
+              gl_FragColor=vec4(tint*gain,exp(-3.4*r2));
+            }`} />
+      </points>
+    </group>
+  </group>;
 }
 
 function AdaptiveResolution({ detailed }) {
@@ -669,19 +818,22 @@ function OrbitBody({ motion, highDefinition, body, register, size, sunPosition, 
     const atmosphere = atmosphereColors[body.id];
     const rock = (detailed || nearby) && isRockyCloseup(body);
 
+  const solarDisc = useRef();
   const solarUniforms = useMemo(() => body.id === 'Sun' ? {
-    phase: {value:0}, limb: {value:0}, solarMap: {value:texture}, invertY: {value:Number(!texture.flipY)}
+    phase: {value:0}, limb: {value:0}, tilt: {value:0}, meter: {value:0}, solarMap: {value:texture}, invertY: {value:Number(!texture.flipY)}
   } : null, [texture,body.id]);
   const saturn = body.id === 'Saturn';
   const haze=({Venus:1.5,Mars:.46,Earth:1,Jupiter:.8,Saturn:.72,Uranus:.9,Neptune:.82,Titan:1.65})[body.id]??1;
   const thickness = ({Earth:.012, Venus:.022, Mars:.006, Jupiter:.005, Saturn:.006, Uranus:.009, Neptune:.009, Titan:.035})[body.id] ?? .012;
+  const eclipse = useMemo(() => eclipseState(body, bodies, au), [body]);
   const atmosphereUniforms = useMemo(() => ({
+    ...eclipse.uniforms,
     sunPosition: { value: sunPosition }, haze:{value:haze}, thickness:{value:thickness}, tint: { value: new THREE.Color(atmosphere ?? '#000') },
-  }), [sunPosition, atmosphere, haze, thickness]);
+  }), [eclipse, sunPosition, atmosphere, haze, thickness]);
   const ringMaterial=useRef();
   const ringUniforms = useMemo(() => ({
-    sunPosition: { value: sunPosition }, radius: { value: size }, saturn: { value: Number(saturn) },
-  }), [sunPosition, size, saturn]);
+    sunPosition: { value: sunPosition }, radius: { value: size }, saturn: { value: Number(saturn) }, flood: { value: Number(lighting === "Flood") },
+  }), [sunPosition, size, saturn, lighting]);
 
   const group = useRef();
   const [resolved,setResolved]=useState(false);
@@ -691,8 +843,37 @@ function OrbitBody({ motion, highDefinition, body, register, size, sunPosition, 
     if (size*viewport.height > camera.position.distanceTo(group.current.position)*5) setResolved(true);
   });
   const moonModel=useMemo(()=>lunar?.model?.clone(true),[lunar]);
+  useEffect(() => {
+    if (!moonModel) return;
+    const restore = [];
+    moonModel.traverse(node => {
+      if (!node.isMesh) return;
+      const source = node.material;
+      const copies = [].concat(source).map(original => {
+        const copy = original.clone();
+        eclipse.decorate(copy);
+        return copy;
+      });
+      node.material = Array.isArray(source) ? copies : copies[0];
+      restore.push(() => { node.material = source; copies.forEach(copy => copy.dispose()); });
+    });
+    return () => restore.forEach(reset => reset());
+  }, [moonModel, eclipse]);
   if (lunar?.map) texture=lunar.map;
   useFrame(() => {
+    if (solarDisc.current && corona.current) {
+      const halo = corona.current.material.uniforms;
+      solarDisc.current.uniforms.phase.value = halo.phase.value;
+      solarDisc.current.uniforms.meter.value = halo.meter.value;
+    }
+    if (visible && group.current && !body.smallBody && body.id !== 'Sun') {
+      const state = motion.current;
+      const blockers = eclipse.update(state.telemetryVectors, state.shadows && lighting !== 'Flood', group.current.position);
+      if (detailed && state.shadowLabel) {
+        const text = blockers ? 'Shadow cast by ' + blockers : '';
+        if (state.shadowLabel.textContent !== text) state.shadowLabel.textContent = text;
+      }
+    }
     if(group.current && ringMaterial.current)ringMaterial.current.uniforms.radius.value=size*group.current.scale.x;
   });
     return <group ref={object => { group.current = object; register(body.id, object); }} visible={visible}>
@@ -704,12 +885,13 @@ function OrbitBody({ motion, highDefinition, body, register, size, sunPosition, 
         onPointerOut={() => hover(null)}
       >
         {moonModel ? <primitive object={moonModel} dispose={null}/> : <SceneSourceModel entry={archive} radius={size} force={detailed}
+          decorateMaterial={body.id === 'Pluto' || body.parent ? eclipse.decorate : undefined}
           enabled={visible && !(body.id === 'Earth' && earthTexture)} modelScale={saturn ? rings[1] : 1}>
           {rock ? <CloseupModel id={body.id} type="rock" color={body.color} /> : <mesh geometry={nearby || resolved ? detailSphere : overviewSphere}>
             {body.id === 'Sun'
-              ? <shaderMaterial vertexShader={surfaceEffectVertex} fragmentShader={solarSurfaceFragment} uniforms={solarUniforms}/>
+              ? <shaderMaterial ref={solarDisc} vertexShader={surfaceEffectVertex} fragmentShader={solarSurfaceFragment} uniforms={solarUniforms}/>
               : textureIds.has(body.id) || body.id === 'Moon'
-                ? <SunlitGlobe id={body.id} texture={texture} sunPosition={sunPosition}
+                ? <SunlitGlobe eclipse={eclipse} id={body.id} texture={texture} sunPosition={sunPosition}
                     detail={visible && nearby} hd={highDefinition && !navigator.connection?.saveData}
                     lighting={lighting} haze={atmosphere ? haze : 0} tint={atmosphereUniforms.tint.value}
                     daily={body.id === 'Earth' && nearby ? earthTexture : null} motion={motion} />
@@ -852,6 +1034,8 @@ function Scene({ studio, stateRef, moonScale, selected, hovered, select, hover, 
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl]);
   const nodes = useRef({});
   const tracking = useMemo(createTrackingFrame, []);
+  const meter = useMemo(solarMeter, []);
+  useEffect(() => () => { gl.toneMappingExposure = 1.05; stateRef.current.glare = 0; }, [gl, stateRef]);
   const surface = useMemo(surfaceFrame, []);
   const horizon = useRef();
   const skyGround = useRef();
@@ -1197,13 +1381,21 @@ function Scene({ studio, stateRef, moonScale, selected, hovered, select, hover, 
       camera.position.copy(controls.target).add(offset);
     }
     const command = stateRef.current.cameraCommand;
-    if (command !== lastCameraCommand.current) {
+    if (command !== lastCameraCommand.current && (!command?.target || command.target === selected)) {
       lastCameraCommand.current = command;
       if (command) {
         frame.flight = null;
         frame.survey = null;
         if (!command.type.startsWith('dolly')) pendingZoom.current = 0;
-        if (command.type === 'moons' && selectedBody) {
+        if (command.type === 'sunlit' && selectedBody) {
+          // Look along the incident sunlight for the eclipse, at a slight
+          // angle so the shape of the target stays legible during totality.
+          const end = relative.Sun.clone().normalize().addScaledVector(up, .14)
+            .setLength(targetSize * (mobile ? 4.25 : 3.55) / Math.min(1, camera.aspect));
+          controls.target.set(0,0,0);
+          if (stateRef.current.reducedMotion) camera.position.copy(end);
+          else frame.flight = startTargetFlight(camera.position, end);
+        } else if (command.type === 'moons' && selectedBody) {
           const extent = Math.max(targetSize, ...sceneBodies.filter(b => b.parent === selected).map(b => locals[b.id].length()+radius(b)));
           const axis = orientations[selected]?.pole;
           const end = axis ? spaceVector(axis) : overview.clone();
@@ -1337,6 +1529,13 @@ function Scene({ studio, stateRef, moonScale, selected, hovered, select, hover, 
       alignOrbitTrack(beltTrack.current, positions[selected], relative[selected]);
     }
     sunPosition.copy(relative.Sun);
+    const auto = stateRef.current.adapt && !studio && lighting !== 'Flood';
+    const targetGlare = auto ? meter(camera,relative,sceneBodies,show,au,radius(bodiesById.Sun)) : 0;
+    const current = stateRef.current.glare || 0;
+    const glare = !auto || reducedMotion ? targetGlare :
+      THREE.MathUtils.damp(current, targetGlare, targetGlare > current ? 4.8 : 2.2, Math.min(delta,.1));
+    stateRef.current.glare = glare;
+    gl.toneMappingExposure = 1.05 * (1 - .58*glare);
     light.current.position.copy(sunPosition);
     fill.current.intensity = lighting === 'Shadow' ? 0 : lighting === 'Flood' ? 2.65 : selectedCraft ? .55 : .16;
     const discs = [];
@@ -1355,7 +1554,9 @@ function Scene({ studio, stateRef, moonScale, selected, hovered, select, hover, 
 
     const spin = inspection.current;
     const inspectionBody = !telescope && !activeSatellite && focused && selected !== 'Sun' && orientations[selected] ? selected : null;
-    if (spin.body !== inspectionBody) {
+    if (spin.body !== inspectionBody || spin.revision !== seekRevision ||
+        (!spinPreview && inspectionBody === 'Earth' && stateRef.current.cameraCommand?.type === 'sunlit')) {
+      spin.revision = seekRevision;
       spin.body = inspectionBody;
       spin.angle = inspectionBody ? siderealAngle(inspectionBody, jd) : 0;
     }
@@ -1437,7 +1638,7 @@ function Scene({ studio, stateRef, moonScale, selected, hovered, select, hover, 
 
   return <>
     <color attach="background" args={['#000000']} />
-    <DistantStars tracking={tracking} />
+    <SurveySky tracking={tracking} motion={stateRef} />
     <ambientLight ref={fill} intensity={.18}/>
     <pointLight ref={light} intensity={2.65} decay={0} />
     <group ref={solarObjects}>
@@ -1664,6 +1865,9 @@ function Viewer() {
   }, [fullMoonOrbits]);
   const [toolsOpen, setToolsOpen] = useState(Boolean(initialMode));
   const [lighting, setLighting] = useState('Natural');
+  const [shadows, setShadows] = useState(true);
+  const [adapt, setAdapt] = useState(true);
+  const [galaxy, setGalaxy] = useState(true);
   const [interfaceVisible, setInterfaceVisible] = useState(true);
   const [instrument, setInstrument] = useState(null);
   const [objectPanel, setObjectPanel] = useState(null);
@@ -1758,6 +1962,9 @@ function Viewer() {
   stateRef.current.enterOutlook = switchOutlook;
   stateRef.current.cameraView = cameraView;
   stateRef.current.spinPreview = spinPreview;
+  stateRef.current.shadows = shadows;
+  stateRef.current.adapt = adapt;
+  stateRef.current.galaxy = galaxy;
   const labels = useRef({});
   const sceneBodies = extra ? [...bodies.filter(body => body.id !== extra.body.id), extra.body] : bodies;
   const selected = sceneBodies.find(body => body.id === selectedBodyId);
@@ -2035,6 +2242,19 @@ function Viewer() {
     setCameraView(id ? 'Nearby' : 'System');
   }
 
+  function shadowExample(id, utc) {
+    setTelescope(false);
+    setMode('');
+    setInstrument(null);
+    setLighting('Natural');
+    setShadows(true);
+    setSpinPreview(false);
+    setLayers(prev => ({ ...prev, Planets:true, 'Major Moons':true }));
+    seek(Date.parse(utc));
+    choose(id);
+    stateRef.current.cameraCommand = { type: 'sunlit', target: id };
+  }
+
   function locateMoon(row) {
     setTour(false);
     if (mode === 'demo' || (mode !== 'timeline' && rate !== 0)) seek(+date.current);
@@ -2263,7 +2483,8 @@ function Viewer() {
     </nav>
     {instrument === 'Explore' && <ExploreCatalog choose={id => { if (!localView) switchOutlook('system'); if (telescope) pick(id); else choose(id); setInstrument(null); }}
       showMission={showMission} showSatellite={showSatellite} showConstellation={showConstellation} close={() => setInstrument(null)} />}
-    {instrument && instrument !== 'Explore' && <aside className="fly-instruments fly-controls" aria-label={instrument}>
+    {instrument && instrument !== 'Explore' && <aside className="fly-instruments fly-controls" aria-label={instrument}
+      style={instrument === 'Lighting' ? {maxHeight:'calc(100% - var(--hud-time-height, 114px) - 44px)'} : undefined}>
       <header>
         <h2>{instrument}</h2><button type="button" aria-label="Close tool panel" onClick={() => setInstrument(null)}>×</button>
       </header>
@@ -2287,6 +2508,25 @@ function Viewer() {
         {lightingModes.map(([mode, name, description]) => <label key={mode} title={description}>
           <input type="radio" name="map-lighting" checked={lighting === mode} onChange={() => setLighting(mode)} /> {name}
         </label>)}
+        <hr style={{border:0,borderTop:"1px solid #ffffff26",margin:"8px 0"}} />
+        <label><input type="checkbox" checked={adapt} onChange={e => setAdapt(e.target.checked)} /> Auto exposure</label>
+        <label><input type="checkbox" checked={galaxy} onChange={e => setGalaxy(e.target.checked)} /> Milky Way</label>
+        <label><input type="checkbox" checked={shadows} disabled={lighting === 'Flood'}
+          onChange={e => setShadows(e.target.checked)} /> Eclipse shadows</label>
+        {lighting === 'Flood' && <small>Flood lighting removes surface shadows.</small>}
+        {!studio && localView && <>
+          <h3 style={{fontSize:15,margin:"10px 0 4px"}}>Explore eclipses</h3>
+          <div className="fly-tool-actions">
+            <button onClick={() => shadowExample('Earth','2024-04-08T18:17Z')}>Solar · 8 Apr 2024</button>
+            <button onClick={() => shadowExample('Moon','2025-03-14T06:59Z')}>Lunar · 14 Mar 2025</button>
+            <button onClick={() => shadowExample('Jupiter','2021-08-15T15:20Z')}>Jupiter · 15 Aug 2021</button>
+          </div>
+          <p className="fly-data-note">Examples pause time and inspection spin. Press Play to follow the shadow or Live to return to now. Shadows use true distances even at half moon spacing.</p>
+        </>}
+        <details><summary>Sky & shadow data</summary>
+          <p className="fly-data-note"><a href="https://svs.gsfc.nasa.gov/4851/" target="_blank" rel="noreferrer">NASA SVS · Deep Star Maps 2020 ↗</a> · 5,044 stars from XHIP via <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noreferrer">D3-Celestial ↗</a>. Brightness is illustrative.</p>
+          <p className="fly-data-note">Shadows use orbital positions and spherical bodies. Some moon orbits are estimates. Eclipse timing and colors are approximate.</p>
+        </details>
       </fieldset>}
       {instrument === 'Toolbox' && <>
         <div className="fly-tool-actions">
@@ -2482,7 +2722,9 @@ function Viewer() {
       {inspected.id==='Mars Reconnaissance Orbiter' && <p>High-resolution Mars-relative track Dec 2026 through 30 Jan 2027. Earlier samples only illustrate the transfer or Mars vicinity.</p>}
       {inspected.id==='Hubble Space Telescope' && !catalogPosition(inspected.id,+simDate,distancesAt(simDate),earthElements) && <p>{orbitLoading?'Loading Hubble orbit…':'No recent orbital elements for this date.'}</p>}
       {(inspected.id === 'Earth' || closeupRanges[inspected.id]) && <p className="fly-data-note">{inspected.id === 'Earth' ? 'Cloud' : 'Close-up'} texture adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
-      {inspected.id === 'Sun' && <p className="fly-data-note">NASA STEREO and SDO · 30 Dec 2011 · 304 Å. This ultraviolet map uses false color. The corona and loops are illustrative.</p>}
+      {inspected.id === 'Sun' && <p className="fly-data-note">NASA STEREO and SDO · 30 Dec 2011 · 304 Å. This ultraviolet map uses false color. The corona, flare timing and plasma loops are illustrative.</p>}
+      {localView && !studio && bodiesById[inspected.id] && <span key={inspected.id} style={{display:'block'}} className="fly-data-note"
+        ref={node => {stateRef.current.shadowLabel = node;}} />}
       <LightingCredit id={inspected.id} />
       <InspectorData item={inspected} telemetry={telemetry} sourceModel={textureIds.has(inspected.id) && inspected.id !== 'Sun' ? null : inspectedModel} />
 

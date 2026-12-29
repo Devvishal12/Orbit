@@ -8,7 +8,7 @@ import { MissionDesk } from './mission-desk.jsx';
 import { moonAttitude, rotationNote } from './moon-attitude.mjs';
 import { lightningWorlds, weatherState, updateWeather } from './planet-weather.mjs';
 import { ringBoundsKm, solarMeter, eclipseState, globeFragment, atmosphereFragment, ringFragment, surfaceEffectVertex, solarSurfaceFragment, coronaFragment } from './observatory-lighting.mjs';
-import { alignOrbitTrack, orbitTrackGeometry } from './orbit-track.mjs';
+import { alignOrbitTrack, orbitTrackGeometry, historyGeometry, syncTrail } from './orbit-track.mjs';
 import { SceneSourceModel, sceneModelFor, useSceneCatalog } from './scene-models.jsx';
 import { NasaModelLibrary } from './nasa-library.jsx';
 import { createTrackingFrame, flyToTarget, startTargetFlight, trackTarget } from './target-tracking.mjs';
@@ -1072,10 +1072,12 @@ const hasTail = body => Boolean(body.parent) || body.layer === 'Planets';
 
 function Tracks({ orbitDate, moonScale, selected, hovered, show, register, raycast, select, hover }) {
   const tracks = useMemo(() => bodies.filter(body => body.period).map(body => {
-    const geometry = orbitTrackGeometry(
-      orbitSamples(body, orbitDate).map(point => body.parent ? toMoonVector(body, point, moonScale) : spaceVector(point)),
-      hasTail(body), body.layer === 'Planets',
-    );
+    const geometry = hasTail(body)
+      ? historyGeometry(body.period, !body.parent, jd => {
+          const point = heliocentricPosition(body, jd);
+          return body.parent ? toMoonVector(body, point, moonScale) : spaceVector(point);
+        })
+      : orbitTrackGeometry(orbitSamples(body,orbitDate).map(point=>spaceVector(point)));
     return { body, geometry };
   }), [orbitDate, moonScale]);
 
@@ -1770,8 +1772,7 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
         }
       }
       const path = body.catalog ? catalogPath.current : paths.current[body.id];
-      if (path) {
-        alignOrbitTrack(path, locals[body.id] ?? positions[body.id], position);
+      if (path?.visible) {
         const emphasized = selected === body.id || hovered === body.id;
         if (body.parent) {
           const distance = camera.position.distanceTo(relative[body.parent]);
@@ -1783,8 +1784,12 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
         } else {
           const localFade = body.id===selected && isRockyCloseup(body)
             ? .15+.85*THREE.MathUtils.smoothstep(frontDistance/radius(body),5,30) : 1;
-          path.material.opacity = localFade * orbitOpacity * (emphasized ? 1 : hasTail(body) ? 0.97 : category==='All objects' ? .29 : .68);
+          path.material.opacity = localFade * orbitOpacity * (emphasized ? 1 : hasTail(body) ? 0.97 : category==='All objects' ? .41 : .68);
         }
+        if (path.material.opacity > .003) {
+          alignOrbitTrack(path, locals[body.id] ?? positions[body.id], position, jd);
+        }
+        if (hasTail(body)) syncTrail(path, body.parent ? 1.85 : emphasized ? 3.1 : 2.65);
       }
 
       const label = labels.current[body.id];

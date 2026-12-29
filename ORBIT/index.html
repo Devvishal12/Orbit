@@ -17,7 +17,6 @@ if(location.hash && !['#dashboard','#atlas'].includes(location.hash))location.re
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
 <main>
 <section class="hero">
-<canvas aria-hidden="true"></canvas>
 <div class="intro">
 <h1>Our Solar System<span>.</span></h1>
 <p>Trace the paths of eight planets, explore distant moons and watch the solar system move through time.</p>
@@ -62,14 +61,4 @@ if(location.hash && !['#dashboard','#atlas'].includes(location.hash))location.re
 <section class="block"><h2>Discovery lab</h2><div class="tiles"><article><h3>Compare diameters</h3><div id="sizes"></div><p id="ratio"></p></article><article><h3>Today in space history</h3><div id="history"></div></article></div></section>
 <footer><a href="#dashboard">ORBIT ↑</a><a href="https://earth-eta-six.vercel.app/">Earth Explorer ↗</a></footer>
 </main><script type="module" src="dashboard.js"></script>
-<script>
-const sky=document.querySelector('.hero > canvas'),ctx=sky.getContext('2d');
-function stars(){
- const w=sky.width=sky.clientWidth,h=sky.height=sky.clientHeight;
- for(let i=0;i<w*h/1700;i++){
- ctx.fillStyle='rgba(240,235,228,'+Math.random()*.75+')';
- ctx.beginPath();ctx.arc(Math.random()*w,Math.random()*h,.25+Math.random()**4,0,7);ctx.fill()
- }}
-stars();new ResizeObserver(stars).observe(sky.parentElement);
-</script>
 </body></html>

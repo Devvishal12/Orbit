@@ -155,10 +155,9 @@ html[data-atlas] body#dashboard .hero {
   padding-block: var(--space-96);
   overflow: hidden;
   text-align: left;
-  background-image: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--hero-glow, #ae7850) 9%, transparent), transparent 68%);
+  background-image: radial-gradient(ellipse at 77% 51%, color-mix(in srgb, #ae7850 12%, transparent), transparent 53%);
 }
 html[data-atlas] body#dashboard .hero::before { content: none; }
-html[data-atlas] body#dashboard .hero > canvas { opacity: .22; }
 html[data-atlas] body#dashboard .hero .intro { width: auto; container-type: inline-size; }
 html[data-atlas] body#dashboard .hero h1 { margin: 0; }
 html[data-atlas] body#dashboard .hero p {
@@ -419,8 +418,10 @@ html[data-atlas] body#dashboard #atlas .grid a img { background: var(--paper); }
   grid-column: 8 / -1;
   grid-row: 1;
   min-width: 0;
+  width: min(100%, 31rem);
+  justify-self: center;
   margin: 0;
-  aspect-ratio: 1.28;
+  aspect-ratio: 1.4;
 }
 #dashboard .hero-fan :is(img, canvas) {
   position: absolute;
@@ -441,5 +442,5 @@ html[data-atlas] body#dashboard #atlas .grid a img { background: var(--paper); }
   }
   #dashboard .hero .intro,
   #dashboard .hero-fan { grid-column: 1 / -1; }
-  #dashboard .hero-fan { grid-row: 2; }
+  #dashboard .hero-fan { grid-row: 2; width: min(94%, 25rem); }
 }

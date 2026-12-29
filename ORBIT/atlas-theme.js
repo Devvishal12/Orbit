@@ -92,7 +92,7 @@ setInterval(sync,30000);
 
   document.addEventListener('DOMContentLoaded',()=>{
     const body=document.body;
-    if(body.classList.contains('globe-home'))return;
+    if(body.id==='dashboard'||body.classList.contains('globe-home'))return;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const layer=document.createElement('div');
     layer.setAttribute('aria-hidden','true');

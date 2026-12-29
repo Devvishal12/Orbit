@@ -47,7 +47,7 @@ export async function mountHero(host, active) {
     bevelThickness: .018, bevelSegments: 3, curveSegments: 10 });
   const face = new ShapeGeometry(shape, 12);
   const positions = face.getAttribute('position'), uv = face.getAttribute('uv');
-  const glass = new MeshPhysicalMaterial({ color: 0x688194, metalness: .32, roughness: .19, clearcoat: 1 });
+  const glass = new MeshPhysicalMaterial({ color: 0x827266, metalness: .32, roughness: .19, clearcoat: 1 });
   textures.forEach((texture, i) => {
     const card = new Group(), side = i - 1;
     const imageGeometry = face.clone(), imageUV = imageGeometry.getAttribute('uv');
@@ -62,7 +62,7 @@ export async function mountHero(host, active) {
         #include <map_fragment>
         float sweep = smoothstep(.16, .23, vMapUv.y + .43 * vMapUv.x) *
           (1. - smoothstep(.26, .83, vMapUv.y + .43 * vMapUv.x));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.67,.83,.96), sweep * .16);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.88,.71,.56), sweep * .075);
       `);
     };
     const print = new Mesh(imageGeometry, image);

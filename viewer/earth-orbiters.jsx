@@ -20,7 +20,7 @@ export function orbitVector(ecliptic, earthRadius, trueScale) {
   return vector.setLength(radius);
 }
 
-function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, trails, selected, onSelect, ground, modelVisible, orbitRaycast, source, modelRadius }) {
+function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, trails, selected, onSelect, modelVisible, orbitRaycast, source, modelRadius }) {
   const group = useRef(), marker = useRef(), track = useRef();
   const last = useRef(null);
   const eye = useMemo(() => new THREE.Vector3(), []);
@@ -73,15 +73,6 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, tr
         syncTrail(node, selected ? 13 : 10, frame.current.wakeTime);
       }
     }
-    if (selected && ground.current && frame.current.globe) {
-      const shape = frame.current.globe;
-      // Place the subpoint in the same longitude/latitude coordinates as the Earth texture.
-      const phi = position.longitude + Math.PI;
-      const lat = position.latitude;
-      ground.current.set(-Math.cos(phi) * Math.cos(lat), Math.sin(lat), Math.sin(phi) * Math.cos(lat))
-        .multiplyScalar(earthRadius * 1.013).applyQuaternion(shape.spin).applyQuaternion(shape.tilt).add(earth);
-      frame.current.groundVisible = true;
-    }
   }, -0.25);
   const color = selected ? '#ffcb79' : '#7eddfa';
   return <group ref={group} visible={false}>
@@ -111,40 +102,25 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, tr
 }
 
 export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, trails, active, onSelect, modelId, orbitRaycast, sourceFor, modelRadius }) {
-  const ground = useRef(new THREE.Vector3());
-  const groundDot = useRef();
   const frame = useRef();
   useFrame(() => {
     const relative = relativeRef.current;
     frame.current = relative ? {
       earth: relative.relative.Earth,
       date: relative.date,
-      globe: relative.globe,
       horizon: relative.horizon,
       orbitOpacity: relative.orbitOpacity,
       measured: relative.measured,
       wakeTime: relative.wakeTime,
-      groundVisible: false,
     } : null;
   }, -0.55);
-  // The scene writes its transformed positions each frame. Draw the geographic
-  // subpoint after the per-satellite updates, in the same coordinate system.
-  useFrame(() => {
-    if (!groundDot.current) return;
-    groundDot.current.visible = Boolean(active && frame.current?.groundVisible);
-    if (groundDot.current.visible) groundDot.current.position.copy(ground.current);
-  });
   return <>
     {earthSatellites.filter(satellite => elements[satellite.id]).map(satellite => <SatelliteOrbit
       key={satellite.id} satellite={satellite} elements={elements[satellite.id]} frame={frame}
       trueScale={trueScale} earthRadius={earthRadius} trails={trails} selected={active?.id === satellite.id}
-      onSelect={onSelect} orbitRaycast={orbitRaycast} ground={ground}
+      onSelect={onSelect} orbitRaycast={orbitRaycast}
       source={sourceFor?.(satelliteCatalogId(satellite))}
       modelRadius={modelRadius?.(satelliteCatalogId(satellite))}
       modelVisible={modelId === satelliteCatalogId(satellite)} />)}
-    <mesh ref={groundDot} visible={false} raycast={() => null}>
-      <sphereGeometry args={[earthRadius * 0.033, 12, 8]} />
-      <meshBasicMaterial color="#ffc580" />
-    </mesh>
   </>;
 }

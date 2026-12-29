@@ -1793,7 +1793,6 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
             node.children[0].quaternion.copy(tilts[body.id]);
             globe.rotation.y = inspecting ? spin.angle : siderealAngle(body.id, jd);
           }
-          if (body.id === 'Earth') relativeRef.current.globe = { spin: globe.quaternion, tilt: globe.parent.quaternion };
           const meridian = globe.getObjectByName('referenceMeridian');
           if (meridian) meridian.visible = inspecting;
         }

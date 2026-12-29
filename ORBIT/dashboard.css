@@ -172,13 +172,13 @@ html[data-atlas] body#dashboard .hero .actions {
   margin-top: var(--space-24);
 }
 html[data-atlas] body#dashboard .hero .launch {
-  background: #ffb47e;
-  color: #18110d;
+  background: var(--home-accent);
+  color: var(--home-dark);
   border: 0;
   box-shadow: none;
   padding: var(--space-16) var(--space-24);
 }
-html[data-atlas] body#dashboard .hero .launch:hover { background: #ffc79f; }
+html[data-atlas] body#dashboard .hero .launch:hover { text-decoration: underline; }
 html[data-atlas] body#dashboard .hero .browse,
 html[data-atlas] body#dashboard .hero .browse:hover {
   border: 0;
@@ -237,8 +237,8 @@ html body#dashboard main :is(.hero, .field-guide, #lookup, #story, #story articl
   margin-block: 0;
   padding-block: var(--space-48);
 }
-#dashboard .hero { box-shadow: 0 0 0 100vmax var(--hero-base, transparent); clip-path: inset(0 -100vmax); }
 #dashboard .hero .intro { grid-column: 1 / span 10; }
+#dashboard .hero { box-shadow: 0 0 0 100vmax var(--hero-base, transparent); clip-path: inset(0 -100vmax); }
 #dashboard .hero h1 { text-wrap: wrap; }
 #dashboard .field-guide { align-items: center; row-gap: var(--space-24); }
 #dashboard .field-guide > :first-child { grid-column: span 8; }
@@ -349,3 +349,65 @@ html[data-atlas] body#dashboard :is(.orbit-bar, .orbit-bar button, .orbit-bar ti
   line-height: 1.5;
 }
 html[data-atlas] body#dashboard :is(time, .reading, #sizes span) { font-variant-numeric: tabular-nums; }
+
+/* Keep the homepage palette independent of the shared Atlas skin. */
+html[data-atlas] body#dashboard {
+  --home-accent: #ffb47e;
+  --home-dark: #181411;
+  --ink: #f6eee7;
+  --muted: #bdafa4;
+  --edge: #75685e;
+  --surface: var(--paper);
+  --site-header: var(--paper);
+  --hero-title: var(--ink);
+  --hero-accent: var(--ink);
+  --hero-copy: var(--muted);
+  --accent: var(--ink);
+  --gold: var(--ink);
+  --site-button: var(--paper);
+  --site-button-hover: var(--paper);
+  --site-button-text: var(--ink);
+  --site-shadow-color: var(--edge);
+  --relief: none;
+  accent-color: var(--home-accent);
+}
+html[data-atlas="light"] body#dashboard {
+  --ink: #241b16;
+  --muted: #67564b;
+  --edge: #8c796c;
+}
+html[data-atlas] body#dashboard :is(.tiles article, #story article, #atlas .grid a) {
+  background: var(--paper);
+}
+html[data-atlas] body#dashboard .tiles article { backdrop-filter: none; }
+html[data-atlas] body#dashboard :is(dialog, #hits, #lookup input, #sizes select, .scene .tag) {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--edge);
+}
+html[data-atlas] body#dashboard dialog::backdrop { background: rgb(0 0 0 / .55); }
+html[data-atlas] body#dashboard :is(p, small, time, #atlas .grid small, #story small, #sizes span) {
+  color: var(--muted);
+}
+html[data-atlas] body#dashboard #lookup input::placeholder { color: var(--muted); opacity: 1; }
+html[data-atlas] body#dashboard :is(button, dialog a, .tiles a) { color: var(--ink); }
+html[data-atlas] body#dashboard :is(.tiles a, dialog a):hover { text-decoration: underline; }
+html[data-atlas] body#dashboard :is(#directory, #atlas .grid a, #story article, .tiles article) { box-shadow: none; }
+html[data-atlas] body#dashboard #directory a:hover { background: transparent; text-decoration: underline; }
+html[data-atlas] body#dashboard .orbit-bar a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--home-accent);
+  text-decoration-thickness: 2px;
+}
+html[data-atlas="light"] body#dashboard .orbit-bar a[aria-current="page"] {
+  background: var(--home-accent);
+  text-decoration-color: currentColor;
+}
+html[data-atlas] body#dashboard .orbit-bar time::before { content: none; }
+html[data-atlas] body#dashboard .orbit-bar .palette {
+  color: var(--ink);
+  font-variant-emoji: text;
+  filter: grayscale(1);
+}
+html[data-atlas] body#dashboard .scene svg { stroke: var(--edge); }
+html[data-atlas] body#dashboard #atlas .grid a img { background: var(--paper); }

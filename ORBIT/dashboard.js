@@ -69,6 +69,10 @@ new ResizeObserver(()=>{canvas.width=canvas.height=Math.min(1400,canvas.clientWi
 new IntersectionObserver(([e])=>{visible=e.isIntersecting;draw(performance.now())}).observe(scene);
 for(const target of [motion,document])target.addEventListener(target===motion?'change':'visibilitychange',()=>draw(performance.now()));
 for(const name of ['Earth','Mars','Saturn','Jupiter'])$('#quick').append(button(name,()=>select(planets.find(p=>p.name===name))));
+$('.field-guide').addEventListener('orbit:guide-planet', event => {
+ const body=planets.find(candidate=>candidate.name===event.detail);
+ if(body&&body!==planet)select(body);
+});
 $('.tag').replaceWith(Object.assign(button('',()=>profile(planet)),{className:'tag'}));
 let day;
 function daily(){

@@ -28,6 +28,9 @@ if(location.hash && !['#dashboard','#atlas'].includes(location.hash))location.re
 <script type="module" src="home-hero-reveal.js"></script>
 <script type="module" src="home-hero-loader.js"></script>
 </section>
+<div class="scroll-content">
+<div class="scroll-chapter">
+<div class="scroll-stage">
 <section id="lookup"><input type="search" aria-label="Search the catalog" placeholder="Search planets, moons, asteroids, missions…"><button id="random">Surprise me ↗</button><div id="hits" hidden></div></section>
 <section class="field-guide" aria-labelledby="field-guide-title">
 <div><h2 id="field-guide-title">Orbital field guide</h2><div id="quick"></div></div>
@@ -39,6 +42,8 @@ if(location.hash && !['#dashboard','#atlas'].includes(location.hash))location.re
 <span class="tag">05 &nbsp; / &nbsp; Jupiter</span>
 </div>
 </section>
+</div>
+</div>
 <dialog><form method="dialog"><button aria-label="Close">×</button></form><article></article></dialog>
 <section class="block" id="story"><div class="row"><small>Daily field notes · 06:00 IST</small><div><button id="previous" aria-label="Previous story">←</button> <button id="next" aria-label="Next story">→</button></div></div><article aria-live="polite"><img alt=""><div><small></small><h2></h2><p></p><button>Open profile ↗</button></div></article></section>
 <section id="atlas">
@@ -61,5 +66,7 @@ if(location.hash && !['#dashboard','#atlas'].includes(location.hash))location.re
 <script type="module" src="observations.js"></script>
 <section class="block"><h2>Discovery lab</h2><div class="tiles"><article><h3>Compare diameters</h3><div id="sizes"></div><p id="ratio"></p></article><article><h3>Today in space history</h3><div id="history"></div></article></div></section>
 <footer><a href="#dashboard">ORBIT ↑</a><a href="https://earth-eta-six.vercel.app/">Earth Explorer ↗</a></footer>
+</div>
 </main><script type="module" src="dashboard.js"></script>
+<script type="module" src="home-scroll.js"></script>
 </body></html>

@@ -203,7 +203,7 @@ html body#dashboard :is(main, .layout-grid-overlay) {
   column-gap: var(--grid-gutter);
   padding-inline: var(--grid-margin);
 }
-html body#dashboard main > :is(section, footer) {
+html body#dashboard :is(main, .scroll-content, .scroll-stage) > :is(section, footer) {
   grid-column: 1 / -1;
   min-width: 0;
   margin-inline: 0;
@@ -395,4 +395,88 @@ html[data-atlas] body#dashboard #atlas .grid a img { background: var(--paper); }
   #dashboard .hero .intro,
   #dashboard .hero-fan { grid-column: 1 / -1; }
   #dashboard .hero-fan { grid-row: 2; width: min(94%, 25rem); }
+}
+
+/* The chapter wrappers keep the existing page grid in both motion modes. */
+#dashboard :is(.scroll-content, .scroll-chapter, .scroll-stage) {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: subgrid;
+  column-gap: var(--grid-gutter);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-atlas] body#dashboard[data-scroll-motion] .hero {
+    isolation: isolate;
+    overflow: visible;
+  }
+  html[data-atlas] body#dashboard[data-scroll-motion] .hero::before {
+    content: "";
+    inset: -10% calc(-1 * var(--grid-margin));
+    width: auto;
+    height: auto;
+    background: #f6eee7;
+    opacity: var(--scroll-light, 0);
+    animation: none;
+    transform: translateY(var(--scroll-back, 0px));
+    pointer-events: none;
+    z-index: -1;
+  }
+  #dashboard[data-scroll-motion] .hero .intro::before {
+    content: "";
+    position: absolute;
+    --scrim-feather: 32px;
+    inset: -40px;
+    z-index: -1;
+    background: #151214;
+    mask-image:
+      linear-gradient(to right, transparent, #000 var(--scrim-feather), #000 calc(100% - var(--scrim-feather)), transparent),
+      linear-gradient(to bottom, transparent, #000 var(--scrim-feather), #000 calc(100% - var(--scrim-feather)), transparent);
+    mask-composite: intersect;
+    opacity: var(--scroll-scrim, 0);
+    pointer-events: none;
+  }
+  #dashboard[data-scroll-motion] .hero .hero-fan {
+    transform: translateY(var(--scroll-front, 0px));
+  }
+  #dashboard[data-scroll-motion] .scroll-content {
+    --paper: #f6eee7;
+    --surface: var(--paper);
+    --ink: #241b16;
+    --muted: #67564b;
+    --edge: #8c796c;
+    --gold: var(--ink);
+    --accent: var(--ink);
+    --site-button: var(--paper);
+    --site-button-hover: var(--paper);
+    --site-button-text: var(--ink);
+    --site-shadow-color: var(--edge);
+    background: var(--paper);
+    box-shadow: 0 0 0 100vmax var(--paper);
+    clip-path: inset(0 -100vmax);
+    color: var(--ink);
+    color-scheme: light;
+  }
+  html[data-atlas="light"] #dashboard[data-scroll-motion] .hero .intro::before {
+    background: #f6eee7;
+  }
+  #dashboard[data-scroll-motion] .scroll-chapter[data-pinned] {
+    display: block;
+  }
+  #dashboard[data-scroll-motion] .scroll-chapter[data-pinned]::after {
+    content: "";
+    display: block;
+    height: var(--scroll-screen);
+  }
+  #dashboard[data-scroll-motion] .scroll-chapter[data-pinned] .scroll-stage {
+    position: sticky;
+    grid-template-columns: var(--grid-tracks);
+    top: var(--scroll-header);
+    min-height: calc(var(--scroll-screen) - var(--scroll-header));
+    align-content: center;
+    align-self: start;
+  }
+  @media (max-width: 760px) {
+    #dashboard[data-scroll-motion] .hero .intro::before { --scrim-feather: 12px; inset: -24px -16px; }
+  }
 }

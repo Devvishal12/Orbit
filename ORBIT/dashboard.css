@@ -130,3 +130,222 @@ dialog a{color:#ffbd85}
 #sizes span{font:12px monospace}
 footer{display:flex;justify-content:space-between;border-top:1px solid var(--edge);padding:30px var(--pad);font-size:14px}
 @media(max-width:650px){#story article{display:block;padding:22px}#story img{height:185px;margin-bottom:18px}#story .row small{max-width:50%}#sizes div{grid-template-rows:auto 116px auto}#sizes img{max-width:110px}}
+
+/* Give the dashboard's entry point its own screen. */
+html[data-atlas] body#dashboard .orbit-bar {
+  min-height: 56px;
+}
+html[data-atlas] body#dashboard .orbit-bar button,
+html[data-atlas] body#dashboard .orbit-bar button:hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: inherit;
+  transform: none;
+}
+html[data-atlas] body#dashboard .orbit-bar button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+html[data-atlas] body#dashboard .hero {
+  display: grid;
+  align-items: center;
+  min-height: calc(100vh - 56px);
+  min-height: calc(100svh - 56px);
+  padding-block: var(--space-96);
+  overflow: hidden;
+  text-align: left;
+  background-image: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--hero-glow, #ae7850) 9%, transparent), transparent 68%);
+}
+html[data-atlas] body#dashboard .hero::before { content: none; }
+html[data-atlas] body#dashboard .hero > canvas { opacity: .22; }
+html[data-atlas] body#dashboard .hero .intro { width: auto; container-type: inline-size; }
+html[data-atlas] body#dashboard .hero h1 { margin: 0; }
+html[data-atlas] body#dashboard .hero p {
+  max-width: 48ch;
+  margin: var(--space-24) 0 0;
+}
+html[data-atlas] body#dashboard .hero .actions {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-16);
+  margin-top: var(--space-24);
+}
+html[data-atlas] body#dashboard .hero .launch {
+  background: #ffb47e;
+  color: #18110d;
+  border: 0;
+  box-shadow: none;
+  padding: var(--space-16) var(--space-24);
+}
+html[data-atlas] body#dashboard .hero .launch:hover { background: #ffc79f; }
+html[data-atlas] body#dashboard .hero .browse,
+html[data-atlas] body#dashboard .hero .browse:hover {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  padding: var(--space-4) 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  transform: none;
+}
+html[data-atlas] body#dashboard .field-guide .scene {
+  position: relative;
+  inset: auto;
+  transform: none;
+  isolation: isolate;
+  z-index: 0;
+  width: 100%;
+  margin: 0;
+}
+
+#dashboard {
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-48: 48px;
+  --space-96: 96px;
+  --grid-columns: 12;
+  --grid-gutter: var(--space-24);
+  --grid-margin: calc(var(--space-48) + var(--space-24));
+  --grid-tracks: repeat(var(--grid-columns), minmax(0, 1fr));
+  --pad: var(--grid-margin);
+}
+html body#dashboard :is(main, .orbit-bar, .layout-grid-overlay) {
+  display: grid;
+  grid-template-columns: var(--grid-tracks);
+  column-gap: var(--grid-gutter);
+  padding-inline: var(--grid-margin);
+}
+html body#dashboard main > :is(section, footer) {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+html body#dashboard main :is(.hero, .field-guide, #lookup, #story, #story article, #atlas, .block, .grid, .tiles, footer) {
+  display: grid;
+  grid-template-columns: subgrid;
+  column-gap: var(--grid-gutter);
+}
+#dashboard main :is(.block > *, #atlas > *, #story article > *) { min-width: 0; }
+#dashboard main :is(.block > *, #atlas > *) { grid-column: 1 / -1; }
+#dashboard main p { max-inline-size: 60ch; overflow-wrap: anywhere; }
+#dashboard main :is(.block, #atlas, .field-guide) {
+  margin-block: 0;
+  padding-block: var(--space-48);
+}
+#dashboard .hero { box-shadow: 0 0 0 100vmax var(--hero-base, transparent); clip-path: inset(0 -100vmax); }
+#dashboard .hero .intro { grid-column: 1 / span 10; }
+#dashboard .hero h1 { text-wrap: wrap; }
+#dashboard .field-guide { align-items: center; row-gap: var(--space-24); }
+#dashboard .field-guide > :first-child { grid-column: span 8; }
+#dashboard .field-guide > .scene { grid-column: span 4; }
+#dashboard #lookup { margin-block: var(--space-48) 0; row-gap: var(--space-8); }
+#dashboard #lookup input { grid-column: 1 / -4; min-width: 0; padding: var(--space-16); }
+#dashboard #lookup button#random { grid-column: -4 / -1; padding: var(--space-8) var(--space-16); }
+#dashboard #hits { grid-column: 1 / -1; }
+#dashboard :is(#atlas, .block) :is(.grid, .tiles) { row-gap: var(--space-24); margin-top: var(--space-24); grid-auto-flow: row; }
+#dashboard :is(.grid > a, .tiles > article) { grid-column: span 4; min-width: 0; }
+#dashboard .tiles:has(> :last-child:nth-child(2)) > article { grid-column: span 6; }
+#dashboard .tiles article { padding: var(--space-24); overflow-wrap: anywhere; }
+#dashboard #story article { padding: 0; margin-top: var(--space-16); row-gap: var(--space-24); }
+#dashboard #story article > img { grid-column: span 5; }
+#dashboard #story article > div { grid-column: span 7; padding: var(--space-24); }
+#dashboard footer { padding-block: var(--space-24); row-gap: var(--space-16); }
+#dashboard footer > :first-child { grid-column: 1 / span 2; justify-self: start; }
+#dashboard footer > :last-child { grid-column: -5 / -1; justify-self: end; }
+#dashboard .orbit-bar { padding-block: var(--space-8); row-gap: var(--space-8); }
+#dashboard .orbit-bar .wordmark { grid-column: 1 / span 2; gap: var(--space-8); }
+#dashboard .orbit-bar .primary { grid-column: 3 / span 6; gap: var(--space-24); }
+#dashboard .orbit-bar time { grid-column: 9 / span 2; justify-self: end; }
+#dashboard .orbit-bar .palette { grid-column: 11; justify-self: end; }
+#dashboard .orbit-bar .sections { grid-column: 12; justify-self: end; white-space: nowrap; }
+#dashboard .orbit-bar button { padding: var(--space-8); }
+#dashboard .block > small { margin-bottom: var(--space-8); }
+#dashboard .tiles h3 { margin-bottom: var(--space-8); }
+#dashboard :is(.reading, .tiles p) { margin-block: var(--space-8); }
+#dashboard .reading { padding-block: var(--space-8); }
+#dashboard :is(#sky, #dist) { margin-top: var(--space-16); }
+#dashboard #sizes { gap: var(--space-8); }
+#dashboard #atlas .grid a { gap: var(--space-8); padding-bottom: var(--space-24); }
+#dashboard #atlas .grid a :is(strong, small) { margin-inline: var(--space-24); }
+#dashboard #quick { gap: var(--space-8); margin-top: var(--space-24); }
+#dashboard .layout-grid-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+}
+#dashboard .layout-grid-overlay span {
+  background: #50baff1c;
+  border-inline: 1px solid #50baff80;
+}
+@media (max-width: 1100px) {
+  #dashboard .orbit-bar .primary { display: none; }
+}
+@media (max-width: 760px) {
+  #dashboard { --grid-columns: 4; --grid-margin: 20px; }
+  #dashboard .hero .intro { grid-column: 1 / -1; }
+  #dashboard .orbit-bar :is(.wordmark, time, .palette, .sections) { grid-column: auto; }
+  #dashboard .orbit-bar .wordmark { white-space: nowrap; }
+  #dashboard .orbit-bar time { white-space: nowrap; }
+  #dashboard .field-guide > :is(:first-child, .scene),
+  #dashboard #story article > *,
+  #dashboard :is(.grid, .tiles) > :is(a, article),
+  #dashboard .tiles:has(> :last-child:nth-child(2)) > article,
+  #dashboard #lookup :is(input, button#random) { grid-column: 1 / -1; }
+  #dashboard footer > :last-child { grid-column: 3 / -1; }
+}
+@media (max-width: 360px) {
+  #dashboard .orbit-bar .wordmark { grid-column: span 2; }
+  #dashboard .orbit-bar time { display: none; }
+}
+#dashboard .field-guide .scene { overflow: clip; }
+#dashboard .field-guide .tag { right: var(--space-8); }
+
+/* Dashboard typography uses one family and three roles above the fold. */
+html[data-atlas] body#dashboard {
+  --dashboard-font: DM, sans-serif;
+  --body: var(--dashboard-font);
+  --type-hero: clamp(1.5rem, 10cqi, 7rem);
+  --type-section: 1.5rem;
+  --type-body: 1rem;
+  --type-label: .8125rem;
+  font-family: var(--dashboard-font);
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+html[data-atlas] body#dashboard :is(h1, h2, h3, h4, .grid strong) {
+  /* The shared Atlas theme sets these headings with !important. */
+  font-family: var(--dashboard-font) !important;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+}
+html[data-atlas] body#dashboard .hero h1 {
+  font-size: var(--type-hero);
+  line-height: 1.04;
+  letter-spacing: -.05em;
+}
+html[data-atlas] body#dashboard :is(h2, h3, .grid strong) {
+  font-size: var(--type-section);
+}
+html[data-atlas] body#dashboard :is(p, button, input, select, footer, .actions, .wordmark, .reading) {
+  font-family: var(--dashboard-font);
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+html[data-atlas] body#dashboard p,
+html[data-atlas] body#dashboard :is(input, select) {
+  font-weight: 400;
+}
+html[data-atlas] body#dashboard :is(button, .actions) { font-weight: 600; }
+html[data-atlas] body#dashboard :is(.orbit-bar, .orbit-bar button, .orbit-bar time, small, .tag, .row a, #sizes span, .hero .browse) {
+  font-family: var(--dashboard-font);
+  font-size: var(--type-label);
+  line-height: 1.5;
+}
+html[data-atlas] body#dashboard :is(time, .reading, #sizes span) { font-variant-numeric: tabular-nums; }

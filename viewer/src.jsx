@@ -33,7 +33,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { au, bodies, day, distancesAt, ephemerisAt, j2000, julianDate, measureDistance, orbitSamples, orientations, orbitalTangent, observerAxes, heliocentricPosition } from './ephemeris.mjs';
 import { asteroidBelt, beltPosition, catalogMissions, catalogPosition, CELESTIAL_REGISTRY, missionById, registerBeltAsteroid, satelliteCatalogId, satellitesById } from './celestial-registry.mjs';
 import { InspectorData, paintTelemetry } from './inspector.jsx';
-import { Horizon, initialTelescope, observationRotation, surfaceCamera, surfaceFrame, TelescopeControls, TelescopeHud, TelescopeSurface, zoomTelescope } from './telescope.jsx';
+import { Horizon, initialTelescope, observationRotation, surfaceCamera, surfaceFrame, TelescopeControls, TelescopeHud, zoomTelescope, skyTime, skyOffsets, skyMoonAttitude, radii, updateSky } from './telescope.jsx';
 import { loadArchiveModel, CloseupModel, isRockyCloseup, spacecraftRadius, spacecraftSpanMeters } from './closeup-model.jsx';
 import { StudioCamera, FlightPanel, makeStudio } from './studio.jsx';
 import { Tracking } from './tracking.jsx';
@@ -488,6 +488,7 @@ function Bodies({ tier, largeMaps, motion, studio, sunPosition, register, radius
   useFrame(({ camera },dt) => {
     const halo = corona.current;
     if (!halo || !halo.parent.visible) return;
+    halo.visible=!motion.current.telescopeView;
     halo.quaternion.copy(camera.quaternion);
     const uniforms = halo.material.uniforms;
     if (!reducedSpaceMotion.matches) uniforms.phase.value += Math.min(dt,.1);
@@ -791,7 +792,7 @@ function SurveySky({ tracking, motion }) {
     dust.current.visible = motion.current.galaxy;
     dust.current.material.uniforms.gain.value = gain*gain;
   },-1);
-  if (survey === false) return <DistantStars tracking={tracking} />;
+  if (survey === false) return motion.current.telescopeView ? null : <DistantStars tracking={tracking} />;
   if (!survey) return null;
   return <group ref={field}>
     <group rotation={[-23.4392911*Math.PI/180,0,0]}>
@@ -907,7 +908,7 @@ function OrbitBody({ tier, motion, highDefinition, body, register, size, sunPosi
   const atmosphere = atmosphereColors[body.id];
   const generatedRock = isRockyCloseup(body) && archive?.illustration;
   const feature = highlights[body.id]?.[0];
-  const active = detailed && visible && (feature==='aurora' || feature==='plumes') && motion.current.effects[feature];
+  const active = detailed && !motion.current.telescopeView && visible && (feature==='aurora' || feature==='plumes') && motion.current.effects[feature];
 
   const solarDisc = useRef();
   const solarUniforms = useMemo(() => body.id === 'Sun' ? {
@@ -937,7 +938,12 @@ function OrbitBody({ tier, motion, highDefinition, body, register, size, sunPosi
   useFrame(({camera,size:viewport})=>{
     if (detailed || !visible || !group.current) return;
     if (!generatedRock && !moonRanges[body.id] && body.id!=='Moon') return;
-    const span = size*viewport.height / Math.max(1e-14,camera.position.distanceTo(group.current.position));
+    if (motion.current.telescopeView) {
+      const sky=motion.current.scopeFrame;
+      const obj=sky?.data.get(body.id);
+      if(!obj?.visibility || obj.ray.dot(sky.look)<Math.cos(Math.min(Math.PI,camera.fov*Math.PI/180*Math.max(1,camera.aspect)+obj.radius)))return;
+    }
+    const span = size*viewport.height*(motion.current.telescopeView ? camera.projectionMatrix.elements[5] : 1) / Math.max(1e-14,camera.position.distanceTo(group.current.position));
     const threshold = tier === 'Low' ? 18 : tier === 'Balanced' ? 10 : 6;
     if (!resolved && span > threshold) setResolved(true);
     else if (resolved && span < threshold*.48) setResolved(false);
@@ -1014,7 +1020,7 @@ function OrbitBody({ tier, motion, highDefinition, body, register, size, sunPosi
           </mesh>}
         </SceneSourceModel>}
       </group>
-      {detailed && body.id==='Sun' && <SolarLoops size={size}/> }
+      {detailed && !motion.current.telescopeView && body.id==='Sun' && <SolarLoops size={size}/> }
       {body.id === 'Pluto'  && <ReferenceMeridian size={size} />}
       {atmosphere && <mesh raycast={() => null}>
         <sphereGeometry args={[size * (1 + thickness), nearby ? 48 : 24, nearby ? 48 : 16]} />
@@ -1022,7 +1028,7 @@ function OrbitBody({ tier, motion, highDefinition, body, register, size, sunPosi
           blending={THREE.AdditiveBlending} transparent depthWrite={false} />
       </mesh>}
       </group>
-      {rings && detailed && saturn && <IceGrains size={size}/>}
+      {rings && detailed && !motion.current.telescopeView && saturn && <IceGrains size={size}/>}
       {rings && <mesh ref={ringMesh} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
         <ringGeometry args={[size * rings[0], size * rings[1], nearby ? (tier==="Low" ? 144 : 320) : 64]} />
         <shaderMaterial ref={ringMaterial} vertexShader={surfaceEffectVertex} fragmentShader={ringFragment}
@@ -1156,11 +1162,10 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
   const skyGain = useMemo(skyAdaptation, []);
   useEffect(() => () => { gl.toneMappingExposure = 1.05; stateRef.current.glare = 0; }, [gl, stateRef]);
   const surface = useMemo(surfaceFrame, []);
+  const orientationFrame = useMemo(surfaceFrame, []);
   const orientMoon = useMemo(moonAttitude, []);
-  const horizon = useRef();
-  const skyGround = useRef();
   const groundTextures = usePlanetSurfaces(telescope && (selected!=='Venus'||stateRef.current.venus==='Radar') ? selected : null, telescope);
-  const horizonUniforms = useMemo(() => ({ zenith: { value: surface.zenith }, tint: { value: new THREE.Color() } }), [surface]);
+
   const interaction = useRef({ pointer: null, active: false, idleUntil: 0 });
   const telescopeState = useRef(null);
   telescopeState.current = { telescope, site, adjustSite };
@@ -1254,6 +1259,7 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
       const key = event.key.toLowerCase();
       const current = telescopeState.current;
       if (current.telescope) {
+        if(event.target.closest?.('input,button,select,textarea,[contenteditable]'))return;
         const pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
         if (pan) {
           current.adjustSite(previous => ({
@@ -1309,7 +1315,7 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
       const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
       pointer.x = event.clientX; pointer.y = event.clientY;
       current.adjustSite(previous => ({
-        az: THREE.MathUtils.euclideanModulo(previous.az - dx * degrees, 360),
+        az: THREE.MathUtils.euclideanModulo(previous.az - dx * degrees / Math.max(.05,Math.cos(previous.alt*Math.PI/180)), 360),
         alt: THREE.MathUtils.clamp(previous.alt + dy * degrees, 0, 90),
       }));
     };
@@ -1354,7 +1360,9 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
   useFrame(({ size }, delta) => {
     const { date, focused, seekRevision, spinPreview } = stateRef.current;
     const jd = julianDate(date.current);
-    const { offsets, vectors } = ephemerisAt(jd);
+    const skyEpoch=telescope ? skyTime(date.current) : null;
+    const { offsets, vectors } = ephemerisAt(skyEpoch ? skyEpoch.ut+j2000 : jd);
+    if(skyEpoch)skyOffsets(skyEpoch,sceneBodies,offsets,vectors);
     const catalogNow=extra && catalogState(extra.result, catalogEpoch(date.current));
     if (extra) offsets[extra.body.id] = catalogVector(catalogNow) ?? extra.vector;
     const frame = basis.current;
@@ -1664,18 +1672,20 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
     if (telescope && selectedBody) {
       const period = CELESTIAL_REGISTRY.get(selected)?.siderealRotationHours;
       if (selectedBody.parent) {
-        orientMoon(surface.rotation,selectedBody,date.current,offsets[selected],catalogNow?.velocity);
-        surfaceCamera(camera,surface,site,surface.rotation,0,selectedRadius);
+        skyMoonAttitude(orientMoon,surface.rotation,selectedBody,date.current,offsets[selected],catalogNow?.velocity,skyEpoch);
+        surfaceCamera(camera,surface,site,surface.rotation,0,selectedRadius,selected);
       } else {
-        const axes=observerAxes(selected,date.current);
+        const axes=observerAxes(selected,selected==='Earth'?date.current:skyEpoch);
         const angle=period ? ((jd-j2000)*24/period%1)*Math.PI*2 : 0;
         surfaceCamera(camera,surface,site,axes ? observationRotation(surface,axes) : tilts[selected] ?? identity,
-          axes ? 0 : angle,selectedRadius);
+          axes ? 0 : angle,selectedRadius,selected);
       }
-      skyGround.current?.quaternion.copy(surface.groundRotation);
-      horizon.current?.position.copy(camera.position);
-      const atmosphere = globeDetails[selected]?.atmosphere ?? (selected === 'Titan' ? '#cf9866' : null);
-      horizonUniforms.tint.value.set(atmosphere ?? '#000');
+      // The telescope is fixed to the local sky, independent of the
+      // survey's optional camera drift and cinematic transitions.
+      tracking.sky.identity();
+      updateSky(surface,camera,site,selectedBody,sceneBodies,relative,vectors,skyEpoch,show);
+      stateRef.current.scopeFrame=surface;
+      stateRef.current.readSky?.(surface,performance.now());
     } else controls.update();
     if (!telescope && focused && selected && controls.target.lengthSq() > 0) {
       camera.position.sub(controls.target);
@@ -1749,6 +1759,7 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
     stateRef.current.starGain = auto && stateRef.current.adaptSky
       ? skyGain(camera,focused && !telescope && relative[selected],relative.Sun,selectedRadius,glare,delta,reducedMotion)
       : 1-.93*glare;
+    if(telescope)stateRef.current.starGain=surface.starGain??0;
     gl.toneMappingExposure = 1.05 * (1 - .58*glare) * 2**(stateRef.current.ev || 0);
     light.current.position.copy(sunPosition);
     fill.current.intensity = lighting === 'Shadow' ? 0 : lighting === 'Flood' ? 2.65 : selectedCraft ? .55 : .16;
@@ -1765,7 +1776,7 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
     const fy = front ? (1-frontPixel.y)*size.height/2 : 0;
     if (frontRadius > 24) discs.push({x:fx,y:fy,r:frontRadius, foreground:true});
     if(!studio&&!telescope)relativeRef.current.discs=discs;
-    scene.getObjectByName('asteroids').visible = layers.Asteroids && ['All objects', 'Planets', 'Asteroids'].includes(category);
+    scene.getObjectByName('asteroids').visible = !telescope && layers.Asteroids && ['All objects', 'Planets', 'Asteroids'].includes(category);
 
     const spin = inspection.current;
     const inspectionBody = !telescope && !activeSatellite && focused && selected !== 'Sun' && orientations[selected] ? selected : null;
@@ -1786,17 +1797,36 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
     for (const body of sceneBodies) {
       const position = relative[body.id];
       const node = nodes.current[body.id];
+      const observed=telescope ? surface.data.get(body.id) : null;
       if (node) {
         node.position.copy(position);
-        // Never resize a globe as the camera moves. Subpixel bodies use the label marker.
+        // Only the rings of the observing planet belong above its horizon.
+        node.visible=telescope ? (body.id===selected ? !!ringSizes[selected] : !!observed?.visibility) : show(body);
+        node.children[0].children[0].visible=!telescope || body.id!==selected;
+        const shape=radii[body.id];
+        if(shape) {
+          const scale=node.children[0].children[0].scale;
+          if(telescope)scale.set(shape[0]/body.radius,shape[1]/body.radius,shape[0]/body.radius);
+          else if(scale.x!==1)scale.setScalar(1);
+        }
         const orientation = orientations[body.id];
-        if (body.parent && node.visible && (selected===body.id || studio ||
+        if (body.parent && node.visible && (selected===body.id || studio || telescope && (site.target===body.id || observed.radius>.0003) ||
             camera.position.distanceTo(position)<radius(body)*size.height)) {
-          orientMoon(node.children[0].quaternion,body,date.current,offsets[body.id],catalogNow?.velocity);
+          skyMoonAttitude(orientMoon,node.children[0].quaternion,body,date.current,offsets[body.id],catalogNow?.velocity,skyEpoch);
         } else if (orientation) {
           const globe = node.children[0].children[0];
           const inspecting = spin.body === body.id;
-          globe.rotation.y = inspecting ? spin.angle : siderealAngle(body.id, jd);
+          if(telescope && body.id!=='Sun') {
+            const delay=surface.delays.get(body.id)??0;
+            const axes=observerAxes(body.id,body.id==='Earth'?new Date(+date.current-delay*86400000):delay?skyEpoch.AddDays(-delay):skyEpoch);
+            if(axes){
+              node.children[0].quaternion.copy(observationRotation(orientationFrame,axes));
+              globe.rotation.y=0;
+            }
+          } else {
+            node.children[0].quaternion.copy(tilts[body.id]);
+            globe.rotation.y = inspecting ? spin.angle : siderealAngle(body.id, jd);
+          }
           if (body.id === 'Earth') relativeRef.current.globe = { spin: globe.quaternion, tilt: globe.parent.quaternion };
           const meridian = globe.getObjectByName('referenceMeridian');
           if (meridian) meridian.visible = inspecting;
@@ -1842,7 +1872,7 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
       if (!pinpoint) labelPosition.addScaledVector(offset.setFromMatrixColumn(camera.matrixWorld, 1),
         bodySize * (body.id === 'Saturn' ? 2.2 : 1.32));
       projection.copy(labelPosition).project(camera);
-      const skyVisible = !telescope || (body.id !== selected && labelPosition.clone().sub(camera.position).dot(surface.zenith) >= 0);
+      const skyVisible = !telescope || (body.id !== selected && observed?.visibility>0 && observed.alt>=0);
       const wideField=camera.position.distanceTo(controls.target)>18;
       const minor=!textureIds.has(body.id) && !body.parent;
       const behindFocus = frontRadius > 24 && body.id !== selected && camera.position.distanceTo(position) > frontDistance &&
@@ -1886,9 +1916,7 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
       </SceneSourceModel>
       {run?.kind==='burn' && <Thrusters run={run}/>}
     </group>}
-    {telescope && <Horizon meshRef={horizon} uniforms={horizonUniforms} />}
-    {telescope && selected && <TelescopeSurface key={selected} meshRef={skyGround}
-      radius={craftSize ?? (selected.startsWith('belt-') ? 0.003 : radius(sceneBodies.find(body => body.id === selected) ?? bodies[0]))}
+    {telescope && selected && <Horizon key={selected} frame={surface} body={selected} count={sceneBodies.length}
       texture={groundTextures.details[selected] ?? groundTextures.previews[selected]}
       color={sceneBodies.find(body => body.id === selected)?.color ?? '#a29787'} />}
     {layers.Constellations && <Constellations relativeRef={relativeRef} labels={constellationLabels} visibility={constellationVisibility} tracking={tracking} />}
@@ -1930,8 +1958,8 @@ function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, ho
         select={id => {
           const body = id === extra?.body.id ? extra.body : bodiesById[id];
         if (show(body) && (!telescope || (id !== selected && relativeRef.current?.relative[id]?.clone()
-          .sub(camera.position).dot(surface.zenith) >= 0))) select(id);
-        }} hover={hover} show={body => (!telescope || body.id !== selected) && show(body)} lighting={lighting} earthTexture={earthTexture} highDefinition={highDefinition} detailId={studio?(studio.mode===0?'Earth':studio.a):selected} parentId={detailParent} sourceModels={sourceModels} />
+          .sub(camera.position).dot(surface.zenith) >= 0 && surface.data.get(id)?.visibility>0))) select(id);
+        }} hover={hover} show={body => (!telescope || body.id !== selected || !!ringSizes[body.id]) && show(body)} lighting={lighting} earthTexture={earthTexture} highDefinition={highDefinition} detailId={telescope?site.target:studio?(studio.mode===0?'Earth':studio.a):selected} parentId={detailParent} sourceModels={sourceModels} />
     </Suspense>
   </>;
 }
@@ -2137,7 +2165,17 @@ function Viewer() {
     ...(selectedBodyId?.startsWith('belt-') ? [CELESTIAL_REGISTRY.get(selectedBodyId)] : []),
     ...(extra && ![...telescopeWorlds, ...telescopeMoons].some(body => body.id === extra.body.id) ? [extra.body] : []),
   ].filter(Boolean), [selectedBodyId, extra]);
-  const adjustSite = change => setSite(previous => ({ ...previous, ...(typeof change === 'function' ? change(previous) : change) }));
+  const savedSites=useRef(new Map());
+  const adjustSite = change => setSite(previous => {
+    const sky=stateRef.current.scopeFrame;
+    const start=previous.target && sky ? {...previous,az:sky.az,alt:sky.alt} : previous;
+    const next=typeof change==='function'?change(start):change;
+    const pan=next.az!=null || next.alt!=null;
+    return {...start,...(pan?{target:''}:{}),...next};
+  });
+  useEffect(()=>{
+    if(telescope && selectedBodyId)savedSites.current.set(selectedBodyId,{lat:site.lat,lon:site.lon});
+  },[selectedBodyId,telescope,site.lat,site.lon]);
 
   const [cameraView, setCameraView] = useState('System');
   const [mapVisible, setMapVisible] = useState(true);
@@ -2233,6 +2271,7 @@ function Viewer() {
   stateRef.current.spinPreview = spinPreview;
   stateRef.current.shadows = shadows;
   stateRef.current.effects = activity;
+  stateRef.current.telescopeView = telescope;
   stateRef.current.adapt = adapt;
   stateRef.current.adaptSky = adaptSky;
   stateRef.current.photo = photo;
@@ -2276,7 +2315,7 @@ function Viewer() {
     }
     choose(body.id);
     setIdentified(null);
-    setSite(initialTelescope);
+    setSite({...initialTelescope,...savedSites.current.get(body.id)});
     setTelescope(true);
     if (!telescope) setInstrument(null);
   }
@@ -2328,6 +2367,7 @@ function Viewer() {
       setMoonStatus('Position from JPL Horizons');
       if (pendingFocus.current === requestedMoon.id) {
         pendingFocus.current = null;
+        if(stateRef.current.telescopeView)setSite({...initialTelescope,...savedSites.current.get(requestedMoon.id)});
         setSelected(requestedMoon.id);
         setFocused(true);
         setCameraView('Nearby');
@@ -2767,10 +2807,13 @@ function Viewer() {
       </>;
 
   const shooting = photo && localView && !telescope && !studio && !replay && !nasaLibrary;
-  const visibleLayers = useMemo(()=>shooting || run ? {
+  const visibleLayers = useMemo(()=>telescope && !site.guides ? {
+    ...layers, Labels:false, Icons:false, Orbits:false, Trails:false, Spacecraft:false,
+    'Earth Orbiters':false, 'Gentle Star Drift':false, Constellations:false, 'Constellation boundaries':false,
+  } : shooting || run ? {
     ...layers, Labels:false, Icons:false, Orbits:shooting && photoPaths, Trails:shooting && photoPaths,
     'Gentle Star Drift':false, Constellations:false, 'Constellation boundaries':false, 'Oort Cloud':false,
-  } : layers,[shooting,photoPaths,layers,run]);
+  } : layers,[shooting,photoPaths,layers,run,telescope,site.guides]);
   stateRef.current.showPanel = !shooting && interfaceVisible && inspected && !instrument;
   stateRef.current.showHud = !shooting && interfaceVisible;
   const inspectedModel=inspected&&sceneModelFor(sourceModels,inspected.id,inspected.name,sourceCategory(inspected));
@@ -2795,7 +2838,7 @@ function Viewer() {
         fallback={<p className="fly-message">WebGL is unavailable. Browse the <a href="#catalog">Solar System atlas</a>.</p>}>
         <AdaptiveResolution detailed={highDefinition} mode={graphics} tier={tier} onTier={setAutoTier} setDpr={setRenderDpr} shooting={shooting} />
         {localView ? <Scene run={run} tier={detailTier} largeMaps={detailTier === 'High'} studio={studio} stateRef={stateRef} moonScale={moonScale} selected={selectedBodyId} hovered={hovered}
-          select={pick} hover={setHovered} layers={studio?{Asteroids:false,Orbits:false,Trails:false}:visibleLayers} lighting={lighting} labels={labels} orbitDate={orbitDate}
+          select={pick} hover={setHovered} layers={studio?{Asteroids:false,Orbits:false,Trails:false}:visibleLayers} lighting={telescope?'Natural':lighting} labels={labels} orbitDate={orbitDate}
           pair={measurement && !shooting ? pair : []} badge={badge} category={category} zoomReadout={zoomReadout} extra={extra} telescope={telescope} site={site} adjustSite={adjustSite}
           earthTexture={earthTexture} highDefinition={highDefinition}
           missionNote={missionNote} selectMission={showMission} spacecraftLabels={spacecraftLabels} constellationLabels={constellationLabels}
@@ -2831,8 +2874,8 @@ function Viewer() {
     {shooting && <PhotoMode target={mapCanvas} name={selectedBodyId || 'Solar System'} motion={stateRef}
       paths={photoPaths} onPaths={setPhotoPaths} close={()=>setPhoto(false)}/>}
     {!interfaceVisible && <button type="button" className="fly-restore" onClick={() => setInterfaceVisible(true)}>Show interface</button>}
-    {telescope && <TelescopeHud site={site} body={selectedBodyId}
-      surface={gasGiants.has(selectedBodyId) ? 'Cloud tops' : textureIds.has(selectedBodyId) ? 'Surface' : 'Illustrative surface'}
+    {telescope && <TelescopeHud key={selectedBodyId} site={site} motion={stateRef} body={selectedBodyId}
+      surface={gasGiants.has(selectedBodyId) ? 'Cloud tops' : textureIds.has(selectedBodyId) || selectedBodyId==='Moon' ? 'Surface' : 'Illustrative surface'}
       change={adjustSite} location={() => toggleInstrument('Observing Location')} locationOpen={instrument === 'Observing Location'}
       exit={() => { setTelescope(false); setInstrument(null); }} />}
     {inspected && (!telescope || identified) && <nav className="fly-breadcrumb fly-controls" aria-label="Object hierarchy" hidden={!interfaceVisible}>

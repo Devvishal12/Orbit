@@ -95,6 +95,7 @@ setInterval(sync,30000);
     if(body.id==='dashboard'||body.classList.contains('globe-home'))return;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const layer=document.createElement('div');
+    layer.className='atlas-pattern';
     layer.setAttribute('aria-hidden','true');
     layer.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1';
     const tile=layer.appendChild(document.createElement('div'));
@@ -115,6 +116,10 @@ setInterval(sync,30000);
       follow?.abort();
       tile.style.transition='none';
       tile.style.transform='';
+      if(dark && body.hasAttribute('data-topic')){
+        body.style.backgroundImage='';
+        return;
+      }
       if(!layer.isConnected){
         body.style.isolation='isolate';
         body.prepend(layer);

@@ -166,3 +166,21 @@ html[lang=hi] #space-lab[aria-busy=true]::before{content:"प्रयोगश�
  html[data-atlas] #directory{right:3%;width:94vw;box-sizing:border-box;padding:6px}
  html[data-atlas] #directory a{display:flex;align-items:center;padding:10px;font-size:14px}
 }
+
+/* Static cloud shading for the dashboard and catalog pages in dark mode. */
+html[data-atlas="dark"] body:is(#dashboard, [data-topic]) {
+  --paper: #070708;
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at 76% 26%, #211b20 0%, transparent 53%),
+    radial-gradient(ellipse at 43% 60%, #141119 0%, transparent 56%),
+    radial-gradient(ellipse at 9% 12%, #161418 0%, transparent 47%);
+  background-attachment: fixed;
+}
+html[data-atlas="dark"] body:is(#dashboard, [data-topic]) > .atlas-pattern {
+  display: none;
+}
+html[data-atlas="dark"] body:is(#dashboard, [data-topic]) :is(.hero, .topic-cover) {
+  background-color: transparent;
+  background-image: none;
+}

@@ -26,8 +26,9 @@ function label(run) {
 }
 
 export function newShot(id,kind,reduced) {
+  const entry=kind==='entry'?prepareEntry(id):null;
   return {
-    id,kind,reduced,entry:kind==='entry'?prepareEntry(id):null,duration:shots[kind][1],paused:reduced,t:reduced ? .5 : 0,
+    id,kind,reduced,entry,duration:entry?.landing?56:shots[kind][1],paused:reduced,t:reduced ? .5 : 0,
     ion:id==='Psyche spacecraft'||id==='BepiColombo',
     orientation:new T.Quaternion(), start:new T.Quaternion(), rotation:new T.Quaternion(),
     capsule:new T.Vector3(), aim:new T.Vector3(), direction:new T.Vector3(),
@@ -81,7 +82,9 @@ export function DirectorPanel({id, powered, ready, run, play, stop}) {
     </div>
     {run.entry && <EntryControls run={run}/>}
     <div style={{color:'#b8c5d4',fontSize:12,lineHeight:1.5}}>
-      {run.kind!=='flyby' && <strong>Simulation · </strong>}{shots[run.kind][2]} Drag or zoom for manual control.
+      {run.kind!=='flyby' && <strong>Simulation · </strong>}{run.entry?.landing?
+        (run.entry.landing.mars?'Parachute and powered landing. ':'Two drogues, three mains and an ocean landing. ')+
+        'Accelerated model · relative heating.':shots[run.kind][2]} Drag or zoom for manual control.
     </div>
   </section>;
 }

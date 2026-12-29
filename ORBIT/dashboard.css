@@ -411,3 +411,35 @@ html[data-atlas] body#dashboard .orbit-bar .palette {
 }
 html[data-atlas] body#dashboard .scene svg { stroke: var(--edge); }
 html[data-atlas] body#dashboard #atlas .grid a img { background: var(--paper); }
+
+/* The art has its own grid area so it cannot overlap the headline. */
+#dashboard .hero .intro { grid-column: 1 / span 7; }
+#dashboard .hero-fan {
+  position: relative;
+  grid-column: 8 / -1;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0;
+  aspect-ratio: 1.28;
+}
+#dashboard .hero-fan :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#dashboard .hero-fan canvas,
+#dashboard .hero-fan[data-hero-ready] img { visibility: hidden; }
+#dashboard .hero-fan[data-hero-ready] canvas { visibility: visible; }
+@media (max-width: 760px) {
+  html[data-atlas] body#dashboard .hero {
+    align-content: center;
+    row-gap: var(--space-24);
+    padding-block: var(--space-48);
+  }
+  #dashboard .hero .intro,
+  #dashboard .hero-fan { grid-column: 1 / -1; }
+  #dashboard .hero-fan { grid-row: 2; }
+}

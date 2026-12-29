@@ -1,3 +1,4 @@
+import { DirectorPanel, ShotEffects, Thrusters, directShot, newShot, skyAdaptation } from './director.jsx';
 import { PhotoMode } from './photo-mode.jsx';
 import { WorldActivity, highlightView, highlights } from './active-worlds.jsx';
 import { CometPlumes, encounters, orbitPole } from './comet-plumes.jsx';
@@ -771,6 +772,7 @@ async function readSurvey() {
 function SurveySky({ tracking, motion }) {
   const [survey,setSurvey] = useState(null);
   const field = useRef(), dust = useRef(), stars = useRef();
+  const starUniforms=useMemo(()=>({gain:{value:1}}),[]);
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
@@ -784,10 +786,10 @@ function SurveySky({ tracking, motion }) {
     if (!field.current) return;
     field.current.position.copy(camera.position);
     field.current.quaternion.copy(tracking.sky);
-    const gain = 1 - .93 * (motion.current.glare || 0);
+    const gain = motion.current.starGain ?? 1;
     stars.current.uniforms.gain.value = gain;
     dust.current.visible = motion.current.galaxy;
-    dust.current.material.uniforms.gain.value = gain;
+    dust.current.material.uniforms.gain.value = gain*gain;
   },-1);
   if (survey === false) return <DistantStars tracking={tracking} />;
   if (!survey) return null;
@@ -810,7 +812,7 @@ function SurveySky({ tracking, motion }) {
             }`} />
       </mesh>
       <points geometry={survey.points} renderOrder={-101} frustumCulled={false} raycast={()=>null}>
-        <shaderMaterial ref={stars} uniforms={uniforms} vertexColors transparent depthWrite={false}
+        <shaderMaterial ref={stars} uniforms={starUniforms} vertexColors transparent depthWrite={false}
           blending={THREE.AdditiveBlending}
           vertexShader={`attribute float diameter; varying vec3 tint;
             void main(){
@@ -1143,7 +1145,7 @@ function drawMeasurement(pair, relative, camera, size, line, ticks, badge) {
   }
 }
 
-function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, telescope, site, adjustSite, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite, sourceModels }) {
+function Scene({ run, tier, largeMaps, studio, stateRef, moonScale, selected, hovered, select, hover, layers, lighting, labels, orbitDate, pair, badge, category, zoomReadout, extra, earthTexture, highDefinition, telescope, site, adjustSite, missionNote, selectMission, spacecraftLabels, constellationLabels, earthElements, activeSatellite, selectSatellite, sourceModels }) {
   const { camera, gl, scene } = useThree();
   useEffect(() => () => camera.clearViewOffset(), [camera]);
   const orbitRaycast = useOrbitRaycast(!telescope);
@@ -1151,6 +1153,7 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
   const nodes = useRef({});
   const tracking = useMemo(createTrackingFrame, []);
   const meter = useMemo(solarMeter, []);
+  const skyGain = useMemo(skyAdaptation, []);
   useEffect(() => () => { gl.toneMappingExposure = 1.05; stateRef.current.glare = 0; }, [gl, stateRef]);
   const surface = useMemo(surfaceFrame, []);
   const orientMoon = useMemo(moonAttitude, []);
@@ -1201,6 +1204,7 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
   // Integrate wheel and button impulses in log distance, from AU down to metres.
   const pendingZoom = useRef(0);
   const queueZoom = amount => {
+    stateRef.current.endShot?.();
     basis.current.flight = basis.current.survey = null;
     basis.current.parentView = null;
     pendingZoom.current = THREE.MathUtils.clamp(pendingZoom.current + amount, -4, 4);
@@ -1262,6 +1266,7 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
         event.preventDefault();
         return;
       }
+      if (['w','s','arrowleft','arrowup','arrowright','arrowdown'].includes(key)) stateRef.current.endShot?.();
       if (['w', 's'].includes(key)) {
         basis.current.parentView = null;
         zoom.current.add(key);
@@ -1285,6 +1290,7 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
     };
     const keyUp = event => zoom.current.delete(event.key.toLowerCase());
     const interrupt = () => {
+      stateRef.current.endShot?.();
       basis.current.parentView = null;
       pendingZoom.current = 0;
       basis.current.survey = null;
@@ -1435,6 +1441,7 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
       camera.updateProjectionMatrix();
     }
     const selectionChanged = frame.previousId !== selected;
+    if (run && (!selectedBody || run.command !== stateRef.current.cameraCommand)) stateRef.current.endShot?.();
     if (selectionChanged || studio || telescope) pendingZoom.current = 0;
     if (selectionChanged || studio || telescope || !focused) frame.parentView = null;
     if (selectionChanged || !focused) {
@@ -1631,7 +1638,7 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
     }
     trackTarget(tracking, {
       id: focused && !telescope ? selected : null, time: +date.current,
-      idle: layers['Gentle Star Drift'] && !frame.parentView && !interaction.current.active && performance.now() >= interaction.current.idleUntil, revision: seekRevision, delta, camera,
+      idle: layers['Gentle Star Drift'] && !run && !frame.parentView && !interaction.current.active && performance.now() >= interaction.current.idleUntil, revision: seekRevision, delta, camera,
       flight: frame.flight, reducedMotion: stateRef.current.reducedMotion,
       sample: () => {
         if (!selectedBody || selected === 'Sun') return null;
@@ -1680,6 +1687,27 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
       const pan = THREE.MathUtils.smootherstep(move.elapsed, 0, Math.min(.86, move.duration*.42));
       if (pan < 1) camera.quaternion.slerp(move.view, 1-pan);
     }
+    if (run && !run.cancelled && selectedBody && !move && !interaction.current.active) {
+      frame.parentView = null;
+      pendingZoom.current = 0;
+      run.radius = selectedRadius;
+      run.km = selectedBody.radius;
+      const ring = stateRef.current.effects.rings ? ringSizes[selected]?.[1] ?? 1 : 1;
+      directShot(run,camera,selectedRadius,relative.Sun,ring,stateRef.current.photo ? 0 : delta,craftModel.current);
+      if (run.kind==='entry' || run.kind==='flare') {
+        frame.release ??= {view:new THREE.Quaternion()};
+        frame.release.view.copy(camera.quaternion);
+        frame.release.time=0;
+      }
+    } else if (frame.release) {
+      if(selectionChanged || move || telescope || reducedMotion) frame.release=null;
+      else {
+        const r=frame.release;
+        r.time+=Math.min(delta,.08);
+        camera.quaternion.slerp(r.view,1-THREE.MathUtils.smootherstep(r.time,0,.45));
+        if(r.time>=.45) frame.release=null;
+      }
+    }
     constellationVisibility.current = !telescope && focused && selected
       ? THREE.MathUtils.smoothstep(camera.position.distanceTo(zero) / selectedRadius, 9, 24)
       : 1;
@@ -1718,6 +1746,9 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
     const glare = !auto || reducedMotion ? targetGlare :
       THREE.MathUtils.damp(current, targetGlare, targetGlare > current ? 4.8 : 2.2, Math.min(delta,.1));
     stateRef.current.glare = glare;
+    stateRef.current.starGain = auto && stateRef.current.adaptSky
+      ? skyGain(camera,focused && !telescope && relative[selected],relative.Sun,selectedRadius,glare,delta,reducedMotion)
+      : 1-.93*glare;
     gl.toneMappingExposure = 1.05 * (1 - .58*glare) * 2**(stateRef.current.ev || 0);
     light.current.position.copy(sunPosition);
     fill.current.intensity = lighting === 'Shadow' ? 0 : lighting === 'Flood' ? 2.65 : selectedCraft ? .55 : .16;
@@ -1833,6 +1864,7 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
   return <>
     <color attach="background" args={['#000000']} />
     <SurveySky tracking={tracking} motion={stateRef} />
+    {(run?.kind==='entry' || run?.kind==='flare') && <ShotEffects run={run} low={tier==='Low'}/>}
     <ambientLight ref={fill} intensity={.18}/>
     <pointLight ref={light} intensity={2.65} decay={0} />
     <group ref={solarObjects}>
@@ -1852,6 +1884,7 @@ function Scene({ tier, largeMaps, studio, stateRef, moonScale, selected, hovered
         fit="sphere" force>
         <CloseupModel id={selected} type="spacecraft" />
       </SceneSourceModel>
+      {run?.kind==='burn' && <Thrusters run={run}/>}
     </group>}
     {telescope && <Horizon meshRef={horizon} uniforms={horizonUniforms} />}
     {telescope && selected && <TelescopeSurface key={selected} meshRef={skyGround}
@@ -2080,6 +2113,8 @@ function Viewer() {
   }
   const [shadows, setShadows] = useState(true);
   const [adapt, setAdapt] = useState(true);
+  const [adaptSky,setAdaptSky] = useState(()=>readPreference('star-exposure')!=='off');
+  const [shot,setShot] = useState(null);
   const [cinematic, setCinematic] = useState(() => readPreference('camera') !== 'direct');
   useEffect(() => savePreference('camera',cinematic ? 'cinematic' : 'direct'), [cinematic]);
   const [galaxy, setGalaxy] = useState(true);
@@ -2199,6 +2234,21 @@ function Viewer() {
   stateRef.current.shadows = shadows;
   stateRef.current.effects = activity;
   stateRef.current.adapt = adapt;
+  stateRef.current.adaptSky = adaptSky;
+  stateRef.current.photo = photo;
+  const run = shot && shot.id===selectedBodyId && localView && focused && !telescope && !studio && !replay && !nasaLibrary ? shot : null;
+  function endShot() {
+    if(shot) { shot.cancelled=true; setShot(null); }
+  }
+  stateRef.current.endShot = shot ? endShot : null;
+  useEffect(()=>{if(shot && !run) setShot(null);},[shot,run]);
+  function playShot(kind) {
+    setTour(false);
+    setFocused(true);
+    const next=newShot(selectedBodyId,kind,reduced);
+    next.command=stateRef.current.cameraCommand;
+    setShot(next);
+  }
   stateRef.current.cinematic = cinematic;
   stateRef.current.galaxy = galaxy;
   stateRef.current.playing = playing;
@@ -2248,7 +2298,8 @@ function Viewer() {
         event.preventDefault();setToolsOpen(false);setInstrument('Explore');return;
       }
       if(event.key!=='Escape')return;
-      if (!interfaceVisible) setInterfaceVisible(true);
+      if (stateRef.current.endShot) stateRef.current.endShot();
+      else if (!interfaceVisible) setInterfaceVisible(true);
       else if (instrument) setInstrument(null);
       else if(toolsOpen||measuring){setToolsOpen(false);setMeasuring(false)}
       else if (telescope) setTelescope(false);
@@ -2462,6 +2513,7 @@ function Viewer() {
   }
 
   function choose(id, tourStep = false) {
+    endShot();
     setToolsOpen(false);
     setObjectPanel(null);
     pendingFocus.current = null;
@@ -2715,10 +2767,10 @@ function Viewer() {
       </>;
 
   const shooting = photo && localView && !telescope && !studio && !replay && !nasaLibrary;
-  const visibleLayers = useMemo(()=>shooting ? {
-    ...layers, Labels:false, Icons:false, Orbits:photoPaths, Trails:photoPaths, 'Gentle Star Drift':false,
-    Constellations:false, 'Constellation boundaries':false, 'Oort Cloud':false,
-  } : layers,[shooting,photoPaths,layers]);
+  const visibleLayers = useMemo(()=>shooting || run ? {
+    ...layers, Labels:false, Icons:false, Orbits:shooting && photoPaths, Trails:shooting && photoPaths,
+    'Gentle Star Drift':false, Constellations:false, 'Constellation boundaries':false, 'Oort Cloud':false,
+  } : layers,[shooting,photoPaths,layers,run]);
   stateRef.current.showPanel = !shooting && interfaceVisible && inspected && !instrument;
   stateRef.current.showHud = !shooting && interfaceVisible;
   const inspectedModel=inspected&&sceneModelFor(sourceModels,inspected.id,inspected.name,sourceCategory(inspected));
@@ -2742,7 +2794,7 @@ function Viewer() {
         camera={{ fov: 48, near: 0.05, far: localView ? 1000 : 700, position: skyOverview.toArray() }}
         fallback={<p className="fly-message">WebGL is unavailable. Browse the <a href="#catalog">Solar System atlas</a>.</p>}>
         <AdaptiveResolution detailed={highDefinition} mode={graphics} tier={tier} onTier={setAutoTier} setDpr={setRenderDpr} shooting={shooting} />
-        {localView ? <Scene tier={detailTier} largeMaps={detailTier === 'High'} studio={studio} stateRef={stateRef} moonScale={moonScale} selected={selectedBodyId} hovered={hovered}
+        {localView ? <Scene run={run} tier={detailTier} largeMaps={detailTier === 'High'} studio={studio} stateRef={stateRef} moonScale={moonScale} selected={selectedBodyId} hovered={hovered}
           select={pick} hover={setHovered} layers={studio?{Asteroids:false,Orbits:false,Trails:false}:visibleLayers} lighting={lighting} labels={labels} orbitDate={orbitDate}
           pair={measurement && !shooting ? pair : []} badge={badge} category={category} zoomReadout={zoomReadout} extra={extra} telescope={telescope} site={site} adjustSite={adjustSite}
           earthTexture={earthTexture} highDefinition={highDefinition}
@@ -2761,14 +2813,14 @@ function Viewer() {
     {!localView && <>{helioView ? <VoyagerLabels labels={voyagerLabels} selected={voyager} onSelect={setVoyager} />
       : <CosmicLabels scale={outlookScale} labels={cosmicLabels} />}
       <OutlookCard scale={outlookScale} onScale={switchOutlook} /></>}
-    {layers.Constellations && layers.Labels && <ConstellationLabels labels={constellationLabels} />}
+    {visibleLayers.Constellations && visibleLayers.Labels && <ConstellationLabels labels={constellationLabels} />}
     <div className="fly-labels" aria-hidden="true">
       {sceneBodies.map(body => <button key={body.id} type="button" tabIndex={-1} className="fly-label"
         ref={node => { labels.current[body.id] = node; }} hidden
         data-world={body.layer} data-primary={textureIds.has(body.id)} style={{ "--orbit-tint": body.color }} data-selected={body.id === selectedBodyId} aria-label={body.id} onClick={() => pick(body.id)}
         onPointerEnter={() => setHovered(body.id)} onPointerLeave={() => setHovered(null)}>{body.id}</button>)}
     </div>
-    {layers.Spacecraft && layers.Labels && layers.Icons &&
+    {visibleLayers.Spacecraft && visibleLayers.Labels && visibleLayers.Icons &&
       <div className="fly-labels fly-spacecraft-labels">{catalogMissions.map(mission => <button key={mission.name}
         type="button" className="fly-label" hidden onClick={() => showMission(mission)}
         onPointerEnter={() => setHovered(mission.name)} onPointerLeave={() => setHovered(null)}
@@ -2850,6 +2902,8 @@ function Viewer() {
         </label>)}
         <hr style={{border:0,borderTop:"1px solid #ffffff26",margin:"8px 0"}} />
         <label><input type="checkbox" checked={adapt} onChange={e => setAdapt(e.target.checked)} /> Auto exposure</label>
+        <label><input type="checkbox" checked={adaptSky} disabled={!adapt || lighting==='Flood' || !!studio}
+          onChange={e=>{setAdaptSky(e.target.checked);savePreference('star-exposure',e.target.checked?'on':'off');}} /> Adaptive star exposure</label>
         <label><input type="checkbox" checked={galaxy} onChange={e => setGalaxy(e.target.checked)} /> Milky Way</label>
         <label><input type="checkbox" checked={shadows} disabled={lighting === 'Flood'}
           onChange={e => setShadows(e.target.checked)} /> Eclipse shadows</label>
@@ -3046,6 +3100,10 @@ function Viewer() {
       </div>}
       {objectTab === 'View Options' && viewOptions}
       {objectTab === 'Info' && <>
+      {localView && !studio && !telescope && <DirectorPanel id={inspected.id} powered={!!missionById.get(inspected.id)?.waypoints}
+        ready={Boolean(selected || inspected.id?.startsWith('belt-') || (inspected.category==='spacecraft' &&
+          (stateRef.current.telemetryVectors?.[inspected.id] || catalogPosition(inspected.id,+simDate,distancesAt(simDate),earthElements))))}
+        run={run} play={playShot} stop={endShot}/>}
       <div className="object-feature">
       <button type="button" onClick={() => setNasaLibrary({name:inspectedModel?.name??''})}><Mark name="model"/>{inspectedModel?'Inspect 3D model':'Model library'}</button>
       {inspectedModel?.illustration&&<small>Illustration</small>}

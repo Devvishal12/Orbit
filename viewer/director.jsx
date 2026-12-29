@@ -1,3 +1,4 @@
+import {Entry,EntryControls,entries,entryLabel,entryCamera,prepareEntry} from './entry.jsx';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as T from 'three';
@@ -8,30 +9,16 @@ const X = new T.Vector3(1,0,0);
 const Z = new T.Vector3(0,0,1);
 const shots = {
   flyby: ['Cinematic flyby',16,'The camera tracks this object through approach, closest view and departure.'],
-  entry: ['Atmospheric entry',18,'An enlarged capsule follows an illustrative descent. Heating peaks before the capsule slows.'],
+  entry: ['Atmospheric entry',24,'Enlarged capsule · accelerated descent. Heating is relative to this flight’s peak.'],
   flare: ['Solar flare & CME',16,'The flare brightens first. In this example an expanding cloud of plasma follows. Many flares have no ejection.'],
   burn: ['Thruster pulse',9,'Illustrative propulsion test. No burn is applied to the mission trajectory.'],
 };
-// Approximate interface, peak heating, and end heights in km. These are
-// illustrative flight profiles, not solutions for a particular vehicle.
-const entries = {
-  Earth:[122,67,32,'#86cfff'], Mars:[125,42,14,'#ffae73'], Venus:[180,96,55,'#ffda98'],
-  Titan:[1100,300,78,'#ffba77']
-};
-
-function altitude(run) {
-  const [a,b,c] = entries[run.id];
-  const x = smooth(run.t,.15,.84);
-  return x<.56 ? lerp(a,b,x/.56) : lerp(b,c,(x-.56)/.44);
-}
-
 function label(run) {
   const t=run.t;
+  if(run.kind==='entry'&&run.origin) return entryLabel(run);
   if (run.done) return 'Complete';
   if (!run.origin) return 'Framing target';
   switch(run.kind) {
-    case 'entry':return (t<.18?'Approach':t<.43?'Entry interface':t<.61?'Peak heating':t<.84?'Deceleration':'Exit view')+
-      ' · ~'+Math.round(altitude(run))+' km';
     case 'flare':return t<.2?'Active region':t<.34?'Flare brightening':t<.73?'Expanding plasma':'Dispersal';
     case 'burn':return t<.26?'Acquire spacecraft':t<.75?(run.ion?'Electric propulsion':'Correction pulses'):'Coast';
     default:return t<.37?'Approach':t<.63?'Closest view':'Departure';
@@ -40,7 +27,7 @@ function label(run) {
 
 export function newShot(id,kind,reduced) {
   return {
-    id,kind,duration:shots[kind][1],paused:reduced,t:reduced ? .5 : 0,
+    id,kind,reduced,entry:kind==='entry'?prepareEntry(id):null,duration:shots[kind][1],paused:reduced,t:reduced ? .5 : 0,
     ion:id==='Psyche spacecraft'||id==='BepiColombo',
     orientation:new T.Quaternion(), start:new T.Quaternion(), rotation:new T.Quaternion(),
     capsule:new T.Vector3(), aim:new T.Vector3(), direction:new T.Vector3(),
@@ -57,6 +44,7 @@ export function DirectorPanel({id, powered, ready, run, play, stop}) {
       if(!time.current) return;
       time.current.value=Math.round(run.t*1000);
       const note=label(run);
+      run.entry?.draw?.();
       if(status.current.textContent!==note) status.current.textContent=note;
     };
     run.draw=update;
@@ -91,6 +79,7 @@ export function DirectorPanel({id, powered, ready, run, play, stop}) {
         {[.5,1,2].map(x=><option key={x} value={x}>{x}×</option>)}
       </select>
     </div>
+    {run.entry && <EntryControls run={run}/>}
     <div style={{color:'#b8c5d4',fontSize:12,lineHeight:1.5}}>
       {run.kind!=='flyby' && <strong>Simulation · </strong>}{shots[run.kind][2]} Drag or zoom for manual control.
     </div>
@@ -135,7 +124,8 @@ export function directShot(run,camera,radius,sun,ring,dt,craft) {
   const {direction,eye,aim,rotation,orientation}=run;
   aim.set(0,0,0);
   let range;
-  if (run.kind==='flyby') {
+  if(run.kind==='entry') entryCamera(run,camera,radius,dt);
+  else if (run.kind==='flyby') {
     // A tangent pass in a sunlit plane. Blend the approach in log radius
     // so the same controller works from metres to astronomical units.
     const u=2*smooth(t,.06,.94)-1;
@@ -148,24 +138,13 @@ export function directShot(run,camera,radius,sun,ring,dt,craft) {
   } else {
     range=(run.kind==='burn'?3.4:run.kind==='flare'?4.92:3.6)*fit;
     direction.copy(run.initial).applyQuaternion(rotation.copy(run.start).slerp(run.end,weight));
-    if(run.kind==='entry') {
-      const u=smooth(t,.12,.86);
-      const phi=lerp(-.33,.32,u);
-      const h=altitude(run)/run.km;
-      const tight=smooth(t,.05,.36)*(1-smooth(t,.70,.98));
-      run.capsule.set(Math.sin(phi),0,Math.cos(phi)).multiplyScalar(1+h);
-      run.angle=phi;
-      // Offset behind and above the vehicle to frame the atmospheric limb.
-      eye.set(-.19*fit,.042*fit,.063*fit).applyAxisAngle(Y,phi).add(run.capsule).applyQuaternion(orientation);
-      range=lerp(range,eye.length(),tight);
-      direction.lerp(eye.normalize(),tight).normalize();
-      aim.copy(run.capsule).applyQuaternion(orientation).multiplyScalar(radius*tight);
-    }
     if (run.kind==='flare') aim.copy(run.right).multiplyScalar(.68*radius*weight);
   }
-  const r=Math.exp(lerp(Math.log(dist),Math.log(range),weight));
-  camera.position.copy(direction).multiplyScalar(radius*r);
-  camera.lookAt(aim);
+  if(!run.entry) {
+    const r=Math.exp(lerp(Math.log(dist),Math.log(range),weight));
+    camera.position.copy(direction).multiplyScalar(radius*r);
+    camera.lookAt(aim);
+  }
   if(t>=1&&!run.done){run.paused=run.done=true;run.complete?.();}
   if(run.rendered!==t || !run.drawn) {run.rendered=t;run.drawn=true;run.draw?.();}
 }
@@ -266,41 +245,6 @@ export function Thrusters({run}) {
   </group>;
 }
 
-function Entry({run}) {
-  const ship=useRef(), heat=useRef(), shock=useRef(), shell=useRef();
-  useFrame(()=>{
-    const t=run.t;
-    const power=smooth(t,.19,.48)*(1-smooth(t,.55,.84));
-    ship.current.position.copy(run.capsule);
-    ship.current.rotation.y=run.angle||0;
-    heat.current.visible=power>.005;
-    heat.current.scale.set(.75+.25*power,.75+.25*power,1);
-    heat.current.scale.y=Math.max(.001,power*(1+.06*Math.sin(t*133)));
-    shock.current.material.opacity=power*.85;
-    shell.current.material.emissiveIntensity=power*2.2;
-  });
-  return <group ref={ship} scale={.004}>
-    <group rotation={[0,0,Math.PI/2+.07]}>
-      <mesh ref={shell} raycast={noPick}>
-        <cylinderGeometry args={[.38,1,.84,22]}/>
-        <meshStandardMaterial color="#d5c3a4" emissive="#d14512" emissiveIntensity={0} roughness={.6}/>
-      </mesh>
-      <mesh position={[0,-.42,0]} scale={[1,.29,1]} raycast={noPick}>
-        <sphereGeometry args={[1,20,10]}/><meshBasicMaterial color="#45332d"/>
-      </mesh>
-      <mesh ref={shock} position={[0,-.45,0]} scale={[1,.52,1]} raycast={noPick}>
-        <sphereGeometry args={[1.18,22,12,0,Math.PI*2,Math.PI/2,Math.PI/2]}/>
-        <meshBasicMaterial {...emission} color="#ffd8aa"/>
-      </mesh>
-      <group ref={heat} position={[0,-.32,0]}>
-        <Plume tint={entries[run.id][3]} width={1.09} length={7.2} opacity={.52}/>
-        <Plume tint="#ff742b" width={1.34} length={14} opacity={.37}/>
-        <Plume tint="#ff4917" width={1.78} length={23} opacity={.14}/>
-      </group>
-    </group>
-  </group>;
-}
-
 // A bright loop arcade, then a broader expanding front. The shell is
 // limb-brightened by the view-normal angle rather than a screen-space sprite.
 function Eruption({run,low}) {
@@ -396,6 +340,6 @@ export function ShotEffects({run,low}) {
     anchor.current.scale.setScalar(run.radius||1);
   });
   return <group ref={anchor} visible={false}>
-    {run.kind==='entry'?<Entry run={run}/>:<Eruption run={run} low={low}/>}
+    {run.kind==='entry'?<Entry run={run} low={low}/>:<Eruption run={run} low={low}/>}
   </group>;
 }

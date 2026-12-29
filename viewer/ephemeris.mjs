@@ -10,6 +10,8 @@ const radians = Math.PI / 180;
 const tau = 2 * Math.PI;
 
 const spins = {
+  // Carrington sidereal rotation, 25.38 days. Differential rotation is not modeled.
+  Sun: [7.25, 609.12],
   Mercury: [0.03, 1407.6], Venus: [177.36, -5832.5], Earth: [23.44, 23.9345],
   Mars: [25.19, 24.6229], Jupiter: [3.13, 9.925], Saturn: [26.73, 10.656],
   Uranus: [97.77, -17.24], Neptune: [28.32, 16.11], Pluto: [122.53, -153.29],
@@ -28,6 +30,9 @@ const saturnMoons = {
 
 // JPL Horizons osculating satellite elements at J2000, ecliptic reference plane.
 const modeledMoons = {
+  Miranda: [0.0008681390616993154, 0.001509798566639019, 97.25415391960598, 172.0875833032825, 261.0221270814858, 62.06189119864032],
+  Umbriel: [0.001778181651275977, 0.004170165145635332, 97.66606723745439, 167.6381821495947, 334.9516684490692, 271.2233789529364],
+  Ariel: [0.001276364069125674, 0.001520812328868678, 97.719319228073, 167.6455486422633, 45.35674156751863, 152.7943682479845],
   "Charon": [
     0.0001309895785919306,
     0.0001610672790944719,
@@ -100,6 +105,9 @@ export const bodies = [
   ['Dione', 561.4, 2.737, '#c6c4c0', 'Saturn'],
   ['Phobos', 11.27, 0.31891, '#b99680', 'Mars'],
   ['Deimos', 6.2, 1.26244, '#c3a789', 'Mars'],
+  ['Ariel', 578.9, 2.520725632150754, '#cdcbcc', 'Uranus'],
+  ['Umbriel', 584.7, 4.145031502892753, '#929296', 'Uranus'],
+  ['Miranda', 235.8, 1.414004013381316, '#c3c1b9', 'Uranus'],
   ['Titania', 788.4, 8.70587, '#b8bab2', 'Uranus'],
   ['Oberon', 761.4, 13.46324, '#9b8990', 'Uranus'],
   ['Triton', 1353.4, 5.87685, '#d8bdad', 'Neptune'],
@@ -254,6 +262,18 @@ export function measureDistance(vectors, a, b) {
 }
 
 export function orbitSamples(body, date) {
+  // Equal time steps cut across perihelion on eccentric paths such as Halley's.
+  // Sample equal eccentric anomalies and recover time via Kepler's equation.
+  if (body.smallBody) {
+    const [epoch, , e, , , , anomaly, motion] = smallBodyEpochs[body.id.toLowerCase()];
+    return Array.from({ length: 360 }, (_, index) => {
+      const E = tau * index / 360;
+      const degrees = (E - e * Math.sin(E)) / radians;
+      const tt = epoch - j2000 + (degrees - anomaly) / motion;
+      const time = MakeTime(tt);
+      return positionOf(body, MakeTime(tt - (time.tt - time.ut)));
+    });
+  }
   return Array.from({ length: 180 }, (_, index) =>
     positionOf(body, MakeTime(new Date(+date + index * body.period * day / 180))));
 }

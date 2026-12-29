@@ -49,7 +49,12 @@ void main() {
   vOpacity = aAlpha;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp(aSize * 105.0 / max(12.0, -mv.z), 1.0, 31.0);
+  #ifdef SKY_DOME
+    // A sky direction has no perspective size. Keep the star footprint stable.
+    gl_PointSize = max(1.65, aSize * 1.35);
+  #else
+    gl_PointSize = clamp(aSize * 105.0 / max(12.0, -mv.z), 1.0, 31.0);
+  #endif
   #include <logdepthbuf_vertex>
 }`;
 const pointFragment = `
@@ -206,8 +211,8 @@ function buildGalaxy(write) {
   }
 }
 
-const starCount = 5600;
-const bandCount = 6200;
+const starCount = 10900;
+const bandCount = 15500;
 const stellarColors = [[0.75, 0.84, 1], [0.98, 0.98, 1], [1, 0.9, 0.74]];
 // Galactic north in J2000 equatorial coordinates, rotated to the viewer's ecliptic basis.
 const galacticNorth = new THREE.Vector3(-0.868, -0.198, 0.456).normalize()
@@ -228,8 +233,8 @@ function buildBackdrop(write) {
     if (band) point.applyQuaternion(bandOrientation);
     const tint = stellarColors[Math.floor(random() * stellarColors.length)];
     write(i, point.x, point.y, point.z, ...tint,
-      band ? 1.2 + random() * 1.1 : 1.08 + random() ** 11 * 2.8,
-      band ? 0.025 + random() * 0.105 : 0.20 + random() ** 2 * 0.60);
+      band ? 1.32 + random() * 1.36 : 1.37 + random() ** 10 * 3.1,
+      band ? 0.08 + random() * 0.23 : 0.26 + random() ** 2 * 0.74);
   }
 }
 

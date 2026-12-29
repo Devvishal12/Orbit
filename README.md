@@ -134,3 +134,5 @@ The 3D inspector computes distances from uncompressed heliocentric vectors. Pall
 Telescope Mode shows the geometric sky from a spherical reference surface. It uses Earth sidereal time and IAU body orientation where available. Other moons use a parent-facing model, and giant-planet locations refer to their cloud reference spheres. The view does not model local terrain or atmospheric refraction.
 
 Orbit sizes and body sizes are adjusted for readability. Historical and future positions and eclipse timings are calculated estimates. Local eclipse visibility also depends on the horizon and observing conditions.
+
+

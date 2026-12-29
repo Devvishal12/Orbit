@@ -79,10 +79,8 @@ function tick(){
 document.addEventListener('visibilitychange',tick);
 tick();
 
-const intro=document.querySelector('.hero .intro');
 const lookup=document.getElementById('lookup');
-if(intro&&lookup){
- intro.insertBefore(lookup,document.getElementById('quick'));
+if(lookup){
  const search=lookup.querySelector('input');
  search.setAttribute('aria-keyshortcuts','/');
  document.addEventListener('keydown',e=>{

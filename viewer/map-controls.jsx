@@ -1,12 +1,11 @@
+import { indiaDateInput, parseIndiaDateInput } from './india-time.mjs';
 import React, { useEffect, useState } from 'react';
 import { bodies } from './ephemeris.mjs';
 import { bodies as atlas, categories } from '../ORBIT/data.js';
 import { moonsByPlanet } from '../ORBIT/moons.js';
 
-export const dateMin = '1900-01-01T00:00:00';
-export const dateMax = '2100-12-31T23:59:59';
-export const utcInput = date => new Date(date).toISOString().slice(0, 19);
-const utcMillis = input => Date.parse(input + 'Z');
+const dateMin = indiaDateInput(Date.UTC(1900, 0, 1));
+const dateMax = indiaDateInput(Date.UTC(2100, 11, 31, 23, 59, 59));
 const pageSize = 12;
 export const tourPlanets = bodies.filter(body => body.layer === 'Planets' && body.id !== 'Sun');
 const atlasById = Object.fromEntries(atlas.map(body => [body.id, body]));
@@ -14,8 +13,8 @@ export const objectName = id => atlasById[id.toLowerCase()]?.name ?? id;
 const categoryOf = body => body.parent ? 'Moons' : body.id === 'Sun' ? 'Sun' : atlasById[body.id.toLowerCase()]?.category ?? body.layer;
 
 export function MapTimeOptions({ initialOpen, mode, date, timeline, showDate, setRange, scrub, demo }) {
-  const [from, setFrom] = useState(() => utcInput(date));
-  const [to, setTo] = useState(() => utcInput(Math.min(+date + 86400000 * 365, utcMillis(dateMax))));
+  const [from, setFrom] = useState(() => indiaDateInput(date));
+  const [to, setTo] = useState(() => indiaDateInput(Math.min(+date + 86400000 * 365, parseIndiaDateInput(dateMax))));
   const [timelineOpen, setTimelineOpen] = useState(mode === 'timeline');
   const [error, setError] = useState('');
   useEffect(() => { if (mode === 'timeline') setTimelineOpen(true); }, [mode]);
@@ -24,11 +23,11 @@ export function MapTimeOptions({ initialOpen, mode, date, timeline, showDate, se
     <summary>Date &amp; time-lapse</summary>
     <form className="fly-date-form" onSubmit={event => {
       event.preventDefault();
-      showDate(utcMillis(new FormData(event.currentTarget).get('date')));
+      showDate(parseIndiaDateInput(new FormData(event.currentTarget).get('date')));
     }}>
-      <label>Date and time (UTC)
+      <label>Date and time (IST)
         <input id="map-date" name="date" type="datetime-local" min={dateMin} max={dateMax}
-          step="1" defaultValue={utcInput(date)} required />
+          step="1" defaultValue={indiaDateInput(date)} required />
       </label>
       <button type="submit">Show date</button>
     </form>
@@ -39,7 +38,7 @@ export function MapTimeOptions({ initialOpen, mode, date, timeline, showDate, se
     <section id="map-timeline" hidden={!timelineOpen} aria-label="Time-lapse timeline">
       <form className="fly-date-form" onSubmit={event => {
         event.preventDefault();
-        const start = utcMillis(from), end = utcMillis(to);
+        const start = parseIndiaDateInput(from), end = parseIndiaDateInput(to);
         if (end <= start) {
           setError('End time must be after start time.');
           return;
@@ -47,8 +46,8 @@ export function MapTimeOptions({ initialOpen, mode, date, timeline, showDate, se
         setError('');
         setRange({ start, end });
       }}>
-        <label>Start (UTC)<input type="datetime-local" min={dateMin} max={dateMax} step="1" value={from} onChange={event => setFrom(event.target.value)} required /></label>
-        <label>End (UTC)<input type="datetime-local" min={dateMin} max={dateMax} step="1" value={to} onChange={event => setTo(event.target.value)} required /></label>
+        <label>Start (IST)<input type="datetime-local" min={dateMin} max={dateMax} step="1" value={from} onChange={event => setFrom(event.target.value)} required /></label>
+        <label>End (IST)<input type="datetime-local" min={dateMin} max={dateMax} step="1" value={to} onChange={event => setTo(event.target.value)} required /></label>
         <button type="submit">Set range</button>
         {error && <span role="alert">{error}</span>}
       </form>

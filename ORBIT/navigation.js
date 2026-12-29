@@ -32,7 +32,7 @@ const theme=bar.querySelector('.palette');
 function apply(){
  let choice;
  try{choice=localStorage.getItem('orbit-theme')}catch{}
- const cloudPage=document.body.matches('#dashboard, [data-topic]');
+ const cloudPage=document.body.matches('#dashboard, [data-topic], [data-atlas-shell]');
  const light=choice?choice==='light':!cloudPage&&!system.matches;
  document.documentElement.dataset.atlas=light?'light':'dark';
  theme.setAttribute('aria-pressed',String(!light));

@@ -813,9 +813,6 @@
 }
 
 /* Flight navigation is scoped to the solar map. */
-body:has(#system:not([hidden])):not(:has(main > section:not(#system):target, main > section:not(#system) :target)) {
-  background: #03070e;
-}
 body:not(.immersive) #system .map-frame { height: max(460px, calc(100dvh - var(--flight-header, 72px))) }
 #solar-flight-viewer {
   --hud-surface: rgba(7,7,8,.78);
@@ -907,19 +904,6 @@ body:has(#solar-flight-viewer .fly-hud-root) #orbit-language{background:#111d;co
 }
 #solar-flight-viewer .fly-transport button[aria-pressed]{font-size:17px;line-height:1;min-width:31px}
 
-/* Keep the map chrome independent of article themes and the Space Lab. */
-html[data-atlas] body:has(#solar-flight-viewer .fly-hud-root):not(:has(main>section:not(#system):target,main>section:not(#system) :target)) .orbit-bar {
-  background:#05070aeF;color:#dfe5ed;border-bottom:1px solid #ffffff19;
-  font:500 14px DM,"DM Sans",system-ui;padding-inline:clamp(14px,2.25vw,42px)
-}
-html[data-atlas] body:has(.fly-hud-root):not(:has(main>section:not(#system):target,main>section:not(#system) :target)) .orbit-bar :is(.palette,.sections){
-  box-shadow:none!important;border:1px solid #ffffff30!important;border-radius:6px!important;
-  background:#101318!important;color:#e1e8f1!important;font:500 13px DM,system-ui
-}
-html[data-atlas] body:has(.fly-hud-root):not(:has(main>section:not(#system):target,main>section:not(#system) :target)) .orbit-bar .primary a[aria-current]{
-  color:#ffc498;text-decoration:none;position:relative
-}
-html[data-atlas] body:has(.fly-hud-root):not(:has(main>section:not(#system):target,main>section:not(#system) :target)) .orbit-bar .primary a[aria-current]::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:1px;background:currentColor}
 #solar-flight-viewer{
   --hud-muted:#aab5c3;--hud-surface:rgba(10,13,18,.88);--hud-border:#d0dcf02b;
   --flight-accent:#ffbc89;--display:Space,"Space Grotesk",system-ui;--body:DM,"DM Sans",system-ui;

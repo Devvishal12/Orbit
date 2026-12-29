@@ -106,12 +106,12 @@ html[data-atlas] body :is(#machine,#time-machine){background-color:var(--epoch-p
 html[data-atlas] body :is(#machine,#time-machine) p{color:var(--epoch-copy,var(--muted))}
 html[data-atlas] body :is(#machine,#time-machine) a{color:var(--epoch-link,var(--accent))}
 html[data-atlas] .hero .scene svg{stroke:color-mix(in srgb,var(--globe-rim,var(--accent)) 38%,transparent)}
-html[data-atlas] :is(.orbit-bar button,.intro .actions a,.intro button,.topic-cover .launch,.block button,#lunar-view button,#lunar-view .moon-actions a,.worlds #choices button,.luna #today,footer a){
+html[data-atlas] :is(.intro .actions a,.intro button,.topic-cover .launch,.block button,#lunar-view button,#lunar-view .moon-actions a,.worlds #choices button,.luna #today,footer a){
  background:var(--site-button);color:var(--site-button-text);font-family:var(--body);
  border:var(--site-button-border,1px) solid var(--site-shadow-color);border-radius:var(--site-button-radius);
  box-shadow:var(--relief);padding:10px 15px;line-height:1.35;transition:transform .18s ease
 }
-html[data-atlas] :is(.orbit-bar button,.intro .actions a,.intro button,.topic-cover .launch,.block button,#lunar-view button,#lunar-view .moon-actions a,.worlds #choices button,footer a):hover{
+html[data-atlas] :is(.intro .actions a,.intro button,.topic-cover .launch,.block button,#lunar-view button,#lunar-view .moon-actions a,.worlds #choices button,footer a):hover{
  background:var(--site-button-hover);color:var(--site-button-text);transform:translateY(calc(-1 * var(--site-hover-lift,2px)))
 }
 html[data-atlas] #lunar-view :is(#finder input,#matches){background:var(--surface);color:var(--ink)}
@@ -168,7 +168,7 @@ html[lang=hi] #space-lab[aria-busy=true]::before{content:"प्रयोगश�
 }
 
 /* Static cloud shading for the dashboard and catalog pages in dark mode. */
-html[data-atlas="dark"] body:is(#dashboard, [data-topic]) {
+html[data-atlas="dark"] body:is(#dashboard, [data-topic], [data-atlas-shell]) {
   --paper: #070708;
   background-color: var(--paper);
   background-image:
@@ -177,10 +177,106 @@ html[data-atlas="dark"] body:is(#dashboard, [data-topic]) {
     radial-gradient(ellipse at 9% 12%, #161418 0%, transparent 47%);
   background-attachment: fixed;
 }
-html[data-atlas="dark"] body:is(#dashboard, [data-topic]) > .atlas-pattern {
+html[data-atlas="dark"] body:is(#dashboard, [data-topic], [data-atlas-shell]) > .atlas-pattern {
   display: none;
 }
-html[data-atlas="dark"] body:is(#dashboard, [data-topic]) :is(.hero, .topic-cover) {
+html[data-atlas="dark"] body:is(#dashboard, [data-topic], [data-atlas-shell]) :is(.hero, .topic-cover) {
   background-color: transparent;
   background-image: none;
+}
+
+/* The same header grid, type, and menu surface on every route. */
+@font-face {
+  font-family: "ORBIT navigation";
+  src: url("assets/dm-sans.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+html[data-atlas] body .orbit-bar {
+  --nav-ink: #241b16;
+  --nav-surface: #f7f9fc;
+  --nav-line: #8c796c;
+  --nav-accent: #ffb47e;
+  --nav-columns: 12;
+  --nav-margin: 72px;
+  display: grid;
+  grid-template-columns: repeat(var(--nav-columns), minmax(0, 1fr));
+  align-items: center;
+  gap: 8px 24px;
+  padding: 8px var(--nav-margin);
+  box-sizing: border-box;
+  height: 57px;
+  font: 400 .8125rem/1.5 "ORBIT navigation", sans-serif;
+  background: var(--nav-surface);
+  border-bottom: 1px solid var(--nav-line);
+  color: var(--nav-ink);
+}
+html[data-atlas="dark"] body .orbit-bar {
+  --nav-ink: #f6eee7;
+  --nav-surface: #070708;
+  --nav-line: #75685e;
+}
+html[data-atlas] body .orbit-bar .wordmark {
+  grid-column: 1 / span 2;
+  gap: 8px;
+  font: 700 1rem/1.5 "ORBIT navigation", sans-serif;
+  letter-spacing: .05em;
+  white-space: nowrap;
+}
+html[data-atlas] body .orbit-bar .wordmark img { width: 23px; }
+html[data-atlas] body .orbit-bar .primary { grid-column: 3 / span 6; gap: 24px; }
+html[data-atlas] body .orbit-bar time {
+  grid-column: 9 / span 2;
+  justify-self: end;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+html[data-atlas] body .orbit-bar time::before { content: none; }
+html[data-atlas] body .orbit-bar > .palette { grid-column: 11; }
+html[data-atlas] body .orbit-bar > .sections { grid-column: 12; white-space: nowrap; }
+html[data-atlas] body .orbit-bar > button { justify-self: end; }
+html[data-atlas] body .orbit-bar button,
+html[data-atlas] body .orbit-bar button:hover {
+  font: 600 .8125rem/1.5 "ORBIT navigation", sans-serif;
+  padding: 8px;
+  color: var(--nav-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  transform: none;
+}
+html[data-atlas] body .orbit-bar button:hover { text-decoration: underline; }
+html[data-atlas] body .orbit-bar .palette { filter: grayscale(1); }
+html[data-atlas] body .orbit-bar :is(a:hover, a[aria-current="page"]) {
+  color: var(--nav-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+html[data-atlas="dark"] body .orbit-bar a[aria-current="page"] { text-decoration-color: var(--nav-accent); }
+html[data-atlas] body .orbit-bar #directory {
+  right: var(--nav-margin);
+  background: var(--nav-surface);
+  color: var(--nav-ink);
+  border: 1px solid var(--nav-line);
+  border-radius: 8px;
+  box-shadow: none;
+}
+html[data-atlas] body .orbit-bar #directory :is(a, button) { padding: 8px; }
+html[data-atlas] body .orbit-bar #directory a:is(:hover, [aria-current="page"]) { background: transparent; }
+@media (max-width: 1100px) {
+  html[data-atlas] body .orbit-bar .primary { display: none; }
+}
+@media (max-width: 760px) {
+  html[data-atlas] body .orbit-bar { --nav-columns: 4; --nav-margin: 20px; height: 61px; }
+  html[data-atlas] body .orbit-bar :is(.wordmark, time, .palette, .sections) { grid-column: auto; }
+  html[data-atlas] body .orbit-bar #directory { width: min(460px, calc(100vw - 40px)); }
+}
+@media (max-width: 370px) {
+  html[data-atlas] body .orbit-bar .wordmark { grid-column: span 2; }
+  html[data-atlas] body .orbit-bar time { display: none; }
+}
+html[data-atlas] body .orbit-bar > :is(.wordmark, button) { min-height: 40px; margin-block: 0; }
+@media (max-width: 760px) {
+  html[data-atlas] body .orbit-bar > :is(.wordmark, button) { min-height: 44px; }
 }

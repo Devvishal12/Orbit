@@ -116,7 +116,7 @@ setInterval(sync,30000);
       follow?.abort();
       tile.style.transition='none';
       tile.style.transform='';
-      if(dark && body.hasAttribute('data-topic')){
+      if(dark && body.matches('[data-topic], [data-atlas-shell]')){
         body.style.backgroundImage='';
         return;
       }

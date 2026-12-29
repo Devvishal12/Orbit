@@ -6,7 +6,9 @@ import { trailVertexColors } from './scene-overlays.jsx';
 import { au } from './ephemeris.mjs';
 import { earthSatellites, satellitePosition } from './earth-satellites.mjs';
 
-const sampleCount = 16;
+import { syncTrail } from './orbit-track.mjs';
+
+const sampleCount = 32;
 const earthKm = 6371;
 
 export function orbitVector(ecliptic, earthRadius, trueScale) {
@@ -35,7 +37,7 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, tr
     marker.current.visible = !modelVisible && (!frame.current.horizon
       || marker.current.position.clone().add(earth).sub(camera.position).dot(frame.current.horizon) >= 0);
     if (track.current) {
-      track.current.material.opacity = (selected ? 0.8 : 0.31) * frame.current.orbitOpacity;
+      track.current.material.opacity = (selected ? .98 : .68) * frame.current.orbitOpacity;
       track.current.visible = frame.current.orbitOpacity > 0;
     }
     if (track.current?.visible) {
@@ -44,7 +46,7 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, tr
       if (last.current?.key !== key || last.current?.node !== node || last.current?.elements !== elements
           || last.current?.trueScale !== trueScale || last.current?.earthRadius !== earthRadius) {
         const end = key * 5000;
-        const duration = elements.period * 60000 * 0.12;
+        const duration = elements.period * 60000 * .21;
         const samples = Array.from({ length: sampleCount - 1 }, (_, i) => {
           const sample = satellitePosition(elements, new Date(end - duration * (1 - i / (sampleCount - 1))));
           return sample && orbitVector(sample.ecliptic, earthRadius, trueScale);
@@ -56,10 +58,14 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, tr
       if (node.visible) {
         const current = marker.current.position;
         node.position.copy(current);
-        const attribute = node.geometry.getAttribute('position');
-        samples.forEach((sample, i) => attribute.setXYZ(i, sample.x - current.x, sample.y - current.y, sample.z - current.z));
-        attribute.setXYZ(sampleCount - 1, 0, 0, 0);
-        attribute.needsUpdate = true;
+        if (last.current.drawnTime !== +date) {
+          last.current.drawnTime = +date;
+          const attribute = node.geometry.getAttribute('position');
+          samples.forEach((sample, i) => attribute.setXYZ(i, sample.x - current.x, sample.y - current.y, sample.z - current.z));
+          attribute.setXYZ(sampleCount - 1, 0, 0, 0);
+          attribute.needsUpdate = true;
+        }
+        syncTrail(node, selected ? 2.45 : 1.85);
       }
     }
     if (selected && ground.current && frame.current.globe) {

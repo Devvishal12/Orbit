@@ -266,12 +266,34 @@ function spacecraftVector(a, b, progress) {
     (-2 * cubed + 3 * squared) * b.point[index] + (cubed - squared) * span * b.velocity[index]);
 }
 
-const spacecraftTrailPoints = 16;
+import { syncTrail } from './orbit-track.mjs';
+const spacecraftTrailPoints = 48;
 export function trailVertexColors(count) {
   return Float32Array.from({ length: count * 4 }, (_, index) =>
-    index % 4 === 3 ? (Math.floor(index / 4) / (count - 1)) ** 2 : 1);
+    index % 4 === 3 ? (Math.floor(index / 4) / (count - 1)) ** .82 : 1);
 }
-const trailRefreshMs = 60000;
+// A local trail must subtract the parent's position at *each* sample.
+function relativeMissionSample(route, time) {
+  const p = interpolateState(route.waypoints,time);
+  const origin = interpolateState(route.reference.waypoints,time);
+  return p && origin && p.map((v,i)=>v-origin[i]);
+}
+
+function trailWindow(route,track,time) {
+  if (track===route.waypoints && route.reference) {
+    const p=relativeMissionSample(route,time);
+    const km=p && Math.hypot(...p)*au;
+    // Match the fully parent-relative region of positionOnMission.
+    if (km && km<6000000) {
+      const mu={Mars:42828.375, Jupiter:126686534, Mercury:22031.87}[route.reference.body.id];
+      // A local dynamical timescale, not an assumed circular trajectory.
+      if(mu) return {local:true,span:Math.min(5*day, 1250*Math.sqrt(km**3/mu))};
+    }
+  }
+  const outbound = ['Voyager 1','Voyager 2','Pioneer 10','Pioneer 11','New Horizons'].includes(route.name);
+  const cap = outbound ? 510 : route.name==='Parker Solar Probe' ? 16 : 58;
+  return {local:false,span:Math.min(cap*day, (track.at(-1).time-track[0].time)*(outbound ? .55 : .24))};
+}
 const waypointCache = new Map();
 function resolveWaypoint(waypoint) {
   if (waypoint.point) return waypoint;
@@ -353,7 +375,7 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
         && !(model?.visible && modelsReady.current[route.name]);
       if (line) {
         line.visible = false;
-        line.material.opacity = frame.orbitOpacity * (activeMission === route.name || hovered === route.name ? 0.86 : 0.34);
+        line.material.opacity = frame.orbitOpacity * (activeMission === route.name || hovered === route.name ? .98 : .68);
       }
       if (!point || !position) continue;
       // Keep the mesh, but clear unrelated text and markers off a globe's face.
@@ -375,34 +397,45 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
         line.position.copy(position);
         const geometry = line.geometry;
         const attribute = geometry.attributes.position;
-        const key = Math.floor(time / trailRefreshMs);
+        const track = missionTrack(route, time);
+        if (!track?.length) continue;
+        const earliest = track[0].time;
+        const {local,span} = trailWindow(route,track,time);
+        const refresh=local ? 5000 : 60000;
+        const key = Math.floor((time-earliest) / refresh);
         let cached = lastDrawn.current[route.name];
-        if (cached?.key !== key || cached?.geometry !== geometry || cached?.trueScale !== trueScale) {
-          const track = missionTrack(route, time);
-          const earliest = track[0].time;
-          const latest = track.at(-1).time;
-          const end = Math.max(earliest, key * trailRefreshMs);
-          const start = Math.max(earliest, end - Math.min(28 * day, (latest - earliest) * 0.05));
+        if (cached?.key !== key || cached.track !== track || cached.local !== local ||
+            cached.geometry !== geometry || cached.trueScale !== trueScale) {
+          const end = earliest + key*refresh;
+          const start = Math.max(earliest, end-span);
           const points = [];
           for (let i = 0; i < spacecraftTrailPoints - 1; i++) {
-            const sample = positionOnMission(route, start + (end - start) * i / (spacecraftTrailPoints - 1));
+            const remaining = 1 - i/(spacecraftTrailPoints-1);
+            const epoch = end - (end-start)*remaining**1.35;
+            const sample = local ? relativeMissionSample(route,epoch) : positionOnMission(route,epoch);
             if (!sample?.every(Number.isFinite)) {
               points.length = 0;
               break;
             }
             points.push(toSpace(sample, trueScale));
           }
-          cached = { key, geometry, trueScale, points };
+          cached = { key, track, local, geometry, trueScale, points };
           lastDrawn.current[route.name] = cached;
         }
         if (cached.points.length && point.every(Number.isFinite)) {
-          trailEnd.copy(toSpace(point, trueScale));
-          cached.points.forEach((sample, i) => {
-            attribute.setXYZ(i, sample.x - trailEnd.x, sample.y - trailEnd.y, sample.z - trailEnd.z);
-          });
-          attribute.setXYZ(spacecraftTrailPoints - 1, 0, 0, 0);
-          attribute.needsUpdate = true;
+          const head = local ? relativeMissionSample(route,time) : point;
+          if (!head) continue;
+          trailEnd.copy(toSpace(head, trueScale));
+          if (cached.drawnTime !== time) {
+            cached.drawnTime = time;
+            cached.points.forEach((sample, i) => {
+              attribute.setXYZ(i, sample.x - trailEnd.x, sample.y - trailEnd.y, sample.z - trailEnd.z);
+            });
+            attribute.setXYZ(spacecraftTrailPoints - 1, 0, 0, 0);
+            attribute.needsUpdate = true;
+          }
           line.visible = true;
+          syncTrail(line, activeMission === route.name ? 2.45 : 1.85);
         }
       }
       if (label && !overDisc && (marker.visible || (model?.visible && modelsReady.current[route.name]))) {
@@ -434,7 +467,7 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
         onReady={ready => { modelsReady.current[route.name] = ready; }} />
     </group>}
     {trails && route.waypoints && <SpacecraftPath color={trailFor(route.name)} raycast={orbitRaycast} onSelect={() => selectMission(route)}
-      opacity={activeMission === route.name || hovered === route.name ? 0.86 : 0.34} register={node => { paths.current[route.name] = node; }} />}
+      opacity={activeMission === route.name || hovered === route.name ? .98 : .68} register={node => { paths.current[route.name] = node; }} />}
     <mesh ref={node => { nodes.current[route.name] = node; }} visible={false}
       onPointerOver={event => { if (event.object.visible) onHover(route.name); }}
       onPointerOut={() => onHover(null)}

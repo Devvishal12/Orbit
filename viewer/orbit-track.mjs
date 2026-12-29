@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Vector3, Vector2, DoubleSide, Color, Mesh, ShaderMaterial } from 'three';
+import { AdditiveBlending, NormalBlending, MathUtils, BufferAttribute, BufferGeometry, DynamicDrawUsage, Vector3, Vector2, DoubleSide, Color, Mesh, ShaderMaterial } from 'three';
 
 export function orbitTrackGeometry(samples, tail = false, planet = false) {
   const count = (tail ? Math.ceil(samples.length / (planet ? 3 : 5)) : samples.length) + 1;
@@ -97,9 +97,25 @@ function history(g, local, jd) {
   a.needsUpdate = true;
 }
 
+// Background tracks can look like another connector through the spacecraft.
+export function orbitContextOpacity(radii, inspectingCraft, measuringCraft) {
+  const opacity = inspectingCraft ? MathUtils.smoothstep(radii, 12, 40)
+    : .65 + .35 * MathUtils.smoothstep(radii, 5, 12);
+  return measuringCraft ? opacity * .28 : opacity;
+}
+
+export const wakeReachPixels = 185;
+
+// Use physical model radii rather than an AU threshold, so a tiny probe and
+// a large orbital station both have a clear view at the same apparent size.
+export function craftTrailOpacity(id, distance, radius, measured) {
+  if (measured.includes(id)) return 0;
+  return MathUtils.smoothstep(distance / radius, 40, 180);
+}
+
 // Keep the original line for picking. Replace its 1-device-pixel rasterization
 // with a single antialiased strip. No offscreen framebuffer or bloom pass.
-function stroke(line) {
+function stroke(line, wake) {
   const source = line.geometry;
   const n = source.attributes.position.count;
   const geometry = new BufferGeometry();
@@ -121,7 +137,14 @@ function stroke(line) {
   const uniforms = {
     tint:{value:new Color()}, strength:{value:1}, halfWidth:{value:1}, pixels:{value:1}
   };
+  if (wake) {
+    uniforms.flowTime = {value:0};
+    uniforms.headPx = {value:new Vector2()};
+    uniforms.pixelRatio = {value:1};
+  }
   const material = new ShaderMaterial({
+    defines: wake ? { CRAFT_WAKE: 1 } : {},
+    blending: wake ? AdditiveBlending : NormalBlending,
     uniforms, transparent:true, side:DoubleSide, forceSinglePass:true, depthWrite:false,
     toneMapped:false,
     vertexShader:`
@@ -138,7 +161,11 @@ function stroke(line) {
         vec2 d = (along.xy * clip.w - clip.xy * along.w) / aspect;
         d /= max(max(abs(d.x),abs(d.y)),1e-35);
         vec2 normal = vec2(-d.y,d.x) * inversesqrt(max(dot(d,d),1e-12));
-        clip.xy += normal * aspect * edge.x * pixels * clip.w * halfWidth * (.48+.52*edge.y);
+        float width = halfWidth;
+        #ifndef CRAFT_WAKE
+          width *= .48+.52*edge.y;
+        #endif
+        clip.xy += normal * aspect * edge.x * pixels * clip.w * width;
         gl_Position = clip;
         band=edge;
         #include <logdepthbuf_vertex>
@@ -148,24 +175,52 @@ function stroke(line) {
       #include <logdepthbuf_pars_fragment>
       uniform vec3 tint;
       uniform float strength;
+      #ifdef CRAFT_WAKE
+        uniform float flowTime, pixelRatio;
+        uniform vec2 headPx;
+      #endif
       varying vec2 band;
       void main(){
         #include <logdepthbuf_fragment>
-        float r=abs(band.x);
-        float core=1.-smoothstep(.12,.58,r);
-        float feather=1.-smoothstep(.16,1.,r);
-        gl_FragColor=vec4(tint*(.94+.27*core), strength*band.y*(.79*core+.21*feather));
+        #ifdef CRAFT_WAKE
+          // Fade by both sample age and screen distance. A single sample
+          // can span the viewport during the approach to an outbound probe.
+          float px = length(gl_FragCoord.xy / pixelRatio - headPx);
+          float age = max(1. - band.y, min(px / ${wakeReachPixels.toFixed(1)}, 1.));
+          float fade = (1. - smoothstep(.02, 1., age)) * (1. - .57*age);
+          float spread = .24 + .76 * smoothstep(0., .66, age);
+          float u = band.x / spread;
+          float flow = 12.*age - flowTime*1.2;
+          float wisp = u - .35*sin(flow)*smoothstep(0., .4, age);
+          float mist = exp(-3.7*u*u);
+          float light = exp(-13.*wisp*wisp);
+          float feather = 1. - smoothstep(.6, 1., abs(band.x));
+          vec3 glow = mix(tint, vec3(.84,.96,1.), .5*light*(1.-age));
+          gl_FragColor = vec4(glow, strength * fade * feather * (.56*mist + .44*light));
+        #else
+          float r=abs(band.x);
+          float core=1.-smoothstep(.12,.58,r);
+          float feather=1.-smoothstep(.16,1.,r);
+          gl_FragColor=vec4(tint*(.94+.27*core), strength*band.y*(.79*core+.21*feather));
+        #endif
         #include <colorspace_fragment>
       }`
   });
   const mesh = new Mesh(geometry,material);
   mesh.frustumCulled = false;
   mesh.raycast = () => {};
-  mesh.name = 'Trajectory ribbon';
+  mesh.name = wake ? 'Spacecraft wake' : 'Trajectory ribbon';
   line.add(mesh);
   const size = new Vector2();
-  mesh.onBeforeRender = renderer => {
-    uniforms.pixels.value = 2 / Math.max(1,renderer.getSize(size).y);
+  const head = new Vector3();
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    renderer.getSize(size);
+    uniforms.pixels.value = 2 / Math.max(1,size.y);
+    if (wake) {
+      head.setFromMatrixPosition(mesh.matrixWorld).project(camera);
+      uniforms.headPx.value.set((1+head.x)*size.x/2, (1+head.y)*size.y/2);
+      uniforms.pixelRatio.value = renderer.getPixelRatio();
+    }
   };
   const dispose = () => {
     line.remove(mesh);
@@ -176,22 +231,25 @@ function stroke(line) {
     source.removeEventListener('dispose',dispose);
   };
   source.addEventListener('dispose',dispose);
-  return {source, mesh, attributes, uniforms, dispose, version:-1};
+  return {source, mesh, attributes, uniforms, dispose, wake, version:-1};
 }
 
-export function syncTrail(line, width) {
+// Zero is a valid paused wake. Only ordinary orbital strokes omit the clock.
+export function syncTrail(line, width, wakeTime = null) {
+  const wake = wakeTime !== null;
   let strip = line.userData.ribbon;
-  if (strip && strip.source!==line.geometry) {
+  if (strip && (strip.source !== line.geometry || strip.wake !== wake)) {
     strip.dispose();
     strip=null;
   }
   const {position:p} = line.geometry.attributes;
   if (!p?.count || p.count<2 || !line.geometry.drawRange.count) return;
-  if (!strip) strip=line.userData.ribbon=stroke(line);
+  if (!strip) strip=line.userData.ribbon=stroke(line, wake);
   line.material.visible=false;
   const {uniforms,mesh,attributes} = strip;
   mesh.visible=line.material.opacity>.003;
   if (!mesh.visible) return;
+  if (wake) uniforms.flowTime.value = wakeTime;
   uniforms.strength.value=line.material.opacity;
   uniforms.halfWidth.value=width;
   uniforms.tint.value.copy(line.material.color);

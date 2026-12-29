@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Line, LineBasicMaterial, Vector3 } from 'three';
+import { AdditiveBlending, Line, LineBasicMaterial, NormalBlending, Vector3 } from 'three';
 import { bodies, ephemerisAt, heliocentricPosition, orbitSamples } from './ephemeris.mjs';
-import { alignOrbitTrack, historyGeometry, orbitTrackGeometry, syncTrail } from './orbit-track.mjs';
+import { alignOrbitTrack, historyGeometry, orbitTrackGeometry, syncTrail, craftTrailOpacity, orbitContextOpacity } from './orbit-track.mjs';
 
 const toScene = ([x,y,z]) => new Vector3(x,z,-y);
 const times = [2461403.5, 2461403.50001, 2461403, 2460403.5, 2461404.5, 2463203.5, 2461403.5];
@@ -61,4 +61,42 @@ test('dwarf planets, asteroids and comets keep every orbit sample', () => {
     geometry.dispose();
     line.material.dispose();
   }
+});
+
+test('a spacecraft wake fades out at inspection range and stays hidden for either measurement endpoint', () => {
+  for (const [name, radius] of [['Voyager 1', 4e-11], ['Parker Solar Probe', 2e-11], ['sat-25544', 3.6e-10]]) {
+    const fade = r => craftTrailOpacity(name, r * radius, radius, []);
+    assert.equal(fade(3.7), 0);
+    assert.equal(fade(30), 0);
+    assert(fade(100) > 0 && fade(100) < fade(150));
+    assert.equal(fade(1000), 1);
+    for (const pair of [[name,'Earth'], ['Sun',name]]) {
+      assert.equal(craftTrailOpacity(name, 1, radius, pair), 0);
+    }
+    assert.equal(craftTrailOpacity(name, 1, radius, ['Earth','Sun']), 1);
+  }
+});
+
+test('spacecraft use one soft additive wake while planet strokes keep their normal blending', () => {
+  const geometry = historyGeometry(100, true, jd => new Vector3(jd,0,0));
+  const line = new Line(geometry, new LineBasicMaterial());
+  alignOrbitTrack(line, new Vector3(), scenePosition, times[0]);
+  syncTrail(line, 2);
+  assert.equal(line.children[0].material.blending, NormalBlending);
+  syncTrail(line, 9, 0);
+  syncTrail(line, 9, .5);
+  assert.equal(line.children.length, 1);
+  assert.equal(line.children[0].material.blending, AdditiveBlending);
+  assert.equal(line.children[0].material.depthWrite, false);
+  assert.equal(line.material.visible, false);
+  geometry.dispose();
+  assert.equal(line.children.length, 0);
+  line.material.dispose();
+});
+
+test('unrelated trajectories do not cross a probe close-up or compete with its measurement', () => {
+  assert.equal(orbitContextOpacity(3.7, true, false), 0);
+  assert.equal(orbitContextOpacity(3.7, false, false), .65);
+  assert.equal(orbitContextOpacity(100, true, false), 1);
+  assert(orbitContextOpacity(100, false, true) < .5);
 });

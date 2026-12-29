@@ -266,7 +266,7 @@ function spacecraftVector(a, b, progress) {
     (-2 * cubed + 3 * squared) * b.point[index] + (cubed - squared) * span * b.velocity[index]);
 }
 
-import { syncTrail } from './orbit-track.mjs';
+import { craftTrailOpacity, syncTrail } from './orbit-track.mjs';
 const spacecraftTrailPoints = 48;
 export function trailVertexColors(count) {
   return Float32Array.from({ length: count * 4 }, (_, index) =>
@@ -373,11 +373,15 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
       }
       marker.visible = icons && Boolean(position) && aboveHorizon && modelId !== route.name
         && !(model?.visible && modelsReady.current[route.name]);
-      if (line) {
-        line.visible = false;
-        line.material.opacity = frame.orbitOpacity * (activeMission === route.name || hovered === route.name ? .98 : .68);
-      }
+      if (line) line.visible = false;
       if (!point || !position) continue;
+      const emphasized = activeMission === route.name || hovered === route.name;
+      if (line) {
+        projected.copy(position).applyMatrix4(camera.matrixWorldInverse);
+        const fade = projected.z < -camera.near && aboveHorizon
+          ? craftTrailOpacity(route.name, projected.length(), modelRadius(route.name), frame.measured) : 0;
+        line.material.opacity = fade * frame.orbitOpacity * (emphasized ? .98 : .68);
+      }
       // Keep the mesh, but clear unrelated text and markers off a globe's face.
       let overDisc = false;
       if (frame.discs && activeMission !== route.name && hovered !== route.name) {
@@ -391,7 +395,7 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
       marker.quaternion.copy(camera.quaternion);
       marker.scale.setScalar(Math.max(0.000000003,
         camera.position.distanceTo(marker.position) * (activeMission === route.name ? 0.04 : 0.007)));
-      if (line && frame.orbitOpacity > 0) {
+      if (line && line.material.opacity > .003) {
         // Compute differences before uploading float32 vertices so nearby
         // portions of the trail stay attached to the probe at high zoom.
         line.position.copy(position);
@@ -435,7 +439,7 @@ export function Spacecraft({ routes = missions, trailFor, hovered, onHover, stat
             attribute.needsUpdate = true;
           }
           line.visible = true;
-          syncTrail(line, activeMission === route.name ? 2.45 : 1.85);
+          syncTrail(line, emphasized ? 13 : 10, frame.wakeTime);
         }
       }
       if (label && !overDisc && (marker.visible || (model?.visible && modelsReady.current[route.name]))) {

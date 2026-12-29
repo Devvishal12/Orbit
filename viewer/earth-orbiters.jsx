@@ -6,7 +6,8 @@ import { trailVertexColors } from './scene-overlays.jsx';
 import { au } from './ephemeris.mjs';
 import { earthSatellites, satellitePosition } from './earth-satellites.mjs';
 
-import { syncTrail } from './orbit-track.mjs';
+import { craftTrailOpacity, syncTrail } from './orbit-track.mjs';
+import { satelliteCatalogId } from './celestial-registry.mjs';
 
 const sampleCount = 32;
 const earthKm = 6371;
@@ -22,6 +23,7 @@ export function orbitVector(ecliptic, earthRadius, trueScale) {
 function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, trails, selected, onSelect, ground, modelVisible, orbitRaycast, source, modelRadius }) {
   const group = useRef(), marker = useRef(), track = useRef();
   const last = useRef(null);
+  const eye = useMemo(() => new THREE.Vector3(), []);
   const positions = useMemo(() => new Float32Array(sampleCount * 3), []);
   const colors = useMemo(() => trailVertexColors(sampleCount), []);
   useFrame(({ camera }) => {
@@ -37,8 +39,11 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, tr
     marker.current.visible = !modelVisible && (!frame.current.horizon
       || marker.current.position.clone().add(earth).sub(camera.position).dot(frame.current.horizon) >= 0);
     if (track.current) {
-      track.current.material.opacity = (selected ? .98 : .68) * frame.current.orbitOpacity;
-      track.current.visible = frame.current.orbitOpacity > 0;
+      eye.copy(marker.current.position).add(earth).applyMatrix4(camera.matrixWorldInverse);
+      const fade = eye.z < -camera.near
+        ? craftTrailOpacity(satelliteCatalogId(satellite), eye.length(), modelRadius, frame.current.measured) : 0;
+      track.current.material.opacity = fade * (selected ? .98 : .68) * frame.current.orbitOpacity;
+      track.current.visible = track.current.material.opacity > .003;
     }
     if (track.current?.visible) {
       const node = track.current;
@@ -65,7 +70,7 @@ function SatelliteOrbit({ satellite, elements, frame, trueScale, earthRadius, tr
           attribute.setXYZ(sampleCount - 1, 0, 0, 0);
           attribute.needsUpdate = true;
         }
-        syncTrail(node, selected ? 2.45 : 1.85);
+        syncTrail(node, selected ? 13 : 10, frame.current.wakeTime);
       }
     }
     if (selected && ground.current && frame.current.globe) {
@@ -117,6 +122,8 @@ export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, t
       globe: relative.globe,
       horizon: relative.horizon,
       orbitOpacity: relative.orbitOpacity,
+      measured: relative.measured,
+      wakeTime: relative.wakeTime,
       groundVisible: false,
     } : null;
   }, -0.55);
@@ -132,9 +139,9 @@ export function EarthOrbiters({ relativeRef, elements, trueScale, earthRadius, t
       key={satellite.id} satellite={satellite} elements={elements[satellite.id]} frame={frame}
       trueScale={trueScale} earthRadius={earthRadius} trails={trails} selected={active?.id === satellite.id}
       onSelect={onSelect} orbitRaycast={orbitRaycast} ground={ground}
-      source={sourceFor?.(satellite.id === 20580 ? 'Hubble Space Telescope' : 'sat-' + satellite.id)}
-      modelRadius={modelRadius?.(satellite.id === 20580 ? 'Hubble Space Telescope' : 'sat-' + satellite.id)}
-      modelVisible={modelId === (satellite.id === 20580 ? 'Hubble Space Telescope' : 'sat-' + satellite.id)} />)}
+      source={sourceFor?.(satelliteCatalogId(satellite))}
+      modelRadius={modelRadius?.(satelliteCatalogId(satellite))}
+      modelVisible={modelId === satelliteCatalogId(satellite)} />)}
     <mesh ref={groundDot} visible={false} raycast={() => null}>
       <sphereGeometry args={[earthRadius * 0.033, 12, 8]} />
       <meshBasicMaterial color="#ffc580" />

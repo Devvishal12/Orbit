@@ -90,8 +90,10 @@
   border-radius: 12px;
   width: min(274px, calc(100vw - 32px));
 }
+#solar-flight-viewer #flight-options:has(.fly-measure) .fly-distance-toggle { order: -2 }
+#solar-flight-viewer #flight-options .fly-measure { order: -1 }
 .fly-measure-fields, .fly-measure-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px }
-.fly-measure-fields label { display: flex; align-items: center; flex: 1; gap: 3px }
+.fly-measure-fields label { display: flex; min-width: 0; align-items: center; flex: 1; gap: 3px }
 #solar-flight-viewer .fly-measure-fields select { flex: 1; min-width: 0; max-width: none; margin: 0 }
 .fly-measure-actions { margin-top: 7px }
 .fly-measure-actions label { margin-left: auto }
@@ -100,6 +102,13 @@
 .fly-measure dt { color: #bbc8df }
 .fly-measure dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums }
 #solar-flight-viewer button:disabled { opacity: .45; cursor: default }
+.fly-measure-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .fly-measure-badge {
   position: absolute;
   top: 0;
@@ -871,6 +880,19 @@ body:not(.immersive) #system .map-frame { height: max(460px, calc(100dvh - var(-
  #solar-flight-viewer .fly-hud-root[data-route-open=true] .fly-inspector{visibility:hidden}
  #solar-flight-viewer .fly-time-arc{width:calc(100% - 20px)}
  #solar-flight-viewer .fly-rail{max-height:calc(100% - var(--hud-time-height,100px) - 22px)}
+}
+@media (max-width: 1000px) {
+  #solar-flight-viewer .fly-hud-root:has(#flight-options .fly-measure) .fly-inspector { display: none }
+}
+@media (max-width: 740px) {
+  #solar-flight-viewer .fly-hud-root #flight-options:has(.fly-measure) {
+    top: auto;
+    left: var(--hud-gutter);
+    right: auto;
+    bottom: calc(var(--hud-time-height, 100px) + 20px);
+    max-height: 36%;
+  }
+  #solar-flight-viewer #flight-options:has(.fly-measure) > :not(.fly-measure, .fly-distance-toggle) { display: none }
 }
 #solar-flight-viewer .fly-canvas{background:#000}
 #solar-flight-viewer .fly-time-arc-info{font-family:"DM Sans",system-ui,sans-serif}

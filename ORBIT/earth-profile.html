@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="navigation.css?v=cloud-shell-2">
 <link rel="stylesheet" href="earth-profile.css">
 <script type="module" src="navigation.js?v=cloud-shell-2"></script>
+<script type="module" src="earth-orbit-diagram.js"></script>
 </head>
 <body data-topic="earth-profile">
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
@@ -24,49 +25,181 @@
       <h1 id="earth-title">Earth</h1>
       <p>Oceans cover about 71% of Earth’s surface. Above them, a nitrogen-rich atmosphere carries heat and moisture around the globe. Below them, moving plates continually reshape the surface.</p>
       <p>Earth is the largest of the Solar System’s four rocky planets and the only world known to support life.</p>
-      <dl class="earth-profile-stats" aria-label="Earth at a glance">
-        <div><dt>Mean radius</dt><dd>6,371 <span>km</span></dd></div>
-        <div><dt>Mass</dt><dd>5.9722 × 10<sup>24</sup> <span>kg</span></dd></div>
-        <div><dt>Mean Sun distance</dt><dd>1 <span>AU</span></dd></div>
-        <div><dt>Age</dt><dd>4.54 <span>billion years</span></dd></div>
-      </dl>
     </div>
     <figure>
       <img src="assets/earth-blue-marble.webp" width="880" height="880" alt="Earth photographed from Apollo 17, showing Africa, the Indian Ocean, and Antarctica">
       <figcaption>The Blue Marble, photographed by the Apollo 17 crew in December 1972. <a href="https://images.nasa.gov/details/as17-148-22727">NASA image archive ↗</a></figcaption>
+      <dl class="earth-profile-stats" aria-label="Earth at a glance">
+        <div><dt>Mean radius</dt><dd>6,371 <span>km</span></dd></div>
+        <div><dt>Mass</dt><dd>5.9722 × 10<sup>24</sup> <span>kg</span></dd></div>
+        <div><dt>Mean Sun distance</dt><dd>1 <span>AU</span></dd></div>
+        <div><dt>Sidereal day</dt><dd>23 h 56 min</dd></div>
+        <div><dt>Orbital year</dt><dd>365.26 <span>days</span></dd></div>
+        <div><dt>Surface gravity</dt><dd>9.81 <span>m/s²</span></dd></div>
+        <div><dt>Age</dt><dd>4.54 <span>billion years</span></dd></div>
+      </dl>
     </figure>
   </section>
   <div class="earth-profile-reading">
     <nav class="earth-profile-index" aria-label="On this page">
       <h2>On this page</h2>
+      <a href="#size">Size and physical properties</a>
       <a href="#orbit">Orbit and rotation</a>
+      <a href="#measuring">Measuring and understanding Earth</a>
       <a href="#atmosphere">Atmosphere and climate</a>
-      <a href="#surface">Oceans and moving plates</a>
-      <a href="#interior">Interior and magnetic field</a>
+      <a href="#surface">Oceans, land and moving plates</a>
+      <a href="#interior">What hides inside</a>
+      <a href="#magnetic-field">Magnetic field, radiation belts and aurora</a>
+      <a href="#features">Notable features</a>
       <a href="#moon">The Moon</a>
-      <a href="#missions">Earth from space</a>
+      <a href="#missions">Earth seen from space</a>
+      <a href="#quick-answers">Quick answers</a>
       <a href="#sources">Sources</a>
     </nav>
     <div class="earth-profile-chapters">
+      <section id="size">
+        <h2>Size and physical properties</h2>
+        <p>Earth is the fifth-largest planet and the densest in the Solar System on average. Its rotation makes it bulge slightly at the equator: the equatorial diameter is about 43 km greater than the polar diameter. Latitude and elevation both affect the local pull of gravity.</p>
+        <dl class="earth-fact-grid">
+          <div><dt>Mean radius</dt><dd>6,371 km</dd></div>
+          <div><dt>Equatorial diameter</dt><dd>12,756 km</dd></div>
+          <div><dt>Polar diameter</dt><dd>12,714 km</dd></div>
+          <div><dt>Mean density</dt><dd>5.51 g/cm³</dd></div>
+          <div><dt>Mass</dt><dd>5.9722 × 10²⁴ kg</dd></div>
+          <div><dt>Surface area</dt><dd>About 510 million km²</dd></div>
+          <div><dt>Standard gravity</dt><dd>9.80665 m/s²</dd></div>
+          <div><dt>Escape speed</dt><dd>11.19 km/s</dd></div>
+        </dl>
+        <p class="earth-source-note"><a href="#source-facts">Earth fact sheet</a></p>
+      </section>
       <section id="orbit">
         <h2>Orbit and rotation</h2>
-        <p>Earth takes about 365.26 days to orbit the Sun. One turn relative to distant stars takes about 23 hours and 56 minutes. The familiar 24-hour solar day is slightly longer because Earth has also moved along its orbit and must turn a little further for the Sun to return to the same place in the sky.</p>
-        <p>Earth’s spin axis tilts about 23.4° from the perpendicular to its orbital plane. When a hemisphere tilts toward the Sun, it receives more direct sunlight and has longer days. Six months later, the other hemisphere does.</p>
+        <p>Earth follows a slightly elliptical orbit. It moves fastest near perihelion in early January and slowest near aphelion in early July. The difference in sunlight caused by that changing distance is much smaller than the seasonal effect of the 23.4° axial tilt at middle and high latitudes.</p>
+        <div class="earth-orbit-control" id="earth-orbit-control" hidden>
+          <canvas id="earth-orbit-plot" width="640" height="284" aria-hidden="true"></canvas>
+          <p class="earth-chart-note">Drag the orbit view or use either slider. The diagram exaggerates orbital eccentricity and body sizes.</p>
+          <label>Orbit since perihelion <output id="earth-orbit-readout" for="earth-orbit-day"></output>
+            <input id="earth-orbit-day" type="range" min="0" max="365.26" step="0.01" value="0">
+          </label>
+          <label>Sidereal rotation <output id="earth-spin-readout" for="earth-spin-hour"></output>
+            <input id="earth-spin-hour" type="range" min="0" max="23.93" step="0.01" value="0">
+          </label>
+        </div>
+        <p>The sidereal day is measured against distant stars. The solar day is roughly four minutes longer because Earth advances along its orbit during each rotation. Equinoxes occur when the Sun crosses the celestial equator; solstices mark its northernmost and southernmost declinations.</p>
+        <dl class="earth-fact-grid">
+          <div><dt>Semimajor axis</dt><dd>149.6 million km (1 AU)</dd></div>
+          <div><dt>Perihelion</dt><dd>About 147.1 million km</dd></div>
+          <div><dt>Aphelion</dt><dd>About 152.1 million km</dd></div>
+          <div><dt>Eccentricity</dt><dd>0.0167</dd></div>
+          <div><dt>Mean orbital speed</dt><dd>29.78 km/s</dd></div>
+          <div><dt>Sidereal year</dt><dd>365.26 days</dd></div>
+          <div><dt>Sidereal day</dt><dd>23 h 56 min 4 s</dd></div>
+          <div><dt>Axial tilt</dt><dd>About 23.4°</dd></div>
+        </dl>
+        <p class="earth-source-note"><a href="#source-facts">Orbital and rotational reference values</a></p>
+      </section>
+      <section id="measuring">
+        <h2>Measuring and understanding Earth</h2>
+        <p>Around 240 BCE, Eratosthenes used the difference in the Sun’s elevation at Alexandria and Syene, together with the distance between them, to estimate Earth’s circumference. In 1543, Copernicus published a model in which Earth orbited the Sun. In 1610, Galileo observed moons orbiting Jupiter and phases of Venus, evidence against the traditional Earth-centered arrangement.</p>
+        <p>Earth’s age of about 4.54 billion years comes mainly from radiometric dating of meteorites together with the oldest materials from Earth and the Moon. The oldest known terrestrial minerals, zircon crystals, reach about 4.4 billion years. Most of the original crust has been altered or recycled.</p>
+        <p>Today, geodesists combine satellite navigation, laser ranging, radio observations and gravity measurements. A reference ellipsoid describes the planet’s overall shape; the geoid approximates a gravity-defined mean sea level extended beneath the continents. Seismic waves provide a separate way to investigate the interior.</p>
+        <dl class="earth-fact-grid">
+          <div><dt>Equatorial circumference</dt><dd>About 40,075 km</dd></div>
+          <div><dt>Earth’s age</dt><dd>About 4.54 billion years</dd></div>
+          <div><dt>Measurement of Earth’s circumference</dt><dd>Eratosthenes, around 240 BCE</dd></div>
+          <div><dt>Ellipsoid versus geoid</dt><dd>Geometric surface versus gravity-defined surface</dd></div>
+        </dl>
+        <p class="earth-source-note"><a href="#source-age">USGS on Earth’s age</a> · <a href="#source-geodesy">NOAA on geodesy</a> · <a href="#source-measurement">NASA on measuring Earth</a></p>
       </section>
       <section id="atmosphere">
         <h2>Atmosphere and climate</h2>
-        <p>Dry air near the surface is about 78% nitrogen, 21% oxygen and 0.93% argon. Water vapor varies with weather and location. The troposphere contains most of the air and is where nearly all weather happens. Higher up, ozone in the stratosphere absorbs much of the Sun’s ultraviolet radiation.</p>
-        <p>Greenhouse gases absorb infrared radiation and warm the surface. Oceans store and redistribute heat, while clouds, ice and land reflect different amounts of sunlight. Together these processes help explain why similar latitudes can have very different climates.</p>
+        <p>Dry air consists mainly of nitrogen and oxygen. Its water vapor varies with temperature and weather; the dry-air percentages below exclude it. Carbon dioxide is shown as a rounded reference value because its concentration varies by time and location.</p>
+        <figure class="earth-chart">
+          <figcaption>Dry air by volume</figcaption>
+          <div class="earth-composition-bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <ul class="earth-chart-key">
+            <li><span>Nitrogen</span><strong>78.08%</strong></li><li><span>Oxygen</span><strong>20.95%</strong></li>
+            <li><span>Argon</span><strong>0.93%</strong></li><li><span>Carbon dioxide and other traces</span><strong>≈0.04%</strong></li>
+          </ul>
+        </figure>
+        <figure class="earth-chart">
+          <figcaption>Atmospheric layers by approximate altitude</figcaption>
+          <p class="earth-chart-note">Layer boundaries vary. Altitude ranges are listed in reading order.</p>
+          <dl class="earth-layer-chart">
+            <div><dt>Exosphere</dt><dd>700–10,000 km</dd><dd>Outer fringe where particles can escape.</dd></div>
+            <div><dt>Thermosphere</dt><dd>80–700 km</dd><dd>Hosts much auroral activity and part of the ionosphere.</dd></div>
+            <div><dt>Mesosphere</dt><dd>50–80 km</dd><dd>Many meteors burn up here.</dd></div>
+            <div><dt>Stratosphere</dt><dd>12–50 km</dd><dd>Ozone absorbs ultraviolet radiation.</dd></div>
+            <div><dt>Troposphere</dt><dd>0–12 km</dd><dd>Most air mass and almost all weather.</dd></div>
+          </dl>
+        </figure>
+        <p>Sunlight supplies the energy that drives weather. Oceans absorb and move heat; cloud cover, snow, ice and land affect how much sunlight is reflected. Greenhouse gases slow the loss of infrared energy to space. Their increasing concentrations are the main cause of recent global warming.</p>
+        <dl class="earth-fact-grid">
+          <div><dt>Standard sea-level pressure</dt><dd>101.325 kPa</dd></div>
+          <div><dt>Approximate global surface mean</dt><dd>15 °C</dd></div>
+          <div><dt>Greenhouse gases</dt><dd>Water vapor, carbon dioxide, methane and others</dd></div>
+          <div><dt>Major climate influences</dt><dd>Latitude, elevation, ocean circulation and season</dd></div>
+        </dl>
+        <figure class="earth-chart">
+          <figcaption>Atmospheric CO₂ at Mauna Loa</figcaption>
+          <p class="earth-chart-note">Selected NOAA annual means in parts per million (ppm). Bars share a 0–450 ppm scale.</p>
+          <dl class="earth-co2-chart">
+            <div><dt id="co2-1960">1960</dt><dd><meter aria-labelledby="co2-1960" min="0" max="450" value="316.91">316.91</meter><span>316.91</span></dd></div>
+            <div><dt id="co2-1980">1980</dt><dd><meter aria-labelledby="co2-1980" min="0" max="450" value="338.76">338.76</meter><span>338.76</span></dd></div>
+            <div><dt id="co2-2000">2000</dt><dd><meter aria-labelledby="co2-2000" min="0" max="450" value="369.71">369.71</meter><span>369.71</span></dd></div>
+            <div><dt id="co2-2020">2020</dt><dd><meter aria-labelledby="co2-2020" min="0" max="450" value="414.21">414.21</meter><span>414.21</span></dd></div>
+            <div><dt id="co2-2024">2024</dt><dd><meter aria-labelledby="co2-2024" min="0" max="450" value="424.61">424.61</meter><span>424.61</span></dd></div>
+          </dl>
+        </figure>
+        <p class="earth-source-note"><a href="#source-atmosphere">NASA atmosphere layers</a> · <a href="#source-climate">NASA greenhouse effect</a> · <a href="#source-co2">NOAA atmospheric CO₂</a></p>
       </section>
       <section id="surface">
-        <h2>Oceans and moving plates</h2>
-        <p>Most of Earth’s surface lies beneath a connected global ocean. At mid-ocean ridges, rising material cools into new crust. Elsewhere, denser oceanic plates can descend beneath neighboring plates and return to the mantle.</p>
-        <p>Plates move a few centimeters per year. Across millions of years, that movement can open an ocean or raise a mountain range. Many earthquakes and volcanoes occur where plates meet.</p>
+        <h2>Oceans, land and moving plates</h2>
+        <p>About 71% of the surface is ocean. The Pacific, Atlantic, Indian, Southern and Arctic are connected parts of one global ocean. Ocean currents redistribute heat, while evaporation and precipitation continually exchange water with the atmosphere and land.</p>
+        <p>Earth’s outer shell is divided into tectonic plates. At divergent boundaries, plates pull apart and magma forms new crust. At convergent boundaries, plates collide or one sinks beneath the other. Along transform boundaries, they slide past one another. The Himalaya, Mid-Atlantic Ridge and San Andreas Fault illustrate these different processes.</p>
+        <dl class="earth-fact-grid">
+          <div><dt>Ocean coverage</dt><dd>About 71%</dd></div>
+          <div><dt>Land coverage</dt><dd>About 29%</dd></div>
+          <div><dt>Ocean water volume</dt><dd>About 1.34 billion km³</dd></div>
+          <div><dt>Average ocean depth</dt><dd>About 3.7 km</dd></div>
+          <div><dt>Deepest known ocean area</dt><dd>Challenger Deep, about 10.9 km</dd></div>
+          <div><dt>Typical plate motion</dt><dd>A few centimeters per year</dd></div>
+        </dl>
+        <p class="earth-source-note"><a href="#source-ocean">NOAA ocean data</a> · <a href="#source-plates">USGS plate tectonics</a></p>
       </section>
       <section id="interior">
-        <h2>Interior and magnetic field</h2>
-        <p>Beneath the crust lies the rocky mantle. Most mantle rock is solid, but it can flow slowly over geological time. Deeper still, Earth has a liquid outer core and a solid inner core, both rich in iron.</p>
-        <p>Motion in the electrically conducting outer core generates most of Earth’s magnetic field. The field deflects many charged particles from the solar wind. Near the poles, particles entering the upper atmosphere can cause auroras.</p>
+        <h2>What hides inside</h2>
+        <p>Seismic waves speed up, slow down, bend or disappear at boundaries inside Earth. Shear waves do not travel through the liquid outer core, while compressional waves cross it and change speed. Those measurements help distinguish layers that cannot be directly sampled.</p>
+        <dl class="earth-fact-grid">
+          <div><dt>Oceanic crust</dt><dd>Typically 5–10 km thick</dd></div>
+          <div><dt>Continental crust</dt><dd>Typically 30–50 km thick</dd></div>
+          <div><dt>Mantle</dt><dd>Extends to about 2,900 km depth</dd></div>
+          <div><dt>Outer core</dt><dd>About 2,900–5,150 km deep</dd></div>
+          <div><dt>Inner core</dt><dd>About 5,150 km deep to Earth’s center</dd></div>
+          <div><dt>Center of Earth</dt><dd>About 6,371 km deep</dd></div>
+        </dl>
+        <p>The mantle is mostly solid silicate rock that flows slowly over geological time. The outer core is liquid and largely iron alloy. The inner core remains solid because the pressure is immense.</p>
+        <p class="earth-source-note"><a href="#source-interior">USGS · Inside the Earth</a></p>
+      </section>
+      <section id="magnetic-field">
+        <h2>Magnetic field, radiation belts and aurora</h2>
+        <p>Fluid motion in Earth’s electrically conducting outer core sustains the magnetic field. The solar wind compresses the magnetosphere on the sunward side and stretches a long tail downstream. The magnetic poles move over time and are distinct from the geographic poles.</p>
+        <p>The Van Allen belts are regions where charged particles become trapped. The inner belt is rich in energetic protons; the outer belt is dominated by electrons and changes during geomagnetic storms. Spacecraft designers account for this radiation because it can damage electronics and affect crew exposure.</p>
+        <p>Auroras occur when energetic particles travel along magnetic field lines into the upper atmosphere. Collisions excite oxygen and nitrogen, and the gases emit light as they return to lower-energy states. Oxygen often produces green and red; nitrogen can contribute blue and purple.</p>
+        <p class="earth-source-note"><a href="#source-magnetosphere">NASA magnetosphere</a> · <a href="#source-belts">Van Allen Probes</a> · <a href="#source-aurora">NOAA auroras</a></p>
+      </section>
+      <section id="features">
+        <h2>Notable features</h2>
+        <dl class="earth-fact-grid">
+          <div><dt>Mount Everest</dt><dd>8,848.86 m above sea level</dd></div>
+          <div><dt>Chimborazo</dt><dd>Farthest summit from Earth’s center, helped by the equatorial bulge</dd></div>
+          <div><dt>Mauna Kea</dt><dd>More than 10 km from submarine base to summit</dd></div>
+          <div><dt>Challenger Deep</dt><dd>Deepest known point in the ocean at roughly 10.9 km</dd></div>
+          <div><dt>Antarctica</dt><dd>Holds most of Earth’s land ice</dd></div>
+          <div><dt>Mid-ocean ridge</dt><dd>A connected undersea mountain system roughly 65,000 km long</dd></div>
+        </dl>
+        <p>These comparisons depend on the reference point. Everest is highest above sea level, Chimborazo is farthest from Earth’s center, and Mauna Kea is taller when measured from its submarine base.</p>
+        <p class="earth-source-note"><a href="#source-mountains">NOAA mountain comparisons</a> · <a href="#source-ridge">NOAA mid-ocean ridge</a> · <a href="#source-ice">NSIDC ice sheet data</a></p>
       </section>
       <section id="moon">
         <h2>The Moon</h2>
@@ -78,24 +211,58 @@
             <a href="solar-system.html?body=moon#explore">Open Moon profile ↗</a>
           </div>
         </div>
+        <p>The Moon likely formed from material ejected by a giant impact early in Earth’s history. Its dark plains, or maria, are ancient basalt flows; its brighter highlands preserve abundant impact craters. Its orbital plane tilts about 5° to Earth’s orbit, so eclipses occur only when the alignment is near an orbital node.</p>
+        <dl class="earth-fact-grid">
+          <div><dt>Mean distance</dt><dd>384,400 km</dd></div>
+          <div><dt>Mean radius</dt><dd>1,737.4 km</dd></div>
+          <div><dt>Surface gravity</dt><dd>About 1.62 m/s²</dd></div>
+          <div><dt>Sidereal orbit</dt><dd>27.32 days</dd></div>
+          <div><dt>Phase cycle</dt><dd>29.53 days</dd></div>
+          <div><dt>Eclipses</dt><dd>Solar at new moon; lunar at full moon, with suitable alignment</dd></div>
+        </dl>
+        <p class="earth-source-note"><a href="#source-moon">NASA Moon facts</a></p>
       </section>
       <section id="missions">
-        <h2>Earth from space</h2>
+        <h2>Earth seen from space</h2>
+        <p>Human crews photographed Earth from orbit and, during Apollo, from farther away. Today, satellites take repeat measurements that reveal changes hard to see from the ground. False-color composites combine visible and infrared observations to distinguish things such as vegetation, ice, wildfire scars and water.</p>
         <ul class="earth-profile-missions">
           <li><a href="https://landsat.gsfc.nasa.gov/">Landsat ↗</a><p>NASA and USGS satellites track changes in forests, farms, cities, glaciers and surface water.</p></li>
           <li><a href="https://science.nasa.gov/mission/terra/">Terra ↗</a><p>Studies how the atmosphere, land and oceans interact as a climate system.</p></li>
           <li><a href="https://science.nasa.gov/mission/sentinel-6/">Sentinel-6 ↗</a><p>Uses radar altimetry to measure sea-surface height and monitor global sea-level change.</p></li>
+          <li><a href="https://science.nasa.gov/mission/dscovr/">DSCOVR ↗</a><p>Its EPIC camera views the sunlit side of Earth from near the Sun–Earth L1 point, roughly 1.5 million km away.</p></li>
         </ul>
+        <p class="earth-source-note"><a href="https://images.nasa.gov/details/as17-148-22727">Apollo 17 Blue Marble image record</a></p>
+      </section>
+      <section id="quick-answers">
+        <h2>Quick answers</h2>
+        <details><summary>Why do we have seasons?</summary><p>Earth’s tilted axis changes the angle of sunlight and the length of daylight through the year.</p></details>
+        <details><summary>How fast are we moving?</summary><p>Earth orbits the Sun at about 29.8 km/s on average. At the equator, rotation carries the surface eastward at about 1,670 km/h.</p></details>
+        <details><summary>How old is Earth?</summary><p>About 4.54 billion years, based on radiometric dating.</p></details>
+        <details><summary>Why does Earth look blue?</summary><p>Oceans cover most of its surface, and the atmosphere scatters blue sunlight efficiently. Bright clouds and ice change the appearance from day to day.</p></details>
+        <details><summary>Why do we usually see the same side of the Moon?</summary><p>The Moon rotates once in roughly the same time it takes to orbit Earth. This synchronous rotation keeps almost the same hemisphere facing us.</p></details>
+        <details><summary>Is Earth a perfect sphere?</summary><p>No. It bulges at the equator, is slightly flattened at the poles and has local variations in topography and gravity.</p></details>
       </section>
       <section id="sources">
         <h2>Sources</h2>
         <ul class="earth-profile-sources">
-          <li><a href="https://science.nasa.gov/earth/facts/">NASA Science · Earth facts</a></li>
-          <li><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html">NASA NSSDC · Earth fact sheet</a></li>
-          <li><a href="https://www.usgs.gov/faqs/how-old-earth">USGS · Age of Earth</a></li>
-          <li><a href="https://pubs.usgs.gov/gip/dynamic/understanding.html">USGS · Plate tectonics</a></li>
-          <li><a href="https://oceanservice.noaa.gov/facts/oceanwater.html">NOAA · Earth’s ocean coverage</a></li>
-          <li><a href="https://science.nasa.gov/moon/facts/">NASA Science · Moon facts</a></li>
+          <li id="source-facts"><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html">NASA NSSDC · Earth fact sheet</a></li>
+          <li id="source-earth"><a href="https://science.nasa.gov/earth/facts/">NASA Science · Earth facts</a></li>
+          <li id="source-age"><a href="https://www.usgs.gov/faqs/how-old-earth">USGS · Age of Earth</a></li>
+          <li id="source-geodesy"><a href="https://oceanservice.noaa.gov/facts/geodesy.html">NOAA · What is geodesy?</a></li>
+          <li id="source-measurement"><a href="https://earthobservatory.nasa.gov/features/PlanetaryMotion">NASA Earth Observatory · Measuring Earth</a></li>
+          <li id="source-atmosphere"><a href="https://science.nasa.gov/earth/earth-atmosphere/earths-atmosphere-a-multi-layered-cake/">NASA Science · Earth’s atmospheric layers</a></li>
+          <li id="source-climate"><a href="https://science.nasa.gov/climate-change/faq/what-is-the-greenhouse-effect/">NASA Science · Greenhouse effect</a></li>
+          <li id="source-co2"><a href="https://gml.noaa.gov/ccgg/trends/">NOAA GML · Trends in atmospheric carbon dioxide</a></li>
+          <li id="source-ocean"><a href="https://oceanservice.noaa.gov/facts/oceanwater.html">NOAA · How much water is in the ocean?</a></li>
+          <li id="source-plates"><a href="https://pubs.usgs.gov/gip/dynamic/understanding.html">USGS · Understanding plate tectonics</a></li>
+          <li id="source-interior"><a href="https://pubs.usgs.gov/gip/dynamic/inside.html">USGS · Inside the Earth</a></li>
+          <li id="source-magnetosphere"><a href="https://science.nasa.gov/heliophysics/focus-areas/magnetosphere-ionosphere/">NASA Science · Earth’s magnetosphere</a></li>
+          <li id="source-belts"><a href="https://science.nasa.gov/mission/van-allen-probes/">NASA Science · Van Allen Probes</a></li>
+          <li id="source-aurora"><a href="https://www.swpc.noaa.gov/phenomena/aurora">NOAA Space Weather Prediction Center · Aurora</a></li>
+          <li id="source-mountains"><a href="https://oceanservice.noaa.gov/facts/highestpoint.html">NOAA · Highest point on Earth</a></li>
+          <li id="source-ridge"><a href="https://oceanservice.noaa.gov/facts/midoceanridge.html">NOAA · The mid-ocean ridge</a></li>
+          <li id="source-ice"><a href="https://nsidc.org/learn/parts-cryosphere/ice-sheets">NSIDC · Ice sheets</a></li>
+          <li id="source-moon"><a href="https://science.nasa.gov/moon/facts/">NASA Science · Moon facts</a></li>
         </ul>
       </section>
     </div>

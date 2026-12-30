@@ -124,7 +124,7 @@ setInterval(sync,30000);
         body.style.isolation='isolate';
         body.prepend(layer);
       }
-      body.style.backgroundImage='none';
+      body.style.backgroundImage=body.hasAttribute('data-topic')?'':'none';
       const art=Object.hasOwn(patterns,name) && patterns[name]();
       tile.style.inset=art?'-40px -40px -40px -520px':'0';
       if(art){

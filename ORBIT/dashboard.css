@@ -415,7 +415,7 @@ html[data-atlas] body#dashboard #atlas .grid a img { background: var(--paper); }
     inset: -10% calc(-1 * var(--grid-margin));
     width: auto;
     height: auto;
-    background: #f6eee7;
+    background: var(--orbit-cream-paper);
     opacity: var(--scroll-light, 0);
     animation: none;
     transform: translateY(var(--scroll-back, 0px));
@@ -440,7 +440,7 @@ html[data-atlas] body#dashboard #atlas .grid a img { background: var(--paper); }
     transform: translateY(var(--scroll-front, 0px));
   }
   #dashboard[data-scroll-motion] .scroll-content {
-    --paper: #f6eee7;
+    --paper: var(--orbit-cream-paper);
     --surface: var(--paper);
     --ink: #241b16;
     --muted: #67564b;
@@ -458,7 +458,7 @@ html[data-atlas] body#dashboard #atlas .grid a img { background: var(--paper); }
     color-scheme: light;
   }
   html[data-atlas="light"] #dashboard[data-scroll-motion] .hero .intro::before {
-    background: #f6eee7;
+    background: var(--orbit-cream-paper);
   }
   #dashboard[data-scroll-motion] .scroll-chapter[data-pinned] {
     display: block;

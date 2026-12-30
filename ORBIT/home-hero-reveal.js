@@ -1,10 +1,11 @@
-const intro = document.querySelector('#dashboard .hero .intro');
+const intro = document.querySelector('#dashboard .hero .intro, [data-topic] :is(.topic-cover > div:first-child, .picture .headline, #star .sun-title, #lunar-view .moon-copy), #space-lab .lab-intro');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
 if (intro && !motion.matches && typeof Intl.Segmenter === 'function' &&
     typeof Element.prototype.animate === 'function') {
-  const heading = intro.querySelector('h1');
+  const heading = intro.querySelector('h1, #lab-title');
   const original = Array.from(heading.childNodes);
+  const label = heading.getAttribute('aria-label');
   const visual = document.createElement('span');
   visual.setAttribute('aria-hidden', 'true');
   original.forEach(node => visual.append(node.cloneNode(true)));
@@ -40,6 +41,7 @@ if (intro && !motion.matches && typeof Intl.Segmenter === 'function' &&
   const animations = [];
   const easing = 'cubic-bezier(.2,.65,.3,1)';
   function reveal(element, delay, duration, blur) {
+    if (!element) return;
     animations.push(element.animate([
       { opacity: 0, translate: '0 .16em', filter: `blur(${blur}px)` },
       { opacity: 1, translate: '0 0', filter: 'blur(0)' },
@@ -48,15 +50,18 @@ if (intro && !motion.matches && typeof Intl.Segmenter === 'function' &&
   function finish() {
     motion.removeEventListener('change', finish);
     animations.forEach(animation => animation.cancel());
-    heading.replaceChildren(...original);
+    if (visual.parentElement === heading) heading.replaceChildren(...original);
+    if (label === null) heading.removeAttribute('aria-label');
   }
 
   try {
+    heading.setAttribute('aria-label', heading.textContent.trim());
     heading.replaceChildren(visual);
-    letters.forEach((letter, index) => reveal(letter, index * 30, 300, 3));
-    const headlineEnd = Math.max(0, letters.length - 1) * 30 + 300;
+    const interval = Math.min(30, 420 / Math.max(1, letters.length - 1));
+    letters.forEach((letter, index) => reveal(letter, index * interval, 300, 3));
+    const headlineEnd = (letters.length - 1) * interval + 300;
     reveal(intro.querySelector('p'), headlineEnd, 240, 1);
-    reveal(intro.querySelector('.launch'), headlineEnd + 240, 240, 1);
+    reveal(intro.querySelector('.launch, #inspect, .moon-actions a'), headlineEnd + 240, 240, 1);
     motion.addEventListener('change', finish, { once: true });
     Promise.allSettled(animations.map(animation => animation.finished)).then(finish);
   } catch {

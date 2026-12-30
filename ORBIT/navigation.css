@@ -6,14 +6,12 @@
 .primary{gap:2vw;margin-right:auto}
 .orbit-bar button{display:block;background:none;color:inherit;border:1px solid #8886;padding:9px 13px;border-radius:22px;font:inherit;cursor:pointer}
 .orbit-bar time{font:12px monospace}
-.orbit-bar a:is(:hover,[aria-current]),.orbit-bar button:hover{color:#ffb47e}
 #directory{position:absolute;right:5%;top:calc(100% - 4px);background:inherit;border:1px solid #8885;border-radius:18px;padding:10px;width:min(460px,92vw);max-height:72dvh;overflow:auto;box-shadow:0 18px 50px #0003}
 #directory:not([hidden]){display:grid;grid-template-columns:1fr 1fr;animation:open-directory .18s ease-out}
 #directory a{padding:13px;border-radius:10px}
 #directory a:hover{background:#8882}
 @keyframes open-directory{from{opacity:0;transform:translateY(-6px)}}
 .light .orbit-bar{background:#faf6ef;color:#201f23}
-.light .orbit-bar a:is(:hover,[aria-current]),.light .orbit-bar button:hover{color:#943e17}
 body.light:has(.site-header){--bg:#faf6ef;--text:#201f23;--muted:#514956;--dim:#665e69;--accent:#933c16;--line:#d6cdca;--panel:#fff;--panel-raised:#f4eee9;color-scheme:light}
 body.light :is(.site-header,.atlas-surface,.map-frame,dialog,.lab-panel){--text:#faf7f1;--muted:#d8cedb;--dim:#beb4c2;--accent:#ffac83;--panel:#15121a;--panel-raised:#1c1722;--line:#463949;color:#faf7f1;background-color:#15121a;color-scheme:dark}
 body:has(.orbit-bar) .site-header .brand{visibility:hidden}
@@ -63,7 +61,6 @@ html[data-atlas] .orbit-bar{
  position:sticky;top:0;background:var(--site-header);color:var(--ink);
  border-bottom:1px solid var(--edge);font-family:var(--body)
 }
-html[data-atlas] .orbit-bar :is(a:hover,a[aria-current=page]){color:var(--accent);text-decoration:underline;text-underline-offset:5px}
 html[data-atlas] #directory{background:var(--surface);border-radius:var(--site-radius);max-height:75svh;overflow:auto}
 html[data-atlas] body :is(h1,h2,h3,h4,.grid strong){font-family:var(--display)!important;overflow-wrap:anywhere}
 html[data-atlas] :is(.hero,.topic-cover,#lunar-view){
@@ -193,6 +190,27 @@ html[data-atlas="dark"] body:is(#dashboard, [data-topic], [data-atlas-shell]) :i
   background-image: none;
 }
 
+:root {
+  --orbit-cream-paper: #faf6ee;
+  --orbit-cream-header: #f7f0e5;
+  --orbit-cream-surface: #fdfaf4;
+}
+html[data-atlas="light"] body:is(#dashboard, [data-topic], [data-atlas-content]) {
+  --paper: var(--orbit-cream-paper);
+  --surface: var(--orbit-cream-surface);
+  --ink: #241b16;
+  --site-card-border: #ded0bf;
+  --hero-base: transparent;
+  --hero-title: var(--ink);
+  --hero-accent: var(--ink);
+  --hero-copy: var(--muted);
+  background-image:
+    radial-gradient(ellipse at 76% 22%, #eee1cf 0%, transparent 52%),
+    radial-gradient(ellipse at 10% 64%, #f2e8db 0%, transparent 55%);
+  background-attachment: fixed;
+}
+html[data-atlas="light"] body[data-topic] > .atlas-pattern { opacity: .35; }
+
 /* The same header grid, type, and menu surface on every route. */
 @font-face {
   font-family: "ORBIT navigation";
@@ -202,9 +220,9 @@ html[data-atlas="dark"] body:is(#dashboard, [data-topic], [data-atlas-shell]) :i
 }
 html[data-atlas] body .orbit-bar {
   --nav-ink: #241b16;
-  --nav-surface: #f7f9fc;
+  --nav-surface: var(--orbit-cream-header);
+  --nav-hover: #9c4117;
   --nav-line: #8c796c;
-  --nav-accent: #ffb47e;
   --nav-columns: 12;
   --nav-margin: 72px;
   display: grid;
@@ -221,6 +239,7 @@ html[data-atlas] body .orbit-bar {
 }
 html[data-atlas="dark"] body .orbit-bar {
   --nav-ink: #f6eee7;
+  --nav-hover: #ffb47e;
   --nav-surface: #070708;
   --nav-line: #75685e;
 }
@@ -254,14 +273,18 @@ html[data-atlas] body .orbit-bar button:hover {
   box-shadow: none;
   transform: none;
 }
-html[data-atlas] body .orbit-bar button:hover { text-decoration: underline; }
 html[data-atlas] body .orbit-bar .palette { filter: grayscale(1); }
-html[data-atlas] body .orbit-bar :is(a:hover, a[aria-current="page"]) {
+html[data-atlas] body .orbit-bar a {
   color: var(--nav-ink);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  text-decoration: none;
 }
-html[data-atlas="dark"] body .orbit-bar a[aria-current="page"] { text-decoration-color: var(--nav-accent); }
+@media (hover: hover) {
+  html[data-atlas] body .orbit-bar :is(a, button):hover {
+    color: var(--nav-hover);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
 html[data-atlas] body .orbit-bar #directory {
   right: var(--nav-margin);
   background: var(--nav-surface);
@@ -288,8 +311,6 @@ html[data-atlas] body .orbit-bar > :is(.wordmark, button) { min-height: 40px; ma
 @media (max-width: 760px) {
   html[data-atlas] body .orbit-bar > :is(.wordmark, button) { min-height: 44px; }
 }
-
-html[data-atlas] body .orbit-bar a:not(:hover):not([aria-current="page"]) { text-decoration: none; }
 
 :root {
   --interaction-time: 150ms;
@@ -338,3 +359,158 @@ button[data-action-state="error"] .action-feedback { text-decoration: underline;
 }
 
 html[data-atlas] body main p a:not(:where(#system *, #solar-flight-viewer *)) { display: inline-block; max-inline-size: 100%; }
+
+/* Match the dashboard's visual system on topic routes, outside the 3D viewer. */
+html[data-atlas] :is(body[data-topic], #space-lab) {
+  --topic-font: "ORBIT navigation", sans-serif;
+  --topic-title: clamp(2.25rem, 6vw, 6rem);
+  --topic-copy: 1rem;
+  --topic-label: .8125rem;
+  --topic-margin: 72px;
+  --pad: var(--topic-margin);
+  --body: var(--topic-font);
+  --display: var(--topic-font);
+  --topic-button-ink: #181411;
+  --topic-accent: #ffb47e;
+  font-family: var(--topic-font);
+}
+html[data-atlas] :is(body[data-topic] main > :is(.topic-cover, .picture, #star, #lunar-view), #space-lab .lab-intro) {
+  --topic-veil: #0e0c10;
+  position: relative;
+  isolation: isolate;
+}
+html[data-atlas="light"] :is(body[data-topic] main > :is(.topic-cover, .picture, #star, #lunar-view), #space-lab .lab-intro) {
+  --topic-veil: var(--orbit-cream-paper);
+}
+html[data-atlas] :is(body[data-topic] main h1, #space-lab #lab-title) {
+  font-size: var(--topic-title);
+  line-height: 1.04;
+  letter-spacing: -.05em;
+}
+html[data-atlas] body[data-topic] main :is(p, .topic-cover p, #star p, #lunar-view p) {
+  max-inline-size: 60ch;
+  line-height: 1.5;
+}
+html[data-atlas] body[data-topic] :is(.topic-cover, .headline, .sun-title, .moon-copy) p {
+  font-size: var(--topic-copy);
+}
+html[data-atlas] body[data-topic] :is(.topic-cover, .headline, .sun-title, .moon-copy) small {
+  font: 500 var(--topic-label)/1.5 var(--topic-font);
+}
+html[data-atlas] body[data-topic] :is(.topic-cover .launch, #star #slice, #lunar-view .moon-actions a:first-child, main .headline #inspect) {
+  color: var(--topic-button-ink);
+  background: var(--topic-accent);
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: 999px;
+  font: 600 var(--topic-copy)/1.5 var(--topic-font);
+}
+html[data-atlas] body[data-topic] :is(.topic-cover .launch, #star #slice, #lunar-view .moon-actions a:first-child, main .headline #inspect):hover {
+  color: var(--topic-button-ink);
+  background: var(--topic-accent);
+  text-decoration: underline;
+}
+html[data-atlas] body[data-topic] .topic-cover {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 24px;
+  padding: 48px var(--topic-margin);
+}
+html[data-atlas] body[data-topic] .topic-cover > img {
+  border: 1px solid var(--site-card-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-atlas] :is(body[data-topic], #space-lab) [data-topic-motion]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 38%, #f6eee7);
+    opacity: calc(var(--topic-fade, 0) * .42);
+    transform: translateY(var(--topic-back, 0px));
+  }
+  html[data-atlas] body[data-topic] [data-topic-motion] :is(.topic-cover > img, #star-stage, .moon-stage) {
+    translate: 0 var(--topic-front, 0px);
+  }
+  html[data-atlas] :is(body[data-topic], #space-lab) [data-topic-motion] :is(.topic-cover > div:first-child, .headline, .sun-title, .moon-copy, .lab-intro .section-heading) {
+    position: relative;
+    isolation: isolate;
+  }
+  html[data-atlas] :is(body[data-topic], #space-lab) [data-topic-motion] :is(.topic-cover > div:first-child, .headline, .sun-title, .moon-copy, .lab-intro .section-heading)::before {
+    position: absolute;
+    content: "";
+    inset: -16px;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--topic-veil);
+    mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+    opacity: var(--topic-fade, 0);
+  }
+}
+@media (max-width: 760px) {
+  html[data-atlas] :is(body[data-topic], #space-lab) { --topic-margin: 20px; }
+  html[data-atlas] body[data-topic] .topic-cover { grid-template-columns: minmax(0, 1fr); }
+  html[data-atlas] body[data-topic] .topic-cover > img { margin-top: 0; }
+}
+html[data-atlas] body[data-topic] .topic-fan {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 31rem);
+  justify-self: center;
+  aspect-ratio: 1.4;
+  margin: 0;
+}
+html[data-atlas] body[data-topic] .topic-fan :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+html[data-atlas] body[data-topic] .topic-fan img {
+  padding: 16px;
+  border: 1px solid var(--site-card-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
+  animation: none;
+}
+.topic-fan canvas, .topic-fan[data-hero-ready] img { visibility: hidden; }
+.topic-fan[data-hero-ready] canvas { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-atlas] body[data-topic] [data-topic-motion] .topic-fan {
+    translate: 0 var(--topic-front, 0px);
+  }
+}
+html[data-atlas="dark"] body[data-topic] .picture .stardust { display: none; }
+.topic-chapter { display: contents; }
+@media (prefers-reduced-motion: no-preference) {
+  .topic-chapter[data-pinned] { display: flow-root; }
+  .topic-chapter[data-pinned]::after {
+    content: "";
+    display: block;
+    height: var(--topic-pin-length, 100svh);
+  }
+  .topic-chapter[data-pinned] > section {
+    position: sticky;
+    top: var(--topic-pin-top);
+  }
+  .topic-chapter[data-pinned] > section > h2 {
+    translate: 0 var(--topic-chapter-shift, 0px);
+  }
+}
+
+html[data-atlas] #space-lab {
+  padding-inline: var(--topic-margin);
+}
+html[data-atlas] #space-lab .lab-intro p {
+  max-inline-size: 60ch;
+  font-size: var(--topic-copy);
+  line-height: 1.5;
+}
+html[data-atlas] #space-lab .lab-intro .lab-controls {
+  gap: 16px;
+  margin-bottom: 24px;
+}

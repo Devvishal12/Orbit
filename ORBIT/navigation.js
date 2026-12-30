@@ -64,8 +64,10 @@ function markRoute(){
  if(current!=='solar-system')return;
  const hash=location.hash;
  const section=document.getElementById(hash.slice(1))?.closest('main > section');
- const active=section?.id==='explore'?'#explore':
-   section?.id==='space-lab'||hash.endsWith('-lab')?'#space-lab':'';
+ const isLab=hash==='#space-lab'||section?.id==='space-lab'||hash.endsWith('-lab');
+ const isCatalog=hash==='#explore'||section?.id==='explore';
+ const active=isLab?'#space-lab':isCatalog?'#explore':'';
+ document.body.toggleAttribute('data-atlas-content', Boolean(active));
  for(const a of bar.querySelectorAll('a[href^="solar-system.html"]')){
    if(a.hash===active)a.setAttribute('aria-current','page');
    else a.removeAttribute('aria-current');
@@ -109,4 +111,9 @@ if(cover&&sections.length){
    anchor.href='#'+section.id;anchor.textContent=heading.textContent+' ↓';links.append(anchor);
  });
  cover.append(links);
+}
+
+if (document.body.hasAttribute('data-topic')) {
+  import('./topic-motion.js').catch(() => {});
+  import('./home-hero-reveal.js').catch(() => {});
 }

@@ -2,15 +2,15 @@ import { AmbientLight, Color, DirectionalLight, ExtrudeGeometry, Group, Mesh,
   MeshBasicMaterial, MeshPhysicalMaterial, OrthographicCamera, Scene, Shape,
   ShapeGeometry, SRGBColorSpace, TextureLoader, WebGLRenderer } from 'three';
 
-export async function mountHero(host, active) {
+export async function mountHero(host, active, images = ['earth', 'jupiter', 'saturn'].map(name => `./assets/hero-cards/${name}.webp`)) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.domElement.setAttribute('aria-hidden', 'true');
   let textures = [];
   try {
     const loader = new TextureLoader();
-    const results = await Promise.allSettled(['earth', 'jupiter', 'saturn'].map(async name => {
-      const texture = await loader.loadAsync(`./assets/hero-cards/${name}.webp`);
+    const results = await Promise.allSettled(images.map(async url => {
+      const texture = await loader.loadAsync(url);
       texture.colorSpace = SRGBColorSpace;
       return texture;
     }));

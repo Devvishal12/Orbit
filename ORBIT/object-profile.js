@@ -6,6 +6,8 @@ import { moonCatalogSource, moonsByPlanet } from './moons.js';
 import { moonFacts, moonOrbitSource, moonPhysicalSource, moonEstimateBase } from './moon-facts.js';
 import { meteorites } from './meteorite-profiles.js';
 import { fullProfileUrl } from './profile-links.js';
+import { additionalJourneys } from './lab-missions.js';
+import { worldResearch, missionResearch, officialMissionUrl } from './profile-research.js';
 
 const params = new URLSearchParams(location.search);
 const requested = params.get('object');
@@ -27,6 +29,11 @@ const planetReference = {
   saturn: [568.32, 10.44, .0565], uranus: [86.811, 8.87, .0457],
   neptune: [102.409, 11.15, .0113],
 };
+const orbitalDistances = {
+  mercury: .38710, venus: .72334, mars: 1.52371, jupiter: 5.20289,
+  saturn: 9.53668, uranus: 19.18916, neptune: 30.06992,
+};
+const missionJourneys = new Map(additionalJourneys.map(journey => [journey.name.toLowerCase(), journey]));
 const sections = [];
 const useful = value => value !== null && value !== undefined && value !== '';
 const normalize = value => value.toLowerCase();
@@ -155,25 +162,61 @@ function orbitDemo(container, period, eccentricity = 0) {
   draw();
 }
 
-function showImage(item, info) {
-  const paths = [...new Set([item.localImage, info?.art && `assets/${info.art}.webp`, item.imageUrl].filter(Boolean))];
-  if (!paths.length) return;
-  const figure = get('#object-image');
+function fillPhotograph(figure, photograph, onError) {
   const img = figure.querySelector('img');
-  img.alt = item.name;
+  const caption = figure.querySelector('figcaption');
+  img.alt = photograph.title;
   img.onerror = () => {
-    if (paths.length) img.src = paths.shift();
-    else figure.hidden = true;
+    img.onload = null;
+    onError();
   };
   img.onload = () => {
     figure.hidden = false;
-    const caption = figure.querySelector('figcaption');
-    if (item.imageCredit && item.imageRecord) caption.replaceChildren(link(item.imageCredit, item.imageRecord));
-    else if (img.src === item.imageUrl) caption.replaceChildren(link('Image source ↗', item.imageUrl));
-    else caption.textContent = 'ORBIT reference view. Rendering and color may vary from direct imagery.';
+    caption.replaceChildren(node('strong', photograph.title + '. '), link((photograph.credit ?? 'NASA archive') + ' ↗', photograph.source));
     get('.object-profile-card').hidden = false;
   };
-  img.src = paths.shift();
+  img.src = photograph.file;
+}
+
+function showImage(item, info, photos) {
+  const figure = get('#object-image');
+  const img = figure.querySelector('img');
+  function showReferenceView() {
+    const paths = [...new Set([item.localImage, info?.art && `assets/${info.art}.webp`].filter(Boolean))];
+    if (!paths.length) return;
+    img.alt = item.name;
+    img.onerror = () => {
+      if (paths.length) img.src = paths.shift();
+      else figure.hidden = true;
+    };
+    img.onload = () => {
+      figure.hidden = false;
+      const caption = figure.querySelector('figcaption');
+      if (item.imageCredit && item.imageRecord) caption.replaceChildren(link(item.imageCredit, item.imageRecord));
+      else caption.textContent = 'ORBIT reference view. Rendering and color may vary from direct imagery.';
+      get('.object-profile-card').hidden = false;
+    };
+    img.src = paths.shift();
+  }
+  if (photos.length) fillPhotograph(figure, photos[0], showReferenceView);
+  else showReferenceView();
+}
+
+function gallery(photos) {
+  const photosSection = section('gallery', 'Image gallery');
+  const grid = node('div', null, 'earth-space-gallery');
+  photosSection.append(grid);
+  for (const photograph of photos) {
+    const figure = node('figure', null, 'earth-space-photo');
+    const img = node('img');
+    img.width = 560;
+    img.height = 420;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    figure.append(img, node('figcaption'));
+    grid.append(figure);
+    fillPhotograph(figure, photograph, () => figure.remove());
+  }
 }
 
 function catalog(records, filter) {
@@ -254,9 +297,10 @@ function linkProfileMentions(current, catalog) {
   }
 }
 
-function render(item) {
+function render(item, photos) {
   const key = normalize(item.id);
   const info = atlas.get(key);
+  const research = worldResearch[key];
   const planet = planetDetails[key];
   const small = smallBodyDetails[key];
   const moonParent = item.parent ?? item.parentId?.toLowerCase();
@@ -264,6 +308,8 @@ function render(item) {
   const name = item.id === 'sat-25544' ? 'International Space Station' : info?.name ?? item.name;
   const sources = new Map();
   const cite = (label, url) => { if (url) sources.set(url, label); };
+  if (research?.source) cite('Agency fact sheet', research.source);
+  for (const [label, url] of research?.sources ?? []) cite(label, url);
   if (info?.source) cite(`${name} overview`, info.source.startsWith('http') ? info.source : nasa + info.source);
   document.title = `${name} — ORBIT Object Profiles`;
   nameHeading.textContent = name;
@@ -299,7 +345,7 @@ function render(item) {
   const quick = Object.fromEntries(Object.entries({ ...basics, ...motion, ...metadata }).filter(([, value]) => useful(value)).slice(0, 8));
   facts(quick, get('.earth-profile-stats'));
   get('.object-profile-card').hidden = !Object.keys(quick).length;
-  showImage(item, info);
+  showImage(item, info, photos);
 
   get('#object-viewer').href = item.category === 'meteorite' ? 'asteroids-comets.html' : 'solar-system.html#system';
   if (item.category === 'meteorite') get('#object-viewer').textContent = 'Asteroids & comets ↗';
@@ -317,7 +363,31 @@ function render(item) {
   }
   if (item.category === 'spacecraft') {
     const mission = section('mission', 'Mission and operations');
+    const journey = missionJourneys.get(key);
+    const [official, purpose, milestones] = missionResearch[key] ?? [];
+    const missionUrl = journey?.href ?? officialMissionUrl(official);
+    if (journey?.stops[0]?.[0]) metadata['Launch date'] ??= journey.stops[0][0];
     if (Object.values(metadata).some(useful)) mission.append(facts(metadata));
+    if (purpose) mission.append(node('p', purpose));
+    if (missionUrl) {
+      mission.append(link('Official mission profile ↗', missionUrl));
+      cite('Official mission profile', missionUrl);
+    }
+    if (journey?.stops.length || milestones) {
+      const timeline = section('timeline', 'Mission milestones');
+      if (journey?.stops.length) {
+        const unique = new Set();
+        const rows = {};
+        for (const [date, target, event] of journey.stops) {
+          const entry = `${date} · ${event}`;
+          if (unique.has(entry)) continue;
+          unique.add(entry);
+          rows[entry] = target;
+        }
+        timeline.append(facts(rows));
+      }
+      if (milestones) timeline.append(node('p', milestones));
+    }
     if (item.parentId === 'Earth') {
       mission.append(node('p', 'The track shown in ORBIT depends on recent orbital elements when the spacecraft is modeled as an Earth orbiter. Older elements are less reliable for current ground tracks.'));
     } else mission.append(node('p', 'The 3D map displays trajectory information where samples are available. Mission phases and flybys may use different reference bodies.'));
@@ -333,7 +403,16 @@ function render(item) {
   if (Object.values(motion).some(useful) || small?.orbit || moon?.orbit) {
     const orbit = section('orbit', item.category === 'spacecraft' ? 'Trajectory' : 'Orbit and rotation');
     let eccentricity = planetEccentricity;
-    if (planetEccentricity != null) motion.Eccentricity = quantity(planetEccentricity);
+    if (planetEccentricity != null) {
+      const axis = orbitalDistances[key];
+      Object.assign(motion, {
+        'Mean orbital distance': quantity(axis, 'AU'),
+        'Approximate perihelion': quantity(axis * (1 - planetEccentricity), 'AU'),
+        'Approximate aphelion': quantity(axis * (1 + planetEccentricity), 'AU'),
+        'Eccentricity': quantity(planetEccentricity),
+      });
+      cite('JPL approximate planetary elements', 'https://ssd.jpl.nasa.gov/planets/approx_pos.html');
+    }
     if (small?.orbit) {
       const [axis, near, far, eccentric, inclination] = small.orbit;
       Object.assign(motion, { 'Semi-major axis': quantity(axis, 'AU'), 'Perihelion': quantity(near, 'AU'),
@@ -379,6 +458,9 @@ function render(item) {
     discovery.append(facts({ 'Discovery year': small?.discovery?.[0] ?? item.year, 'Discovered by': moon?.discovery?.[0],
       'Provisional designation': item.designation, 'IAU satellite number': moon?.discovery?.[1] }));
   }
+  for (const [index, [title, text]] of (research?.chapters ?? []).entries()) {
+    section('research-' + (index + 1), title).append(node('p', text));
+  }
   if (info?.highlight || item.significance) section('features', 'Notable features').append(node('p', info?.highlight ?? item.significance));
 
   const relatedMoons = moonRows.filter(row => row.parent === key);
@@ -407,10 +489,15 @@ function render(item) {
     const entry = notes.find(([question]) => question.startsWith('Asteroid, comet'));
     if (entry) section('classification', 'Meteoroids, meteors and meteorites').append(node('p', entry[1]));
   }
+  if (photos.length > 1) gallery(photos.slice(1));
+  if (item.category === 'moon' && !moon?.physical && !moon?.diameterEstimate && !item.radiusKm) {
+    const coverage = section('measurements', 'Measurement coverage');
+    coverage.append(node('p', 'The discovery catalog identifies this satellite, but a measured size is not available in the referenced physical-parameter table. Orbit estimates can change as observations improve.'));
+  }
   const answers = Object.entries({ ...basics, ...motion, ...metadata }).filter(([, value]) => useful(value)).slice(0, 4);
   if (answers.length) {
     const faq = section('quick-answers', 'Quick answers');
-    for (const [label, value] of answers) {
+    for (const [label, value] of [...(research?.answers ?? []), ...answers]) {
       const disclosure = node('details');
       disclosure.append(node('summary', label), node('p', value));
       faq.append(disclosure);
@@ -453,7 +540,8 @@ try {
     const moon = moons.find(row => normalize(row.id) === key && (!parent || row.parent === parent));
     const profile = moon ?? registered.get(key) ?? moons.find(row => normalize(row.id) === key);
     if (profile) {
-      render(profile);
+      const photoCatalog = await fetch('./profile-media.json').then(response => response.ok ? response.json() : {}).catch(() => ({}));
+      render(profile, Object.hasOwn(photoCatalog, key) ? photoCatalog[key] : []);
       linkProfileMentions(profile, [...registered.values()].filter(item => item.category !== 'moon').concat(moons));
     }
     else description.textContent = 'This object has no profile in the ORBIT catalog. Browse all profiles to find an available entry.';

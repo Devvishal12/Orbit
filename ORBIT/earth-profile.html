@@ -11,10 +11,29 @@
 <link rel="stylesheet" href="earth-profile.css">
 <script type="module" src="navigation.js?v=cloud-shell-2"></script>
 <script type="module" src="earth-orbit-diagram.js"></script>
+<script type="module" src="earth-section-nav.js"></script>
 </head>
 <body data-topic="earth-profile">
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
 <main class="earth-profile">
+  <nav class="earth-profile-index" aria-label="On this page">
+    <button class="earth-index-direction" type="button" data-direction="-1" aria-label="Scroll to earlier sections" aria-controls="earth-section-links" hidden>‹</button>
+    <div id="earth-section-links" class="earth-section-links">
+      <a href="#size">Size and physical properties</a>
+      <a href="#orbit">Orbit and rotation</a>
+      <a href="#measuring">Measuring and understanding Earth</a>
+      <a href="#atmosphere">Atmosphere and climate</a>
+      <a href="#surface">Oceans, land and moving plates</a>
+      <a href="#interior">What hides inside</a>
+      <a href="#magnetic-field">Magnetic field, radiation belts and aurora</a>
+      <a href="#features">Notable features</a>
+      <a href="#moon">The Moon</a>
+      <a href="#missions">Earth seen from space</a>
+      <a href="#quick-answers">Quick answers</a>
+      <a href="#sources">Sources</a>
+    </div>
+    <button class="earth-index-direction" type="button" data-direction="1" aria-label="Scroll to later sections" aria-controls="earth-section-links" hidden>›</button>
+  </nav>
   <div class="earth-profile-links">
     <a href="planets.html#earth">← All planets</a>
     <a href="solar-system.html?focus=Earth#system">View Earth in 3D ↗</a>
@@ -41,21 +60,6 @@
     </figure>
   </section>
   <div class="earth-profile-reading">
-    <nav class="earth-profile-index" aria-label="On this page">
-      <h2>On this page</h2>
-      <a href="#size">Size and physical properties</a>
-      <a href="#orbit">Orbit and rotation</a>
-      <a href="#measuring">Measuring and understanding Earth</a>
-      <a href="#atmosphere">Atmosphere and climate</a>
-      <a href="#surface">Oceans, land and moving plates</a>
-      <a href="#interior">What hides inside</a>
-      <a href="#magnetic-field">Magnetic field, radiation belts and aurora</a>
-      <a href="#features">Notable features</a>
-      <a href="#moon">The Moon</a>
-      <a href="#missions">Earth seen from space</a>
-      <a href="#quick-answers">Quick answers</a>
-      <a href="#sources">Sources</a>
-    </nav>
     <div class="earth-profile-chapters">
       <section id="size">
         <h2>Size and physical properties</h2>
@@ -186,6 +190,10 @@
         <p>Fluid motion in Earth’s electrically conducting outer core sustains the magnetic field. The solar wind compresses the magnetosphere on the sunward side and stretches a long tail downstream. The magnetic poles move over time and are distinct from the geographic poles.</p>
         <p>The Van Allen belts are regions where charged particles become trapped. The inner belt is rich in energetic protons; the outer belt is dominated by electrons and changes during geomagnetic storms. Spacecraft designers account for this radiation because it can damage electronics and affect crew exposure.</p>
         <p>Auroras occur when energetic particles travel along magnetic field lines into the upper atmosphere. Collisions excite oxygen and nitrogen, and the gases emit light as they return to lower-energy states. Oxygen often produces green and red; nitrogen can contribute blue and purple.</p>
+        <figure class="earth-space-photo">
+          <img src="assets/earth-aurora-iss.webp" width="900" height="616" alt="A green curtain of aurora above Earth’s curved night horizon" loading="lazy" decoding="async">
+          <figcaption><strong>Aurora Australis from orbit.</strong> Photographed by the Expedition 23 crew aboard the International Space Station on May 29, 2010. <a href="https://images.nasa.gov/details/iss023e058455">NASA image archive ↗</a></figcaption>
+        </figure>
         <p class="earth-source-note"><a href="#source-magnetosphere">NASA magnetosphere</a> · <a href="#source-belts">Van Allen Probes</a> · <a href="#source-aurora">NOAA auroras</a></p>
       </section>
       <section id="features">
@@ -225,6 +233,20 @@
       <section id="missions">
         <h2>Earth seen from space</h2>
         <p>Human crews photographed Earth from orbit and, during Apollo, from farther away. Today, satellites take repeat measurements that reveal changes hard to see from the ground. False-color composites combine visible and infrared observations to distinguish things such as vegetation, ice, wildfire scars and water.</p>
+        <div class="earth-space-gallery" aria-label="Earth photography from space">
+          <figure class="earth-space-photo">
+            <img src="assets/earth-earthrise.webp" width="900" height="900" alt="Blue Earth rising beyond the Moon’s gray horizon against black space" loading="lazy" decoding="async">
+            <figcaption><strong>Earthrise · Apollo 8.</strong> William Anders photographed Earth above the Moon’s horizon on December 24, 1968. <a href="https://images.nasa.gov/details/as08-14-2383">NASA image archive ↗</a></figcaption>
+          </figure>
+          <figure class="earth-space-photo">
+            <img src="assets/earth-orion-earth.webp" width="900" height="675" alt="Orion spacecraft seen from its solar array camera, with Earth in the distance" loading="lazy" decoding="async">
+            <figcaption><strong>Orion and Earth · Artemis I.</strong> A camera at the tip of Orion’s solar array took this photograph on flight day 12, November 27, 2022. <a href="https://images.nasa.gov/details/art001e000666">NASA image archive ↗</a></figcaption>
+          </figure>
+          <figure class="earth-space-photo">
+            <img src="assets/earth-epic-eclipse.webp" width="900" height="900" alt="Earth’s sunlit disk, with the Moon’s eclipse shadow over North America" loading="lazy" decoding="async">
+            <figcaption><strong>An eclipse from a million miles away · DSCOVR.</strong> NASA’s EPIC camera recorded the Moon’s shadow moving across North America on August 21, 2017. <a href="https://images.nasa.gov/details/GSFC_20171208_Archive_e000005">NASA image archive ↗</a></figcaption>
+          </figure>
+        </div>
         <ul class="earth-profile-missions">
           <li><a href="https://landsat.gsfc.nasa.gov/">Landsat ↗</a><p>NASA and USGS satellites track changes in forests, farms, cities, glaciers and surface water.</p></li>
           <li><a href="https://science.nasa.gov/mission/terra/">Terra ↗</a><p>Studies how the atmosphere, land and oceans interact as a climate system.</p></li>

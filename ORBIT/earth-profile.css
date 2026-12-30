@@ -1,7 +1,7 @@
 .earth-profile {
   max-width: 1440px;
   margin-inline: auto;
-  padding: 48px var(--topic-margin, 20px) 96px;
+  padding: 0 var(--topic-margin, 20px) 96px;
 }
 .earth-profile a { text-decoration: underline; text-underline-offset: .2em; }
 .earth-profile-links {
@@ -51,17 +51,51 @@
 .earth-profile-stats div { padding-block: 8px; border-top: 1px solid var(--line); }
 .earth-profile-stats dt, .earth-profile-stats dd span { color: var(--muted); font-size: .875rem; }
 .earth-profile-stats dd { margin: 4px 0 0; font-size: 1.25rem; font-weight: 600; }
-.earth-profile-reading {
-  display: grid;
-  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
-  gap: 48px;
-  align-items: start;
-  margin-top: 48px;
+.earth-profile-reading { margin-top: 48px; }
+.earth-profile-index {
+  position: sticky;
+  top: var(--earth-sticky-top, 57px);
+  z-index: 5;
+  display: flex;
+  align-items: stretch;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
 }
-.earth-profile-index { position: sticky; top: 86px; display: grid; gap: 8px; }
-.earth-profile-index h2 { margin: 0 0 4px; font-size: 1rem; }
-.earth-profile-index a { width: fit-content; color: var(--muted); }
-.earth-profile-chapters { max-width: 68ch; }
+.earth-section-links {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+}
+.earth-section-links a {
+  flex: 0 0 auto;
+  padding: 12px 8px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: .875rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.earth-section-links a:is(:hover, :focus-visible, [aria-current="location"]) {
+  border-bottom-color: var(--topic-accent);
+  color: var(--ink);
+}
+.earth-section-links a:focus-visible { outline-offset: -3px; }
+.earth-index-direction {
+  flex: 0 0 44px;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  font: 1.5rem/1 system-ui;
+  cursor: pointer;
+}
+.earth-index-direction:disabled { opacity: .35; cursor: default; }
+.earth-profile-chapters { max-width: 76ch; margin-inline: auto; }
 .earth-profile-chapters section + section {
   margin-top: 48px;
   padding-top: 24px;
@@ -73,21 +107,15 @@
 .earth-profile-missions, .earth-profile-sources { display: grid; gap: 8px; padding-left: 20px; }
 
 @media (max-width: 760px) {
-  .earth-profile { padding-top: 24px; }
   .earth-profile-links { margin-bottom: 24px; }
-  .earth-profile-hero, .earth-profile-reading { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .earth-profile-index { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .earth-profile-index h2 { grid-column: 1 / -1; }
+  .earth-profile-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .earth-profile-index { top: var(--earth-sticky-top, 61px); }
   .earth-profile-moon { grid-template-columns: minmax(0, 4rem) 1fr; gap: 16px; }
 }
 
-.earth-profile-index {
-  max-height: calc(100dvh - 112px);
-  overflow-y: auto;
-  padding-inline-end: 8px;
+.earth-profile-chapters :is(section, li[id]) {
+  scroll-margin-top: calc(var(--earth-strip-height, 44px) + 8px);
 }
-.earth-profile-index a:is(:hover, :focus-visible) { color: var(--ink); }
-.earth-profile-chapters section { scroll-margin-top: 16px; }
 .earth-fact-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -166,7 +194,6 @@
 .earth-profile #quick-answers details p { margin: 8px 0; }
 
 @media (max-width: 760px) {
-  .earth-profile-index { max-height: none; }
   .earth-fact-grid { gap: 0 16px; }
 }
 
@@ -176,3 +203,25 @@
 .earth-co2-chart dd { flex: 1; min-width: 0; margin: 0; }
 .earth-co2-chart meter { flex: 1; min-width: 0; height: 1.25rem; }
 .earth-co2-chart span { min-width: 6ch; text-align: end; }
+
+.earth-space-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-block: 24px;
+}
+.earth-space-photo { margin: 24px 0; }
+.earth-space-gallery .earth-space-photo { margin: 0; }
+.earth-space-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #08090b;
+}
+.earth-space-gallery img { aspect-ratio: 4 / 3; object-fit: contain; }
+.earth-space-photo figcaption { margin-top: 8px; color: var(--muted); font-size: .875rem; line-height: 1.5; }
+.earth-space-photo figcaption strong { color: var(--ink); }
+@media (max-width: 520px) {
+  .earth-space-gallery { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,23 +1,32 @@
-.object-profile {
-  max-width: 1440px;
-  margin-inline: auto;
-  padding: 48px var(--topic-margin, 20px) 96px;
+.object-profile .earth-profile-links { padding-top: 16px; }
+.object-profile .object-profile-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
 }
-.object-profile article {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, .75fr);
-  gap: 24px;
-  margin-top: 24px;
+.object-profile #object-image img { max-height: 420px; object-fit: contain; }
+.object-profile .earth-profile-stats:empty { display: none; }
+.object-profile .earth-profile-stats dd { font-size: 1rem; overflow-wrap: anywhere; }
+.object-profile .profile-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  list-style: none;
+  padding: 0;
 }
-.object-profile h1 { margin-block: 8px 16px; }
-.object-profile #object-category { color: var(--muted); }
-.object-profile figure { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
-.object-profile figure img { width: 100%; max-height: 420px; object-fit: contain; }
-.object-profile figcaption { color: var(--muted); font-size: .8125rem; }
-.object-profile dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; max-width: 36rem; }
-.object-profile dt { color: var(--muted); }
-.object-profile dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
-@media (max-width: 760px) {
-  .object-profile article { grid-template-columns: minmax(0, 1fr); }
-  .object-profile figure { grid-column: auto; grid-row: auto; }
+.object-profile .profile-catalog-search { display: grid; gap: 8px; max-width: 28rem; }
+.object-profile .profile-catalog-search input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
 }
+.object-profile .profile-layer h3 { margin: 8px 0; }
+.object-profile .profile-layer { border-top: 1px solid var(--line); padding-top: 8px; }
+.object-profile details { border-top: 1px solid var(--line); padding-block: 8px; }
+.object-profile summary { cursor: pointer; font-weight: 600; }
+.object-profile [hidden] { display: none; }

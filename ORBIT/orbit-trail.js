@@ -1,3 +1,4 @@
+import { fullProfileUrl } from './profile-links.js';
 import {bodies} from './data.js';
 import {smallBodyDetails,smallBodyOrbitSource} from './small-bodies.js';
 
@@ -64,7 +65,7 @@ function select(){
     p.append(link,' · '+date+' — '+note);
     ui.visits.append(p);
   }
-  ui.profile.href='solar-system.html?body='+id+'#explore';
+  ui.profile.href=fullProfileUrl(id);
   ui.elements.href=smallBodyOrbitSource(details.designation);
   const image=document.getElementById('portrait');
   image.alt=name;image.src='assets/'+id+'.webp';

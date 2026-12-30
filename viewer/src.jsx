@@ -29,7 +29,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { catalogMoon, catalogEpoch, catalogWindow, loadCatalogOrbit, catalogState, catalogVector, catalogOrbitPath } from './catalog-moon.mjs';
 import { moonsByPlanet } from '../ORBIT/moons.js';
-import { bodies as atlasBodies } from '../ORBIT/data.js';
+import { fullProfileUrl } from '../ORBIT/profile-links.js';
 import { MapTimeOptions, ObjectBrowser, tourPlanets } from './map-controls.jsx';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { au, bodies, day, distancesAt, ephemerisAt, j2000, julianDate, measureDistance, orbitSamples, orientations, orbitalTangent, observerAxes, heliocentricPosition } from './ephemeris.mjs';
@@ -52,7 +52,6 @@ if (chunks.logdepthbuf_vertex.includes('1.0 + gl_Position.w') && chunks.logdepth
   chunks.logdepthbuf_fragment = chunks.logdepthbuf_fragment.replace('logDepthBufFC * 0.5', '(1.0 / 48.0)');
 }
 
-const atlasIds = new Set(atlasBodies.map(body => body.id));
 const layersDefault = { Planets: true, 'Dwarf Planets': true, 'Major Moons': true, Asteroids: true, Comets: true, Constellations: false, 'Constellation boundaries': false, Spacecraft: true, Trails: true, Orbits: true, Labels: true, Icons: true, 'Earth Orbiters': true, Heliosphere: true, 'Oort Cloud': true, 'Gentle Star Drift': true };
 const startDate = Date.UTC(1900, 0, 1);
 const endDate = Date.UTC(2100, 11, 31, 23, 59, 59);
@@ -2260,18 +2259,9 @@ function Viewer() {
     radiusKm: selected.radius, orbitalPeriodDays: selected.period, trailColor: selected.color,
     description: selected.id + ' orbits ' + selected.parent + '.', approximate: false,
   } : null);
-  let profileUrl;
-  if (inspected && !inspected.id.startsWith('belt-')) {
-    const id = inspected.id.toLowerCase();
-    if (inspected.id === 'Earth') profileUrl = './earth-profile.html';
-    else if (inspected.category === 'planet') profileUrl = './planets.html?planet=' + id + '#planet-profile';
-    else if (atlasIds.has(id)) profileUrl = './solar-system.html?body=' + encodeURIComponent(id) + '#explore';
-    else {
-      const query = new URLSearchParams({ object: inspected.id });
-      if (selected?.catalog && selected.id === inspected.id) query.set('parent', selected.parent.toLowerCase());
-      profileUrl = './object-profile.html?' + query;
-    }
-  }
+  const profileUrl = inspected && !inspected.id.startsWith('belt-')
+    ? fullProfileUrl(inspected.id, selected?.catalog && selected.id === inspected.id ? selected.parent : undefined)
+    : null;
   const objectTab = objectPanel?.id === inspectorId ? objectPanel?.tab ?? 'Info' : 'Info';
   const setObjectTab = (tab, compareOpen = false) => setObjectPanel({ id: inspectorId, tab, compareOpen });
   const objectSpan = inspected?.category === 'spacecraft' ? spacecraftSpanMeters(inspected.id) : null;
@@ -2404,7 +2394,15 @@ function Viewer() {
   }, [tour, selectedBodyId]);
 
   useEffect(() => {
-    if (parameters.get('focus') === 'Earth') choose('Earth');
+    const focus = parameters.get('focus');
+    const parent = parameters.get('parent');
+    if (focus) {
+      const moon = parent && telescopeMoons.find(row => row.id === focus && row.parent === parent);
+      if (moon) locateMoon(moon);
+      else if (Object.hasOwn(bodiesById, focus)) choose(focus);
+      else if (satellitesById.has(focus)) showSatellite(satellitesById.get(focus));
+      else if (missionById.has(focus)) showMission(missionById.get(focus));
+    }
     if (initialMode === 'date') document.querySelector('#map-date')?.focus({ preventScroll: true });
     if (initialMode === 'timeline' || location.hash === '#orbit-map') {
       document.querySelector('#system')?.scrollIntoView();

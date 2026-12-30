@@ -3,32 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Object profile — ORBIT</title>
+<title>Object profiles — ORBIT</title>
 <link rel="icon" href="assets/icon.svg">
 <link rel="stylesheet" href="dashboard.css">
 <link rel="stylesheet" href="navigation.css?v=cloud-shell-2">
+<link rel="stylesheet" href="earth-profile.css">
 <link rel="stylesheet" href="object-profile.css">
 <script type="module" src="navigation.js?v=cloud-shell-2"></script>
 <script type="module" src="object-profile.js"></script>
 </head>
 <body data-topic="object-profile">
 <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
-<main class="object-profile">
-<a href="solar-system.html#system">← 3D Solar System</a>
-<article aria-labelledby="object-name">
-  <header>
-    <p id="object-category" hidden></p>
-    <h1 id="object-name">Object profile</h1>
-    <p id="object-description" role="status">Loading profile…</p>
-  </header>
-  <figure id="object-image" hidden><img alt=""><figcaption></figcaption></figure>
-  <section id="object-facts" aria-labelledby="object-facts-title" hidden>
-    <h2 id="object-facts-title">Object facts</h2>
-    <dl></dl>
-    <p id="object-approximate" hidden>Some values used by the 3D viewer are approximate.</p>
-    <a id="object-source" hidden>Catalog source ↗</a>
+<main class="earth-profile object-profile">
+  <nav class="earth-profile-index" aria-label="On this page" hidden>
+    <button class="earth-index-direction" type="button" data-direction="-1" aria-label="Scroll to earlier sections" aria-controls="profile-section-links" hidden>‹</button>
+    <div id="profile-section-links" class="earth-section-links"></div>
+    <button class="earth-index-direction" type="button" data-direction="1" aria-label="Scroll to later sections" aria-controls="profile-section-links" hidden>›</button>
+  </nav>
+  <div class="earth-profile-links">
+    <a href="object-profile.html">← All object profiles</a>
+    <a id="object-viewer" href="solar-system.html#system">3D Solar System ↗</a>
+  </div>
+  <section class="earth-profile-hero" aria-labelledby="object-name">
+    <div class="earth-profile-intro">
+      <p id="object-category" class="earth-profile-kicker" hidden></p>
+      <h1 id="object-name">Object profiles</h1>
+      <p id="object-description">Loading profiles…</p>
+    </div>
+    <div class="object-profile-card" hidden>
+      <figure id="object-image" hidden><img alt="" width="560" height="420" decoding="async"><figcaption></figcaption></figure>
+      <dl class="earth-profile-stats" aria-label="At a glance"></dl>
+    </div>
   </section>
-</article>
+  <div class="earth-profile-reading"><div class="earth-profile-chapters"></div></div>
 </main>
 </body>
 </html>

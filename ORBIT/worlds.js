@@ -1,3 +1,4 @@
+import { fullProfileUrl } from './profile-links.js';
 import {openLab} from './planet-lab.js';
 import {sites} from './surface-atlas.js';
 import {landmarks} from './landmarks.js';
@@ -589,8 +590,8 @@ async function select(){
   $('#intro').textContent=description;
   $('#air').textContent=info.atmosphere;
   $('#climate').textContent=info.climate;
-  $('#profile').href=id==='earth'?'earth-profile.html':'solar-system.html?body='+id+'#explore';
-  $('#profile').textContent=id==='earth'?'Full Earth profile ↗':'Atlas profile ↗';
+  $('#profile').href=fullProfileUrl(name);
+  $('#profile').textContent='Full '+name+' profile ↗';
   $('#source').href='https://science.nasa.gov/'+id+'/facts/';
   $('#data').href=planetFactSource;
   $('dl').replaceChildren(...Object.entries({...facts,Temperature:info.temperature}).flatMap(([k,v])=>[node('dt',k),node('dd',v)]));

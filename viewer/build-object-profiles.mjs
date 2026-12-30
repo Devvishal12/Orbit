@@ -14,5 +14,5 @@ const { outputFiles } = await build({
 });
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64');
 const { CELESTIAL_REGISTRY } = await import(moduleUrl);
-const profiles = [...CELESTIAL_REGISTRY.values()].filter(item => item.category !== 'planet');
+const profiles = [...CELESTIAL_REGISTRY.values()];
 await writeFile(new URL('../ORBIT/assets/object-profiles.json', import.meta.url), JSON.stringify(profiles) + '\n');

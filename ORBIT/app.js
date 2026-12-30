@@ -1,3 +1,4 @@
+import { fullProfileUrl } from './profile-links.js';
 import {tr} from './lab-language.js';
 import { bodies, categories, notes } from './data.js';
 import { moonCatalogChecked, moonCatalogSource, moonsByPlanet } from './moons.js';
@@ -262,6 +263,7 @@ function openMoonDetail(button) {
     <div class="detail-top">
       ${featured ? `<div class="detail-art" aria-hidden="true">${art(featured)}</div>` : ''}
       <button class="close-button" type="button" data-close aria-label="Close moon profile" autofocus>×</button>
+      <a class="source-link" href="${fullProfileUrl(title, planet.id)}">${tr('Full profile', 'पूरी प्रोफ़ाइल')} ↗</a>
       <div><div class="type-label">Natural satellite of ${safeText(planet.name)}</div><h2 id="moon-detail-title">${safeText(title)}</h2></div>
     </div>
     <div class="detail-content">
@@ -306,7 +308,6 @@ function planetProfile(body, planet) {
     ${profileSwitcher('planet', [['overview', 'Overview'], ['moons', 'Moons', moons.length], ['missions', 'Space missions']])}
     <section class="detail-content" data-profile-panel="overview" id="planet-overview" aria-label="Overview">
       <p>${tr(body.description,planetHindi[body.id])}</p>
-      ${body.id === 'earth' ? `<a class="button outline" href="earth-profile.html">${tr('Full Earth profile', 'पृथ्वी की पूरी प्रोफ़ाइल')} ↗</a>` : ''}
       ${factsList(facts)}
       <div class="profile-topic"><h3>${tr("Temperature","तापमान")}</h3><p>${planet.climate}</p></div>
       <div class="profile-topic"><h3>${tr("Atmosphere","वायुमंडल")}</h3><p>${planet.atmosphere}</p></div>
@@ -490,6 +491,7 @@ function openDetail(body, trigger) {
       <button class="close-button" type="button" data-close aria-label="Close profile" autofocus>×</button>
       <div><div class="type-label">${body.type}</div><h2 id="detail-title">${body.name}</h2></div>
     </div>
+    <div class="detail-content"><a class="button outline" href="${fullProfileUrl(body.id)}">${tr('Full profile', 'पूरी प्रोफ़ाइल')} ↗</a></div>
     ${sun ? sunProfile(body) : planet ? planetProfile(body, planet) : smallBody ? smallBodyProfile(body, smallBody) : `<div class="detail-content">
       <p>${body.description}</p>
       ${factsList(body.facts)}

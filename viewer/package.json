@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "build:nasa-library": "node build-nasa-library.mjs",
-    "build": "esbuild src.jsx --bundle --minify --format=esm --outfile=../ORBIT/viewer-build/viewer.js --legal-comments=linked && tailwindcss -i viewer.css -o ../ORBIT/viewer-build/viewer.css --minify"
+    "build": "node build-object-profiles.mjs && esbuild src.jsx --bundle --minify --format=esm --outfile=../ORBIT/viewer-build/viewer.js --legal-comments=linked && tailwindcss -i viewer.css -o ../ORBIT/viewer-build/viewer.css --minify"
   },
   "private": true,
   "devDependencies": {

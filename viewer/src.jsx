@@ -2260,6 +2260,18 @@ function Viewer() {
     radiusKm: selected.radius, orbitalPeriodDays: selected.period, trailColor: selected.color,
     description: selected.id + ' orbits ' + selected.parent + '.', approximate: false,
   } : null);
+  let profileUrl;
+  if (inspected && !inspected.id.startsWith('belt-')) {
+    const id = inspected.id.toLowerCase();
+    if (inspected.id === 'Earth') profileUrl = './earth-profile.html';
+    else if (inspected.category === 'planet') profileUrl = './planets.html?planet=' + id + '#planet-profile';
+    else if (atlasIds.has(id)) profileUrl = './solar-system.html?body=' + encodeURIComponent(id) + '#explore';
+    else {
+      const query = new URLSearchParams({ object: inspected.id });
+      if (selected?.catalog && selected.id === inspected.id) query.set('parent', selected.parent.toLowerCase());
+      profileUrl = './object-profile.html?' + query;
+    }
+  }
   const objectTab = objectPanel?.id === inspectorId ? objectPanel?.tab ?? 'Info' : 'Info';
   const setObjectTab = (tab, compareOpen = false) => setObjectPanel({ id: inspectorId, tab, compareOpen });
   const objectSpan = inspected?.category === 'spacecraft' ? spacecraftSpanMeters(inspected.id) : null;
@@ -2392,6 +2404,7 @@ function Viewer() {
   }, [tour, selectedBodyId]);
 
   useEffect(() => {
+    if (parameters.get('focus') === 'Earth') choose('Earth');
     if (initialMode === 'date') document.querySelector('#map-date')?.focus({ preventScroll: true });
     if (initialMode === 'timeline' || location.hash === '#orbit-map') {
       document.querySelector('#system')?.scrollIntoView();
@@ -3191,7 +3204,7 @@ function Viewer() {
       <div className="fly-body-actions">
         {inspected.id === 'Sun' && <button type="button" className="fly-open-heliosphere"
           onClick={() => switchOutlook('heliosphere')}>Heliosphere</button>}
-        {atlasIds.has(inspected.id.toLowerCase()) && <button type="button" data-object={inspected.id.toLowerCase()}>Full profile ↗</button>}
+        {profileUrl && <a className="fly-profile-link" href={profileUrl}>Full profile ↗</a>}
         {helioView && voyager && <button type="button" onClick={() => {
           const id = voyager.name;
           switchOutlook('system');

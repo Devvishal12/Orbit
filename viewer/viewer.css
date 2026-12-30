@@ -1104,3 +1104,17 @@ body:has(#solar-flight-viewer .fly-hud-root) #orbit-language{background:#111d;co
   padding: 6px 8px;
   min-height: 32px;
 }
+
+#solar-flight-viewer .fly-profile-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  color: #e4ebf4;
+  border: 1px solid var(--hud-border);
+  border-radius: 5px;
+}
+#solar-flight-viewer .fly-profile-link:is(:hover, :focus-visible) {
+  color: var(--flight-accent);
+  text-decoration: underline;
+}

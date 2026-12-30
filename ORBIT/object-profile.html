@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Object profile — ORBIT</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="navigation.css?v=cloud-shell-2">
+<link rel="stylesheet" href="object-profile.css">
+<script type="module" src="navigation.js?v=cloud-shell-2"></script>
+<script type="module" src="object-profile.js"></script>
+</head>
+<body data-topic="object-profile">
+<div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>
+<main class="object-profile">
+<a href="solar-system.html#system">← 3D Solar System</a>
+<article aria-labelledby="object-name">
+  <header>
+    <p id="object-category" hidden></p>
+    <h1 id="object-name">Object profile</h1>
+    <p id="object-description" role="status">Loading profile…</p>
+  </header>
+  <figure id="object-image" hidden><img alt=""><figcaption></figcaption></figure>
+  <section id="object-facts" aria-labelledby="object-facts-title" hidden>
+    <h2 id="object-facts-title">Object facts</h2>
+    <dl></dl>
+    <p id="object-approximate" hidden>Some values used by the 3D viewer are approximate.</p>
+    <a id="object-source" hidden>Catalog source ↗</a>
+  </section>
+</article>
+</main>
+</body>
+</html>

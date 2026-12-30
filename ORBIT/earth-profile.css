@@ -1,0 +1,82 @@
+.earth-profile {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 48px var(--topic-margin, 20px) 96px;
+}
+.earth-profile a { text-decoration: underline; text-underline-offset: .2em; }
+.earth-profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 48px;
+}
+.earth-profile-links a:last-child {
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--topic-button-ink, #181411);
+  background: var(--topic-accent, #ffb47e);
+  font-weight: 600;
+  text-decoration: none;
+}
+.earth-profile-links a:last-child:is(:hover, :focus-visible) { text-decoration: underline; }
+.earth-profile-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+  gap: clamp(24px, 5vw, 72px);
+  align-items: center;
+  padding-bottom: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.earth-profile-kicker { color: var(--muted); font-size: .875rem; }
+.earth-profile h1 { margin: 4px 0 16px; }
+.earth-profile p { margin: 0 0 16px; }
+.earth-profile-hero figure { margin: 0; }
+.earth-profile-hero figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  background: #08090b;
+}
+.earth-profile-hero figcaption { margin-top: 8px; color: var(--muted); font-size: .875rem; }
+.earth-profile-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin: 24px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.earth-profile-stats div { padding-block: 8px; border-top: 1px solid var(--line); }
+.earth-profile-stats dt, .earth-profile-stats dd span { color: var(--muted); font-size: .875rem; }
+.earth-profile-stats dd { margin: 4px 0 0; font-size: 1.25rem; font-weight: 600; }
+.earth-profile-reading {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+  margin-top: 48px;
+}
+.earth-profile-index { position: sticky; top: 86px; display: grid; gap: 8px; }
+.earth-profile-index h2 { margin: 0 0 4px; font-size: 1rem; }
+.earth-profile-index a { width: fit-content; color: var(--muted); }
+.earth-profile-chapters { max-width: 68ch; }
+.earth-profile-chapters section + section {
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.earth-profile-chapters h2 { margin: 0 0 16px; font-size: clamp(1.375rem, 2.5vw, 2rem); }
+.earth-profile-moon { display: grid; grid-template-columns: minmax(0, 8rem) 1fr; gap: 24px; }
+.earth-profile-moon img { width: 100%; height: auto; }
+.earth-profile-missions, .earth-profile-sources { display: grid; gap: 8px; padding-left: 20px; }
+
+@media (max-width: 760px) {
+  .earth-profile { padding-top: 24px; }
+  .earth-profile-links { margin-bottom: 24px; }
+  .earth-profile-hero, .earth-profile-reading { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .earth-profile-index { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .earth-profile-index h2 { grid-column: 1 / -1; }
+  .earth-profile-moon { grid-template-columns: minmax(0, 4rem) 1fr; gap: 16px; }
+}

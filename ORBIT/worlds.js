@@ -519,7 +519,10 @@ function animateSlide(keyframes,options){
 }
 async function select(){
   const ticket=++selection;
-  const next=worlds.find(b=>b.id===location.hash.slice(1))||worlds[2];
+  const fragment = location.hash.slice(1);
+  const idFromUrl = fragment === 'planet-profile'
+    ? new URLSearchParams(location.search).get('planet') : fragment;
+  const next=worlds.find(b=>b.id===idFromUrl)||worlds[2];
   if(next===body){
     slide?.cancel();
     hero.querySelectorAll('.neighbor').forEach(b=>b.getAnimations().forEach(a=>a.cancel()));
@@ -586,7 +589,8 @@ async function select(){
   $('#intro').textContent=description;
   $('#air').textContent=info.atmosphere;
   $('#climate').textContent=info.climate;
-  $('#profile').href='solar-system.html?body='+id+'#explore';
+  $('#profile').href=id==='earth'?'earth-profile.html':'solar-system.html?body='+id+'#explore';
+  $('#profile').textContent=id==='earth'?'Full Earth profile ↗':'Atlas profile ↗';
   $('#source').href='https://science.nasa.gov/'+id+'/facts/';
   $('#data').href=planetFactSource;
   $('dl').replaceChildren(...Object.entries({...facts,Temperature:info.temperature}).flatMap(([k,v])=>[node('dt',k),node('dd',v)]));

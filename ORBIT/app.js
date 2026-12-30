@@ -306,6 +306,7 @@ function planetProfile(body, planet) {
     ${profileSwitcher('planet', [['overview', 'Overview'], ['moons', 'Moons', moons.length], ['missions', 'Space missions']])}
     <section class="detail-content" data-profile-panel="overview" id="planet-overview" aria-label="Overview">
       <p>${tr(body.description,planetHindi[body.id])}</p>
+      ${body.id === 'earth' ? `<a class="button outline" href="earth-profile.html">${tr('Full Earth profile', 'पृथ्वी की पूरी प्रोफ़ाइल')} ↗</a>` : ''}
       ${factsList(facts)}
       <div class="profile-topic"><h3>${tr("Temperature","तापमान")}</h3><p>${planet.climate}</p></div>
       <div class="profile-topic"><h3>${tr("Atmosphere","वायुमंडल")}</h3><p>${planet.atmosphere}</p></div>

@@ -1076,3 +1076,31 @@ body:has(#solar-flight-viewer .fly-hud-root) #orbit-language{background:#111d;co
   .orbit-photo .photo-row > :is(button,select) { flex:1 }
   #solar-flight-viewer .orbit-photo input { width:clamp(45px,20vw,84px) }
 }
+
+#solar-flight-viewer .fly-hud-root .fly-ambience-panel {
+  position: absolute;
+  z-index: 18;
+  inset-block-start: var(--hud-gutter);
+  inset-inline-end: calc(var(--hud-gutter) + 52px);
+  width: min(286px, calc(100% - 52px - 2 * var(--hud-gutter)));
+  box-sizing: border-box;
+  padding: 14px;
+}
+#solar-flight-viewer .fly-ambience-volume,
+#solar-flight-viewer .fly-ambience-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#solar-flight-viewer .fly-ambience-panel input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 6px 0 10px;
+  min-height: 28px;
+  accent-color: var(--flight-accent);
+}
+#solar-flight-viewer .fly-ambience-track button {
+  padding: 6px 8px;
+  min-height: 32px;
+}

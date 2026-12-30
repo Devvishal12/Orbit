@@ -1,3 +1,4 @@
+import { SpaceAmbience } from './space-ambience.jsx';
 import { drawMeasurement } from './measurement-overlay.mjs';
 import { DirectorPanel, ShotEffects, Thrusters, directShot, newShot, skyAdaptation } from './director.jsx';
 import { PhotoMode } from './photo-mode.jsx';
@@ -2852,6 +2853,7 @@ function Viewer() {
       <span aria-hidden="true">›</span><span aria-current="location">{inspected.name}</span>
     </nav>}
     <nav className="fly-rail" aria-label="Map tools">
+      <SpaceAmbience />
       <button type="button" title="3D Model Library" aria-label="NASA 3D Model Library" onClick={() => setNasaLibrary({})}><Mark name="model"/></button>
       <button type="button" title="Event timeline · NASA replays" aria-label="Event timeline" onClick={() => {setTour(false);setReplay(true)}}><Mark name="time"/></button>
       <button type="button" title="Search" aria-label="Search" aria-expanded={instrument === 'Explore'} onClick={() => toggleInstrument('Explore')}><Mark name="find"/></button>

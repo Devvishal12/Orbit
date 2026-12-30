@@ -532,6 +532,12 @@ function openSearch() {
 }
 
 document.querySelector('.search-trigger').addEventListener('click', openSearch);
+const searchUrl=new URL(location.href);
+if(searchUrl.searchParams.get('search')==='1'){
+  searchUrl.searchParams.delete('search');
+  history.replaceState(history.state,'',searchUrl);
+  queueMicrotask(openSearch);
+}
 searchInput.addEventListener('input', renderSearch);
 searchInput.addEventListener('keydown', event => {
   const first = searchResults.querySelector('button');

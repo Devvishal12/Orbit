@@ -1,4 +1,5 @@
-import './atlas-theme.js';
+import './atlas-theme.js?v=cloud-shell-2';
+import "./site-interactions.js";
 const pages=[
  ['index','Dashboard'],['solar-system','3D Solar System'],['planets','Planets'],['moons','Moons'],['sun','Sun'],
  ['asteroids-comets','Asteroids & Comets'],['missions','Space Missions'],['satellites','Live Satellites'],
@@ -12,19 +13,24 @@ bar.innerHTML=`<a class="wordmark" href="index.html"><img src="assets/icon.svg" 
 <time aria-label="Indian Standard Time"></time>
 <button class="palette" aria-label="Switch theme"></button>
 <button class="sections" aria-controls="directory" aria-expanded="false">Menu ☰</button>
-<div id="directory" role="navigation" aria-label="All pages" hidden>${pages.map(link).join('')}<a href="solar-system.html#space-lab">Space Lab</a><a href="solar-system.html#explore">Full catalog</a></div>`;
+<div id="directory" role="navigation" aria-label="All pages" hidden>${pages.map(link).join('')}<a href="solar-system.html#space-lab">Space Lab</a><a href="solar-system.html#explore">Full catalog</a><a href="solar-system.html?search=1#system" data-atlas-search>Search solar system</a></div>`;
 const menu=bar.querySelector('.sections'),directory=bar.querySelector('#directory');
-const searchTrigger=document.querySelector('.search-trigger');
-if(searchTrigger){
- directory.append(searchTrigger);
- searchTrigger.hidden=false;
- searchTrigger.style.justifySelf='stretch';
-}
 function toggle(open){
  directory.hidden=!open;menu.setAttribute('aria-expanded',open);menu.textContent=open?'Close ×':'Menu ☰';
 }
 menu.onclick=()=>toggle(directory.hidden);
-directory.onclick=()=>toggle(false);
+directory.onclick=event=>{
+ const search=event.target.closest('[data-atlas-search]');
+ const localTrigger=document.querySelector('.search-trigger');
+ if(search&&localTrigger&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+   event.preventDefault();
+   toggle(false);
+   menu.focus();
+   localTrigger.click();
+   return;
+ }
+ toggle(false);
+};
 document.addEventListener('pointerdown',e=>{if(!bar.contains(e.target))toggle(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!directory.hidden){toggle(false);menu.focus()}});
 bar.addEventListener('focusout',e=>{if(e.relatedTarget&&!bar.contains(e.relatedTarget))toggle(false)});

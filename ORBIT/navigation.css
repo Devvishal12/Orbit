@@ -167,14 +167,22 @@ html[lang=hi] #space-lab[aria-busy=true]::before{content:"प्रयोगश�
  html[data-atlas] #directory a{display:flex;align-items:center;padding:10px;font-size:14px}
 }
 
+:root {
+  --orbit-cloud:
+    radial-gradient(ellipse at 76% 26%, #211b20 0%, transparent 53%),
+    radial-gradient(ellipse at 43% 60%, #141119 0%, transparent 56%),
+    radial-gradient(ellipse at 9% 12%, #161418 0%, transparent 47%);
+}
+body > .search-trigger[hidden] { display: none; }
+html[data-atlas] #space-lab .lab-panel canvas {
+  background: var(--orbit-cloud), #070708;
+}
+
 /* Static cloud shading for the dashboard and catalog pages in dark mode. */
 html[data-atlas="dark"] body:is(#dashboard, [data-topic], [data-atlas-shell]) {
   --paper: #070708;
   background-color: var(--paper);
-  background-image:
-    radial-gradient(ellipse at 76% 26%, #211b20 0%, transparent 53%),
-    radial-gradient(ellipse at 43% 60%, #141119 0%, transparent 56%),
-    radial-gradient(ellipse at 9% 12%, #161418 0%, transparent 47%);
+  background-image: var(--orbit-cloud);
   background-attachment: fixed;
 }
 html[data-atlas="dark"] body:is(#dashboard, [data-topic], [data-atlas-shell]) > .atlas-pattern {
@@ -280,3 +288,53 @@ html[data-atlas] body .orbit-bar > :is(.wordmark, button) { min-height: 40px; ma
 @media (max-width: 760px) {
   html[data-atlas] body .orbit-bar > :is(.wordmark, button) { min-height: 44px; }
 }
+
+html[data-atlas] body .orbit-bar a:not(:hover):not([aria-current="page"]) { text-decoration: none; }
+
+:root {
+  --interaction-time: 150ms;
+  --interaction-ease: cubic-bezier(.2,.65,.3,1);
+  --interaction-press: .97;
+  --interaction-arrow: 2px;
+}
+html[data-atlas] body :is(a[href], button):not(:where(#system *, #solar-flight-viewer *)) {
+  transition: color var(--interaction-time) var(--interaction-ease),
+    background-color var(--interaction-time) var(--interaction-ease),
+    border-color var(--interaction-time) var(--interaction-ease),
+    scale var(--interaction-time) var(--interaction-ease),
+    filter var(--interaction-time) var(--interaction-ease) !important;
+}
+html[data-atlas] body :is(a[href], button):not(:where(#system *, #solar-flight-viewer *)):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+html[data-atlas] body :is(a[href], button):not(:where(:disabled, [aria-disabled="true"], #system *, #solar-flight-viewer *)):active {
+  scale: var(--interaction-press);
+  transition-duration: 0ms !important;
+}
+.micro-arrow {
+  display: inline-block;
+  transition: translate var(--interaction-time) var(--interaction-ease);
+}
+@media (hover: hover) {
+  html[data-atlas] body :is(a[href], button):not(:where(:disabled, [aria-disabled="true"], #system *, #solar-flight-viewer *)):hover {
+    filter: brightness(1.12);
+    transform: none;
+  }
+  html[data-atlas] body .orbit-bar .palette:hover { filter: grayscale(1) brightness(1.12); }
+  :is(a, button):hover .micro-arrow { translate: var(--interaction-arrow) 0; }
+  :is(a, button):hover .micro-arrow[data-direction="left"] { translate: calc(-1 * var(--interaction-arrow)) 0; }
+  :is(a, button):hover .micro-arrow[data-direction="down"] { translate: 0 var(--interaction-arrow); }
+}
+button[data-action-state="loading"] { cursor: progress; }
+.action-feedback { font-size: .8125em; }
+button[data-action-state="error"] .action-feedback { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-atlas] body :is(a[href], button, .micro-arrow):not(:where(#system *, #solar-flight-viewer *)) {
+    transition: none !important;
+    scale: none !important;
+    translate: none !important;
+  }
+}
+
+html[data-atlas] body main p a:not(:where(#system *, #solar-flight-viewer *)) { display: inline-block; max-inline-size: 100%; }

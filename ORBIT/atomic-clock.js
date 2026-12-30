@@ -1,3 +1,4 @@
+import {withButtonFeedback} from './action-feedback.js';
 import {tr} from './lab-language.js';
 
 const syncEvery = 60000;
@@ -88,10 +89,12 @@ export function mountAtomicClock(q) {
       const estimate = Math.ceil(sample.uncertaintyMs + transit).toLocaleString(locale);
       setStatus('nist', tr(`Synced with NIST · estimated uncertainty ±${estimate} ms`,
         `NIST से सिंक · नेटवर्क समय का अनुमान ±${estimate} मि.से.`));
+      return true;
     } catch {
       if (disposed) return;
       anchor = undefined;
       setStatus('device', tr('Using device time · NIST sync unavailable', 'डिवाइस का समय · NIST सिंक उपलब्ध नहीं है'));
+      return false;
     } finally {
       clearTimeout(deadline);
       request = undefined;
@@ -109,7 +112,11 @@ export function mountAtomicClock(q) {
     }
   }
 
-  button.addEventListener('click', sync);
+  button.addEventListener('click', () => withButtonFeedback(button, sync, {
+    loading: tr('Syncing…', 'सिंक हो रहा है…'),
+    success: tr('Synced', 'सिंक हो गया'),
+    error: tr('Sync failed', 'सिंक नहीं हुआ')
+  }));
   document.addEventListener('visibilitychange', onVisible);
   draw();
   void sync();

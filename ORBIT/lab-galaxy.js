@@ -20,7 +20,6 @@ export function orbit(side){
 
 function renderer(canvas){
  const c=canvas.getContext('2d');
- const stars=Array.from({length:450},()=>[Math.random()*960,Math.random()*560,Math.random()*1.7+.3]);
  const particles=Array.from({length:2400},(_,i)=>{
   const r=Math.random()**1.6;
   return [r,r*5+(i%2)*Math.PI+(Math.random()-.5)*(.75+1-r),Math.random()-.5,Math.random()*2+.5];
@@ -32,8 +31,7 @@ function renderer(canvas){
   const scale=350/(d+115),angle=d?Math.atan2(y,x):Math.atan2(model.path[model.merged-1].y,model.path[model.merged-1].x);
   const age=Math.max(0,time-model.first),strength=Math.exp(-model.path[model.first].d/80);
   const mix=strength*Math.min(1,age/600),tail=mix*Math.exp(-age/2400);
-  c.fillStyle='#030716';c.fillRect(0,0,960,560);
-  c.fillStyle='#cbdfff88';for(const [sx,sy,w] of stars)c.fillRect(sx,sy,w,w);
+  c.clearRect(0,0,960,560);
   c.save();c.translate(480,280);c.rotate(-.32);
   c.globalCompositeOperation='lighter';
   for(let j=0;j<2;j++){

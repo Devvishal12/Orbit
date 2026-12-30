@@ -20,7 +20,6 @@ export function track(m){
 
 function artist(canvas){
  const c=canvas.getContext('2d'),tau=2*Math.PI;
- const stars=Array.from({length:550},()=>[Math.random()*960,Math.random()*560,Math.random()**3*2+.4]);
  const dust=Array.from({length:1500},()=>{
   const a=Math.random()*tau,z=Math.random()*2-1,k=Math.sqrt(1-z*z);
   return [Math.cos(a)*k,Math.sin(a)*k,.56+.44*Math.random(),Math.random()*2+.5];
@@ -31,8 +30,7 @@ function artist(canvas){
   c.fillStyle=g;c.fillRect(-r,-r,r*2,r*2);
  }
  return (f,{massive,hole},mass)=>{
-  c.fillStyle='#030715';c.fillRect(0,0,960,560);
-  c.fillStyle='#b6d9ff99';for(const [x,y,w] of stars)c.fillRect(x,y,w,w);
+  c.clearRect(0,0,960,560);
   c.save();c.translate(480,280);
   const ramp=(a,b)=>Math.max(0,Math.min(1,(f-a)/(b-a)));
   const birth=ramp(0,.17),giant=ramp(.34,.51),collapse=ramp(.51,.67),wave=ramp(.67,1);

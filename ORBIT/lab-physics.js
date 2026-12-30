@@ -214,7 +214,6 @@ function mount(root,collision,prev){
  const unit=n=>n.toLocaleString('en-IN',{maximumFractionDigits:2});
  const images=[new Image(),new Image()];
  const colors=['#74e4fa','#ffc181'];
- const stars=Array.from({length:95},()=>[Math.random()*960,72+Math.random()*410,Math.random()*1.8+.5]);
  let contact=1,checkpoint=1;
  let frame,playing=false,last,fraction=val('progress')/1000,duration,paint;
  function dot(x,y,r,color){
@@ -456,8 +455,7 @@ function mount(root,collision,prev){
   };
  }
  function draw(){
-  c.clearRect(0,0,960,560);c.fillStyle='#ffffff55';
-  for(const [x,y,w] of stars)c.fillRect(x,y,w,w);
+  c.clearRect(0,0,960,560);
   const elapsed=duration*Math.min(1,fraction/contact);
   paint(elapsed);
   const divisor=collision?60:1;

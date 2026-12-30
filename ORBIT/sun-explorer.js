@@ -1,3 +1,4 @@
+import {withButtonFeedback} from './action-feedback.js';
 const $=id=>document.getElementById(id);
 const layers=[
  ['Core','Center to ~25% of radius · ~15 million °C','Pressure and heat allow hydrogen nuclei to fuse into helium. A small fraction of their mass becomes energy, sustaining the Sun against its own gravity.'],
@@ -206,7 +207,7 @@ refresh();
 const stamp=value=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})+' IST';
 let loading=false;
 async function observe(){
- if(loading||document.hidden)return;
+ if(loading||document.hidden)return false;
  loading=true;$('reload').disabled=true;
  try{
    const response=await fetch('/api/solar',{signal:AbortSignal.timeout(12000)});
@@ -217,13 +218,14 @@ async function observe(){
    $('sample').textContent=flux?'GOES '+flux.satellite+' · '+stamp(flux.time_tag):'Feed unavailable';
    $('peak').textContent=flux?.max_class||'—';
    $('peak-time').textContent=flux?.max_time?stamp(flux.max_time):'No peak reported';
+   return true;
  }catch{
    $('stamp').textContent='Refresh failed. '+($('sdo').hidden?'Try the source links.':$('stamp').textContent.replace(/^Refresh failed. /,''));
    $('sample').textContent='Update unavailable';
    $('level').textContent=$('peak').textContent=$('peak-time').textContent='—';
+   return false;
  }finally{loading=false;$('reload').disabled=false}
 }
-$('reload').onclick=observe;
 
 // Archive playback advances only after each frame has loaded or failed.
 const band=$('band'),period=$('window'),film=$('film'),play=$('play-film'),disk=$('sdo');
@@ -320,7 +322,10 @@ async function historyData(){
  };
  slider.oninput();
 }
-$('reload').onclick=()=>{observe();historyData();if(manual)seek()};
+$('reload').onclick=()=>withButtonFeedback($('reload'),async()=>{
+ const [updated]=await Promise.all([observe(),historyData(),manual&&seek()]);
+ return updated;
+});
 observe();historyData();
 setInterval(()=>{if(!document.hidden){observe();historyData()}},300000);
 

@@ -1,3 +1,4 @@
+import {withButtonFeedback} from './action-feedback.js';
 const $=id=>document.getElementById(id);
 const ist=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
 const stamp=row=>Date.parse(row.time_tag.replace(/Z?$/,'Z'));
@@ -64,6 +65,7 @@ function draw(){
 async function refresh(){
  if($('update').disabled)return;
  $('update').disabled=true;
+ let failed=false;
  await Promise.all(feeds.map(async (path,i)=>{
   const items=metrics.filter(m=>m.source===i);
   try{
@@ -86,16 +88,18 @@ async function refresh(){
     m.rows=rows;m.failed=false;
    }
   }catch{
+   failed=true;
    items.forEach(m=>m.failed=true);
    if(i===4)$('outlook').textContent='Forecast unavailable. Check NOAA below.';
   }
   draw();
  }));
  $('update').disabled=false;
+ return !failed;
 }
 $('day').onclick=()=>{days=1;draw()};
 $('week').onclick=()=>{days=7;draw()};
-$('update').onclick=refresh;
+$('update').onclick=()=>withButtonFeedback($('update'),refresh);
 draw();refresh();
 setInterval(()=>{if(!document.hidden)refresh()},300000);
 const effects=['Quiet conditions. The solar wind still flows around Earth.','Weak grid fluctuations and minor satellite effects are possible.','High-latitude grids may see voltage alarms. Satellite drag can increase.','Navigation errors and intermittent radio disruption are possible.','Satellite orientation and power systems may need corrective action.','Widespread voltage problems and prolonged navigation disruption are possible.'];

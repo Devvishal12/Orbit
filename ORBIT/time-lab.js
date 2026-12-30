@@ -1,3 +1,4 @@
+import {withButtonFeedback} from './action-feedback.js';
 import * as A from './vendor/astronomy.js';
 import {stage} from './time-stage.js';
 import {events} from './time-events.js';
@@ -46,12 +47,12 @@ export function mountLab(api){
  $('bookmark').onclick=()=>{pause();saved=[...new Set([Math.round(getTime()),...saved])];store()};
  $('saved').onchange=()=>{if($('saved').value)jump(Number($('saved').value))};
  $('forget').onclick=()=>{if($('saved').value){saved=saved.filter(t=>t!==Number($('saved').value));store()}};
- $('copyMoment').onclick=async()=>{
+ $('copyMoment').onclick=()=>withButtonFeedback($('copyMoment'),async()=>{
   pause();const url=new URL(location.pathname,location.origin);
   url.searchParams.set('moment',Math.round(getTime()));url.hash='replay';
   try{await navigator.clipboard.writeText(url.href);$('saveStatus').textContent='Copied link to '+stamp(getTime());$('manualCopy').hidden=true}
-  catch{const field=$('manualCopy');field.hidden=false;field.value=url.href;field.select()}
- };
+  catch{const field=$('manualCopy');field.hidden=false;field.value=url.href;field.select();return false}
+ },{success:'Copied',error:'Copy manually'});
  for(const id of ['dateA','dateB','skyDate']){
   $(id).min='1900-01-01T00:00';$(id).max='2100-12-31T23:59';$(id).value=local(init);
  }
@@ -95,15 +96,18 @@ export function mountLab(api){
   sky();
  }
  let query=0;
- $('findCity').onsubmit=async e=>{
-  e.preventDefault();const id=++query;
+ $('findCity').onsubmit=e=>{
+  e.preventDefault();
+  void withButtonFeedback(e.submitter||e.currentTarget.querySelector('button'),async()=>{
+  const id=++query;
   $('skyStatus').textContent='Searching…';
   try{
    const res=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=10&name='+encodeURIComponent($('cityName').value.trim()),{signal:AbortSignal.timeout(12000)});
-   const list=(await res.json()).results;if(id!==query)return;
-   if(!list?.length){$('skyStatus').textContent='No matches. Previous location retained.';return}
+   const list=(await res.json()).results;if(id!==query)return false;
+   if(!list?.length){$('skyStatus').textContent='No matches. Previous location retained.';return false}
    cities=list;fill();
-  }catch{if(id===query)$('skyStatus').textContent='Search unavailable. Previous location retained.'}
+  }catch{if(id===query)$('skyStatus').textContent='Search unavailable. Previous location retained.';return false}
+  });
  };
  function sky(){
   const t=parse('skyDate');

@@ -83,7 +83,6 @@ export function mountHole(root,prev){
  for(const el of [time,mass,b,view,rate])if(el.id in prev)el.value=prev[el.id];
  const bg=document.createElement('canvas');bg.width=960;bg.height=600;
  const p=bg.getContext('2d'),scale=53;
- const stars=Array.from({length:480},()=>[Math.random()*960,Math.random()*600,Math.random()*1.8]);
  let disk,trace,fullPath;
  const fmtTime=x=>!Number.isFinite(x)?'∞':x<1?(x*1000).toFixed(3)+' ms':x.toFixed(2)+' s';
  function scene(){
@@ -92,8 +91,7 @@ export function mountHole(root,prev){
   trace=light.path.filter(([x,y])=>Math.abs(x)*scale<480&&Math.abs(y)*scale<300);
   impact.textContent=(+b.value).toFixed(3)+' Rₛ';
   stats[1].textContent=light.turn===null?t('Captured','क्षितिज के अंदर'):light.turn.toFixed(2)+'°';
-  p.save();p.fillStyle='#030712';p.fillRect(0,0,960,600);
-  p.fillStyle='#bddaff99';for(const [x,y,r] of stars)p.fillRect(x,y,r,r);
+  p.save();p.clearRect(0,0,960,600);
   p.translate(480,300);
   const glow=p.createRadialGradient(0,0,53,0,0,265);
   for(const [r,col] of [[0,'#fff9cd'],[.02,'#ff9c50'],[.09,'#a44529'],[.33,'#42203588'],[1,'#07173600']])glow.addColorStop(r,col);

@@ -113,7 +113,6 @@ export function mountOrbitExperiment(root,prev){
  const q=id=>root.querySelector('#orb-'+id);
  for(const key of ['body','height','speed','duration','progress'])q(key).value=prev['orb-'+key]??(key==='duration'?12:q(key).value);
  const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
- const stars=Array.from({length:140},()=>[Math.random()*960,Math.random()*640,Math.random()*2+.5]);
  const img=new Image();
  const presets=root.querySelectorAll('[data-speed]');
  let model,radius,scale,cx,cy,frame,last,running=false,progress=+q('progress').value/1000;
@@ -126,8 +125,7 @@ export function mountOrbitExperiment(root,prev){
   const state=model.state(elapsed);
   const x=cx+state.x*scale,y=cy-state.y*scale;
   q('now').textContent=t('Altitude','ऊँचाई')+' · '+km(Math.max(0,state.r-radius))+' · '+speed(state.speed);
-  ctx.clearRect(0,0,960,640);ctx.fillStyle='#ffffff77';
-  for(const [sx,sy,w] of stars)ctx.fillRect(sx,sy,w,w);
+  ctx.clearRect(0,0,960,640);
   ctx.lineWidth=2;ctx.strokeStyle='#ffffff66';ctx.setLineDash([6,9]);
   ctx.beginPath();ctx.arc(cx,cy,path[0].r*scale,0,7);ctx.stroke();ctx.setLineDash([]);
   ctx.beginPath();for(const p of path)ctx.lineTo(cx+p.x*scale,cy-p.y*scale);

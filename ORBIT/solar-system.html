@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <title>3D Solar System — ORBIT</title>
   <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=cloud-shell-2"></script>
   <link rel="stylesheet" href="viewer-build/viewer.css">
   <script type="module" src="viewer-launch.js"></script>
   <script type="module">
@@ -23,7 +23,7 @@
       const lab=document.getElementById('space-lab');
       lab.setAttribute('aria-busy','true');
       try{
-        await import('./space-lab.js');
+        await import('./space-lab.js?v=cloud-shell-2');
       }catch(error){
         loading=false;
         lab.textContent='Space Lab could not load. Refresh to retry.';
@@ -65,7 +65,7 @@
     openCatalog();
   </script>
   <style>@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){::view-transition-group(*){animation:none}}</style>
-<link rel="stylesheet" href="navigation.css">
+<link rel="stylesheet" href="navigation.css?v=cloud-shell-2">
 <style>
 main > section:not(#system):not(:target):not(:has(:target)),
 body:not(:has(main > section:not(#system):target,main > section:not(#system) :target)) > footer,
@@ -81,7 +81,7 @@ body.immersive #system .map-frame{position:fixed;inset:0;z-index:1000;width:100%
  body.immersive #system .map-frame{height:100dvh}
 }
 </style>
-<script type="module" src="navigation.js"></script>
+<script type="module" src="navigation.js?v=cloud-shell-2"></script>
 </head>
 <body data-atlas-shell>
   <div class="orbit-bar" role="navigation" aria-label="ORBIT"></div>

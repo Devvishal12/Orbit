@@ -92,7 +92,7 @@ setInterval(sync,30000);
 
   document.addEventListener('DOMContentLoaded',()=>{
     const body=document.body;
-    if(body.id==='dashboard'||body.classList.contains('globe-home'))return;
+    if(body.matches('#dashboard, [data-atlas-shell], .globe-home'))return;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const layer=document.createElement('div');
     layer.className='atlas-pattern';
@@ -116,7 +116,7 @@ setInterval(sync,30000);
       follow?.abort();
       tile.style.transition='none';
       tile.style.transform='';
-      if(dark && body.matches('[data-topic], [data-atlas-shell]')){
+      if(dark && body.hasAttribute('data-topic')){
         body.style.backgroundImage='';
         return;
       }

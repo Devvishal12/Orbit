@@ -33,15 +33,14 @@ export function flight(payload,turn,power){
 }
 
 function renderer(canvas){
- const c=canvas.getContext('2d'),stars=Array.from({length:220},()=>[Math.random()*960,Math.random()*470,Math.random()*2]);
+ const c=canvas.getContext('2d');
  const sky=c.createLinearGradient(0,0,0,506);
  sky.addColorStop(0,'#020515');sky.addColorStop(.77,'#102947');sky.addColorStop(.98,'#3988b1');sky.addColorStop(1,'#aeeaff');
  return (model,s)=>{
   const {frames,sep}=model;
   const range=Math.max(1000,frames.at(-1).x),height=Math.max(100000,...frames.map(p=>p.h))*1.12;
   const X=p=>74+810*p.x/range,Y=p=>494-390*p.h/height;
-  c.fillStyle=sky;c.fillRect(0,0,960,506);c.fillStyle='#ffffff99';
-  for(const [x,y,w] of stars)c.fillRect(x,y,w,w);
+  c.fillStyle=sky;c.fillRect(0,0,960,506);
   c.fillStyle='#081524';c.fillRect(0,506,960,54);
   c.font='22px monospace';c.fillStyle='#cfecff';
   c.fillText('T+ '+s.time.toFixed(1)+' s',30,42);

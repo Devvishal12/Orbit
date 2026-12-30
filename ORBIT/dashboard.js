@@ -1,3 +1,4 @@
+import {withButtonFeedback} from './action-feedback.js';
 import {bodies} from './data.js';
 import {moonsByPlanet} from './moons.js';
 import {additionalJourneys} from './lab-missions.js';
@@ -53,14 +54,18 @@ function draw(t){
  });
  if(!motion.matches)frame=requestAnimationFrame(draw);
 }
-async function select(b){
+async function select(b, confirmImage=false){
  if(!planets.includes(b))return;
  planet=b;texture=null;
  $('.planet').src='assets/'+b.id+'.webp';$('.planet').alt=b.name;$('.planet').hidden=false;canvas.style.opacity=0;
  $('.tag').textContent=(planets[day%8]===b?'Today · ':'')+'0'+(planets.indexOf(b)+1)+' / '+b.name;
  moons.forEach((m,i)=>{const id=satellites[b.id]?.[i];m.hidden=!id;if(id){m.src='assets/'+id+'.webp';m.alt=id}});
- if(!gl)return;
- try{const tex=await gl.load(b.id);if(b!==planet)return;texture=tex;canvas.style.opacity=1;$('.planet').hidden=true;draw(performance.now())}catch{}
+ if(gl){
+  try{const tex=await gl.load(b.id);if(b!==planet)return false;texture=tex;canvas.style.opacity=1;$('.planet').hidden=true;draw(performance.now());return true}catch{}
+ }
+ if(confirmImage){
+  try{await $('.planet').decode();return b===planet}catch{return false}
+ }
 }
 canvas.onpointerdown=e=>{drag=e;canvas.setPointerCapture(e.pointerId)};
 canvas.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag.clientX)*.012;pitch=Math.max(-1,Math.min(1,pitch+(e.clientY-drag.clientY)*.01));drag=e;draw(performance.now())}};
@@ -68,7 +73,11 @@ canvas.onlostpointercapture=()=>drag=null;
 new ResizeObserver(()=>{canvas.width=canvas.height=Math.min(1400,canvas.clientWidth*devicePixelRatio);draw(performance.now())}).observe(scene);
 new IntersectionObserver(([e])=>{visible=e.isIntersecting;draw(performance.now())}).observe(scene);
 for(const target of [motion,document])target.addEventListener(target===motion?'change':'visibilitychange',()=>draw(performance.now()));
-for(const name of ['Earth','Mars','Saturn','Jupiter'])$('#quick').append(button(name,()=>select(planets.find(p=>p.name===name))));
+for(const name of ['Earth','Mars','Saturn','Jupiter']){
+ const world=planets.find(p=>p.name===name);
+ const control=button(name,()=>withButtonFeedback(control,()=>select(world,true)));
+ $('#quick').append(control);
+}
 $('.field-guide').addEventListener('orbit:guide-planet', event => {
  const body=planets.find(candidate=>candidate.name===event.detail);
  if(body&&body!==planet)select(body);
